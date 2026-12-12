@@ -844,7 +844,7 @@ export class RaceSession {
 
   /** v5 (#268): the tooltip's lane line for a target lane; nothing for the middle lane, the pit lane or before v5. */
   private laneTireHud(laneIndex: number): Pick<HudHover, 'laneTire'> {
-    if (!this.resources().laneWear) return {};
+    if (!rulesOf(this.race).laneTradeOff) return {};
     if (laneIndex !== INNER_MAIN_LANE && laneIndex !== OUTER_MAIN_LANE) return {};
     return {
       laneTire: {

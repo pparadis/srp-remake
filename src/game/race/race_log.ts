@@ -1,4 +1,5 @@
 import type { RulesVersion } from '../rules/ids';
+import { RULES } from '../rules/versions';
 import {
   applyAction,
   createRace,
@@ -64,7 +65,7 @@ export function replaySteps(ctx: RaceContext, log: RaceLog): ReplayStep[] {
   let before = structuredClone(state);
   return log.actions.map((action, i) => {
     const result = applyAction(ctx, state, action);
-    if (!result.ok) throw new Error(`Race log action ${i} refused on replay (${result.reason}).`);
+    if (!result.ok) throw refused(log, i, result.reason);
     const after = structuredClone(state);
     const step = { action, before, after, result };
     before = after;
@@ -80,9 +81,18 @@ export function replayEnd(ctx: RaceContext, log: RaceLog): RaceState {
   const state = createRace(ctx, log.seats, log.raceLaps, log.seed, log.rulesVersion, log.grid);
   log.actions.forEach((action, i) => {
     const result = applyAction(ctx, state, action);
-    if (!result.ok) throw new Error(`Race log action ${i} refused on replay (${result.reason}).`);
+    if (!result.ok) throw refused(log, i, result.reason);
   });
   return state;
+}
+
+// A draft version (v5, #268) changes in place, so a race saved on it can stop matching: say so instead of a bare refusal.
+function refused(log: RaceLog, i: number, reason: string): Error {
+  const why =
+    RULES[log.rulesVersion].status === 'draft'
+      ? ` This race was played on rules ${log.rulesVersion}, a draft that has changed since.`
+      : '';
+  return new Error(`Race log action ${i} refused on replay (${reason}).${why}`);
 }
 
 /** Every state of the race: `states[0]` is the grid, `states[i]` the race after `actions[i - 1]`. */

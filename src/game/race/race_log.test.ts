@@ -85,6 +85,14 @@ describe('race log (#169)', () => {
     const broken = { ...log, actions: [{ type: 'move', targetCellId: 'nowhere' } as const] };
     expect(() => replayRace(ctx, broken)).toThrow(/action 0 refused/);
     expect(() => replayEnd(ctx, broken)).toThrow(/action 0 refused/);
+    expect(() => replayEnd(ctx, broken)).not.toThrow(/draft/);
+  });
+
+  it('says so when the race was played on a draft version, which may have changed since (#268)', () => {
+    const { log } = playLogged('v5', 1, 1);
+    const broken = { ...log, actions: [{ type: 'move', targetCellId: 'nowhere' } as const] };
+    expect(() => replayRace(ctx, broken)).toThrow(/rules v5, a draft that has changed since/);
+    expect(() => replayEnd(ctx, broken)).toThrow(/rules v5, a draft that has changed since/);
   });
 });
 
