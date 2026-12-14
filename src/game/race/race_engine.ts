@@ -32,12 +32,20 @@ import { spawnCars } from '../systems/spawn_system';
 import { buildTrackIndex, type TrackIndex } from '../systems/track_index';
 import { advanceTurn, getCurrentCarId, type TurnState } from '../systems/turn_system';
 
+/**
+ * Phaser-free context passed into every engine call.
+ * Build once per track with `createRaceContext` and reuse across turns.
+ */
 export interface RaceContext {
   track: TrackData;
   trackIndex: TrackIndex;
   cellMap: Map<string, TrackCell>;
 }
 
+/**
+ * One car's slot in the race grid.
+ * Pass an array of these to `createRace`; the engine never modifies it.
+ */
 export interface RaceSeat {
   isBot: boolean;
   ownerId: string;
@@ -47,6 +55,10 @@ export interface RaceSeat {
   style?: PersonalityKey | undefined;
 }
 
+/**
+ * Live race state.  Mutated in place by `applyAction`; treat it as opaque outside the engine.
+ * Serialise it with `JSON.stringify` and pass to `replayRace` to replay from a `RaceLog`.
+ */
 export interface RaceState {
   cars: Car[];
   turn: TurnState;
@@ -60,6 +72,11 @@ export interface RaceState {
   rulesVersion?: RulesVersion;
 }
 
+/**
+ * Every action a seat may submit.  Only `move` and `pit` advance the car;
+ * `setup` changes the grid setup without ending the turn; `skip` passes.
+ * All four are logged to `RaceLog` and must be replayable deterministically.
+ */
 export type RaceAction =
   | { type: 'move'; targetCellId: string }
   | { type: 'pit'; targetCellId: string; setup: CarSetup }
@@ -67,6 +84,17 @@ export type RaceAction =
   | { type: 'setup'; setup: CarSetup }
   | { type: 'skip' };
 
+/**
+ * Why `applyAction` rejected an action.
+ * - `race_finished`: winner already set; no more turns are accepted.
+ * - `invalid_target`: cell not in `computeTargets`, or cell not found.
+ * - `inactive_car`: the car's `state` is not `'ACTIVE'` and the action is not a `skip`.
+ * - `not_pit_box`: a `pit` action targeting a non-pit-box cell.
+ * - `use_pit_action`: a `move` action targeting a pit box (must use `pit` instead).
+ * - `invalid_setup`: the `setup` field fails `isValidSetup`.
+ * - `setup_locked`: a `setup` action after the car's first move.
+ * - `moves_available`: a `skip` action when the car still has legal targets.
+ */
 export type RejectReason =
   | 'race_finished'
   | 'invalid_target'
@@ -77,10 +105,19 @@ export type RejectReason =
   | 'setup_locked'
   | 'moves_available';
 
+/**
+ * Return value of `applyAction`.
+ * On success, `fromCellId` is where the car was before the move and `moveSpend` is the
+ * move-point cost (0 for `setup` and `skip`).  On failure the state is untouched.
+ */
 export type ApplyResult =
   | { ok: true; carId: number; fromCellId: string; moveSpend: number }
   | { ok: false; reason: RejectReason };
 
+/**
+ * What `decideBotAction` returns: the action to submit plus scoring evidence for debug overlays.
+ * Pass `action` directly to `applyAction`.
+ */
 export interface BotTurnDecision {
   action: RaceAction;
   // Null when the car was inactive and no targets were evaluated.
@@ -90,6 +127,10 @@ export interface BotTurnDecision {
   skipNote?: 'inactive' | 'no-target';
 }
 
+/**
+ * Builds a `RaceContext` from track data.
+ * Call once when a race page loads; pass the result to every engine function.
+ */
 export function createRaceContext(track: TrackData): RaceContext {
   const trackIndex = buildTrackIndex(track);
   return { track, trackIndex, cellMap: trackIndex.cellMap };
@@ -104,6 +145,18 @@ export function isGrid(grid: number[], n: number): boolean {
   );
 }
 
+/**
+ * Creates a fresh `RaceState` for the given seats, lap count and rules version.
+ *
+ * @param ctx   - Track context from `createRaceContext`.
+ * @param seats - One entry per car; order determines car ids (1-based).
+ * @param raceLaps - Number of laps to run; first car to reach this count wins.
+ * @param seed  - Determines bot personalities, grid slot order and play order.
+ *                0 is the neutral baseline (`?seed=0` in tests; pin with `BOT_SEED` on the server).
+ * @param rulesVersion - Movement rules to apply; defaults to `DEFAULT_RULES_VERSION`.
+ * @param grid  - Optional explicit grid permutation (a reversed grid for season race 3).
+ *                Must be a permutation of `0 .. seats.length - 1`; `gridSlots(seed)` is used when absent.
+ */
 export function createRace(
   ctx: RaceContext,
   seats: RaceSeat[],
@@ -156,11 +209,18 @@ export function createRace(
   };
 }
 
-// Seat (carId - 1) of the car to play; the play order is the grid order, not the car order.
+/**
+ * 0-based index of the car whose turn it is (equals `carId - 1`).
+ * Use this to look up the matching `RaceSeat` or `LobbyPlayer`.
+ */
 export function activeSeatIndex(state: RaceState): number {
   return getActiveCar(state).carId - 1;
 }
 
+/**
+ * Returns the `Car` object for the seat whose turn it is.
+ * Throws if `state.cars` is empty.
+ */
 export function getActiveCar(state: RaceState): Car {
   const currentId = getCurrentCarId(state.turn);
   const car = state.cars.find((c) => c.carId === currentId) ?? state.cars[0];
@@ -168,6 +228,17 @@ export function getActiveCar(state: RaceState): Car {
   return car;
 }
 
+/**
+ * Returns all legal targets for `car` as a map from cell id to `TargetInfo`.
+ *
+ * When no normal target exists the car is boxed in; squeeze targets are appended
+ * (free main-lane cells reachable by passing occupied ones at `SQUEEZE_SURCHARGE_PER_CAR`
+ * extra move points each).  The map is empty only when a boxed-in car has no squeeze
+ * option either — in that case the car must `skip`.
+ *
+ * Uses the version-gated rule set from `rulesOf(state)`; never call
+ * `computeValidTargets` directly in engine code.
+ */
 export function computeTargets(
   ctx: RaceContext,
   state: RaceState,
@@ -216,8 +287,14 @@ export function computeTargets(
   return new Map([...normal, ...squeeze]);
 }
 
-// True when the car stands tucked in right now: another car 1 to DRAFT_RANGE cells ahead in its own lane. The rule
-// reads it at the end of a move (applyAction): at the start of a turn every car has moved away from where it was.
+/**
+ * Returns `true` when `car` is currently sitting in a tow (another car 1–`DRAFT_RANGE`
+ * cells directly ahead in the same lane).
+ *
+ * This is evaluated at the **end** of a move by `applyAction` to decide whether to
+ * increment `car.draftTurns`.  At the start of a turn every car has already moved away,
+ * so a start-of-turn check never fires in a real race.
+ */
 export function isDrafting(ctx: RaceContext, state: RaceState, car: Car): boolean {
   return (
     rulesOf(state).draftAhead(
@@ -262,7 +339,19 @@ function selectNextPlayable(ctx: RaceContext, state: RaceState) {
   }
 }
 
-// Validates and applies one action for the active car. On rejection the state is untouched.
+/**
+ * Validates and applies one action for the active car.  Mutates `state` in place.
+ *
+ * Returns `{ ok: false }` with a `RejectReason` on any validation failure;
+ * the state is left untouched so the caller may retry.
+ *
+ * On success the turn advances: pit-penalty cars are skipped and the next playable
+ * seat becomes active.  When the active car finishes the race `state.winnerCarId`
+ * is set and no further actions are accepted.
+ *
+ * Every accepted action must be appended to the `RaceLog` by the caller so the
+ * race can be replayed deterministically.
+ */
 export function applyAction(ctx: RaceContext, state: RaceState, action: RaceAction): ApplyResult {
   if (state.winnerCarId !== null) return { ok: false, reason: 'race_finished' };
 
@@ -337,8 +426,16 @@ export function applyAction(ctx: RaceContext, state: RaceState, action: RaceActi
   return { ok: true, carId: car.carId, fromCellId, moveSpend };
 }
 
-// Picks the active car's action with a bot policy: by default the car's own botLevel ("normal"
-// when it has none); the server passes "autopilot" to play an AFK human's turn. Does not mutate state.
+/**
+ * Picks the active car's action without mutating state.
+ *
+ * @param policy - Which bot level to use.  Defaults to the car's own `botLevel`
+ *   (or `'normal'` if unset).  Pass `'autopilot'` to play an AFK human's turn
+ *   server-side.
+ *
+ * The engine is deterministic: given identical state and policy, this always
+ * returns the same action.  Do not introduce `Math.random` calls here.
+ */
 export function decideBotAction(
   ctx: RaceContext,
   state: RaceState,
