@@ -1697,7 +1697,13 @@ body[data-screen='home'] #screen-home {
 .setup-stints {
   margin: 8px 0;
   color: #9fb0bf;
-  white-space: pre;
+}
+
+/* A line too long for the card wraps, under the numbers and not under the compound's name. */
+.setup-stints > div {
+  padding-left: 9ch;
+  text-indent: -9ch;
+  white-space: pre-wrap;
 }
 
 .setup-stints .is-chosen {
@@ -1716,7 +1722,7 @@ body[data-screen='home'] #screen-home {
     display: grid;
     grid-template-columns: 1fr auto;
     column-gap: 20px;
-    width: min(760px, 100%);
+    width: min(800px, 100%);
   }
 
   .setup-card h2,
