@@ -105,15 +105,12 @@ export function spawnCars(
     Math.min(options.totalCars ?? (options.humanCount ?? 0) + (options.botCount ?? 0), maxSlots)
   );
   const humanCount = Math.max(0, Math.min(options.humanCount ?? requestedTotal, requestedTotal));
-  let botCount = Math.max(
+  const botCount = Math.max(
     0,
     Math.min(options.botCount ?? requestedTotal - humanCount, requestedTotal - humanCount)
   );
 
   const count = Math.max(1, Math.min(requestedTotal, humanCount + botCount, maxSlots));
-  // `humanCount` is already clamped to `requestedTotal`, and `count` is
-  // constrained by `humanCount + botCount`, so only bot count may need trimming.
-  botCount = Math.min(botCount, count - humanCount);
 
   const cars: Car[] = [];
   const tokens: Array<{ car: Car; sprite: string }> = [];

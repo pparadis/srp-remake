@@ -32,7 +32,9 @@ export async function importFresh<T>(
   } catch (error) {
     if (!isChunkLoadError(error)) throw error;
     const last = Number(storage?.getItem(RELOAD_KEY) ?? 0);
-    if (storage === null || now() - last < RELOAD_WINDOW_MS) throw new Error(STALE_PAGE_MESSAGE);
+    if (storage === null || now() - last < RELOAD_WINDOW_MS) {
+      throw new Error(STALE_PAGE_MESSAGE, { cause: error });
+    }
     storage.setItem(RELOAD_KEY, String(now()));
     reload();
     return new Promise<T>(() => {
