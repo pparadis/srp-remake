@@ -271,7 +271,7 @@ describe('pass and return through the engine', () => {
   });
 });
 
-// Simulated races (bots of every level: with the leader playing first, Normal cars alone seldom bunch up):the rules hold at every position that comes up.
+// Simulated races (bots of every level: with the leader playing first, Normal cars alone seldom bunch up): the rules hold at every position that comes up.
 describe('over simulated races', () => {
   it('prices every target at the cells walked plus at most a point per lane change, and caps it at the budget', () => {
     let positions = 0;
@@ -333,5 +333,5 @@ describe('over simulated races', () => {
       beyondTwo,
       'targets beyond two cars of the lane, now reachable by a free route'
     ).toBeGreaterThan(0);
-  });
+  }, 30_000); // sixteen 5-lap races: about 2 s plain, over 5 s with coverage on
 });
