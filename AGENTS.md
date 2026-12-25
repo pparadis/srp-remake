@@ -225,7 +225,11 @@ description; any other tool should read the file before working in that area.
   nested one may be an arrow, and so may an arrow with a type annotation).
 - Tests (`*.test.ts`, `backend/test`, `e2e`) may use top-level arrow helpers.
 - Deviation: `export default` in the config files (`vite`, `vitest`, `playwright`, and `neon.ts`), which the tools require.
-- Type-aware rules run only on `src/**` and `backend/src/**` (the files a tsconfig covers); they add about 3 s to lint.
+- Type-aware rules run only on `src/**` and `backend/src/**` (the files a tsconfig covers).
+- Two TypeScripts in the root package (#306): the build runs 7.1 (the alias `@typescript/native`, called by path
+  because both packages ship a `tsc`); `typescript` stays 6.0 because typescript-eslint needs it next to its opt-in
+  7.1 backend (`EXPERIMENTAL_backend: 'tsgo'` in `eslint.config.js`). Dependabot skips the alias: bump 7.1 by hand.
+  VS Code uses its own TypeScript or the workspace's 6.0: for 7's diagnostics, install the "TypeScript 7" extension.
 - Single quotes (#74) and the rest of the layout are Prettier's (`.prettierrc.json`): lint-staged runs it on every
   staged file and CI runs `npm run format:check`. The one-off reformat commit is in `.git-blame-ignore-revs`
   (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).

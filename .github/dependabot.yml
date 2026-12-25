@@ -7,6 +7,8 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  # `typescript` stays on 6.0 for typescript-eslint; `tsc` is 7.1, from the npm alias `@typescript/native`,
+  # which Dependabot skips: bump that one by hand (#306).
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -19,6 +21,9 @@ updates:
         patterns: [vitest, '@vitest/*']
       npm:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major, version-update:semver-minor]
   - package-ecosystem: npm
     directory: /backend
     schedule:
