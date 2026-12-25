@@ -48,8 +48,7 @@ interface SrpStatus {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function gotoHome(page: Page) {
-  // The specs play v3 (v4's play order changes who moves when); v4 is the default and has no spec of its own.
-  await page.goto('/?seed=0&rules=v3');
+  await page.goto('/?seed=0');
   await expect(page.getByTestId('home-quick')).toBeVisible();
 }
 
@@ -65,14 +64,11 @@ export async function setLobbySettings(
     laps?: number;
     timer?: 0 | 30 | 60 | 120;
     botLevel?: 'easy' | 'normal' | 'hard';
-    /** Solo only: the rules version of the Rules select. */
-    rules?: 'v3' | 'v4';
     /** The id of a track in public/tracks/. */
     track?: string;
   }
 ) {
   if (s.track !== undefined) await page.getByTestId('lobby-track').selectOption(s.track);
-  if (s.rules !== undefined) await page.getByTestId('lobby-rules').selectOption(s.rules);
   if (s.timer !== undefined) {
     await page.getByTestId('lobby-turn-timer').selectOption(String(s.timer));
   }
@@ -95,7 +91,7 @@ export async function waitForRace(page: Page, opts: { keepGridSetup?: boolean } 
 }
 
 /**
- * Rules v3 and v4 open the grid setup panel by itself on a player's first turn, over the board. The specs that are not
+ * The grid setup panel opens by itself on a player's first turn, over the board. The specs that are not
  * about it keep the dealt setup (Cancel); one that is (grid-setup.spec.ts) opens the race itself and does not come here.
  */
 export async function dismissGridSetup(page: Page) {
@@ -122,7 +118,6 @@ export async function quickRace(
     bots?: number;
     laps?: number;
     botLevel?: 'easy' | 'normal' | 'hard';
-    rules?: 'v3' | 'v4';
     track?: string;
     /** Leave the grid setup panel that opens by itself (grid-setup.spec.ts is about it). */
     keepGridSetup?: boolean;
@@ -134,7 +129,6 @@ export async function quickRace(
     bots: opts.bots ?? 2,
     laps: opts.laps ?? 1,
     ...(opts.botLevel ? { botLevel: opts.botLevel } : {}),
-    ...(opts.rules ? { rules: opts.rules } : {}),
     ...(opts.track ? { track: opts.track } : {})
   });
   await startRace(page, opts);
