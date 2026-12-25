@@ -1,6 +1,6 @@
 # Build from the repo root (see docker-compose.yml): the backend bundles the
 # shared game engine from src/game, the track schema from src/validation and the track data from public/tracks.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app/backend
 
 COPY backend/package*.json ./
@@ -15,7 +15,7 @@ COPY public/tracks /app/public/tracks
 RUN ln -s /app/backend/node_modules /app/node_modules
 RUN npm run build
 
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
