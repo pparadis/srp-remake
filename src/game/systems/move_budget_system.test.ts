@@ -6,7 +6,7 @@ import {
   recordMove
 } from './move_budget_system';
 
-describe('moveBudgetSystem', () => {
+describe('moveBudgetSystem [move-budget]', () => {
   it('creates a 5-slot cycle by default', () => {
     const cycle = createMoveCycle();
     expect(cycle.spent).toHaveLength(5);

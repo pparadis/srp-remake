@@ -7,7 +7,7 @@ import { buildTrackIndex } from './track_index';
 const index = buildTrackIndex(track as unknown as TrackData);
 const at = (from: string, ...others: string[]) => draftAhead(index, from, [from, ...others]);
 
-describe('draftAhead', () => {
+describe('draftAhead [drafting]', () => {
   it('drafts a car 1 or 2 cells ahead in the same lane, reporting the gap', () => {
     expect(at('Z05_L1_00', 'Z06_L1_00')).toEqual({ cellId: 'Z06_L1_00', gap: 1 });
     expect(at('Z05_L2_00', 'Z07_L2_00')).toEqual({ cellId: 'Z07_L2_00', gap: 2 });

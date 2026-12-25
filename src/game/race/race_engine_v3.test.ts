@@ -48,7 +48,7 @@ describe('v3: the car dealt', () => {
   });
 });
 
-describe('v3: the cap and the budget of a compound', () => {
+describe('v3: the cap and the budget of a compound [compounds]', () => {
   const biggestWith = (setup: CarSetup) => {
     const state = race();
     expect(applyAction(ctx, state, { type: 'setup', setup }).ok).toBe(true);
@@ -74,7 +74,7 @@ describe('v3: the cap and the budget of a compound', () => {
     expect(budget(setupOf({ compound: 'medium', wing: 'high' }))).toBe(38);
   });
 
-  it('is one point lower while the tank holds more than 70', () => {
+  it('is one point lower while the tank holds more than 70 [heavy-tank]', () => {
     const state = race();
     const car = getActiveCar(state);
     const budgetAt = (fuel: number) => {
@@ -88,7 +88,7 @@ describe('v3: the cap and the budget of a compound', () => {
   });
 });
 
-describe('v3: wear by move size', () => {
+describe('v3: wear by move size [wear-by-move-size]', () => {
   it('burns more fuel and tire per cell on a 9 than on an 8, and less on a 7', () => {
     const state = race();
     applyAction(ctx, state, { type: 'setup', setup: setupOf({ compound: 'soft', fuelLoad: 60 }) });
@@ -122,7 +122,7 @@ describe('v3: wear by move size', () => {
   });
 });
 
-describe('v3: the fuel load', () => {
+describe('v3: the fuel load [fuel-load]', () => {
   it('sets the fuel at the grid and keeps the load on the setup', () => {
     const state = race();
     expect(applyAction(ctx, state, { type: 'setup', setup: setupOf({ fuelLoad: 60 }) }).ok).toBe(

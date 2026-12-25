@@ -122,7 +122,7 @@ describe('applyAction: move', () => {
   });
 });
 
-describe('applyAction: pit', () => {
+describe('applyAction: pit [pit-stop]', () => {
   it('applies setup, refills, and makes the car lose its next turn', () => {
     const state = newRace(5, [
       { isBot: false, ownerId: 'P1' },
@@ -232,7 +232,7 @@ describe('laps and winning', () => {
   });
 });
 
-describe('laps from a staggered grid', () => {
+describe('laps from a staggered grid [lap-counting]', () => {
   const four: RaceSeat[] = [
     { isBot: false, ownerId: 'P1' },
     { isBot: false, ownerId: 'P2' },
@@ -471,7 +471,7 @@ describe('decideBotAction autopilot policy', () => {
   });
 });
 
-describe('squeeze (boxed in)', () => {
+describe('squeeze (boxed in) [squeeze]', () => {
   // Car 1 in the middle lane, blocker ahead in its lane and both neighbouring-lane cells ahead taken.
   function boxedRace() {
     const state = newRace(5, [
@@ -550,7 +550,7 @@ describe('squeeze (boxed in)', () => {
   );
 });
 
-describe('squeeze out of a blocked pit exit', () => {
+describe('squeeze out of a blocked pit exit [pit-exit-squeeze]', () => {
   function exitRace(exitSkip = false) {
     const state = newRace(5, [
       { isBot: true, ownerId: 'B1' },
@@ -612,7 +612,7 @@ describe('squeeze out of a blocked pit exit', () => {
   );
 });
 
-describe('grid setup and the wing', () => {
+describe('grid setup and the wing [grid-setup]', () => {
   const fresh = () =>
     newRace(5, [
       { isBot: false, ownerId: 'P1' },
@@ -701,7 +701,7 @@ describe('grid setup and the wing', () => {
   });
 });
 
-describe('drafting turns and the slingshot', () => {
+describe('drafting turns and the slingshot [drafting] [slingshot]', () => {
   const humans = (): RaceState =>
     newRace(5, [
       { isBot: false, ownerId: 'P1' },
@@ -834,7 +834,7 @@ describe('drafting turns and the slingshot', () => {
   });
 });
 
-describe('v4: the leader plays first each round (#138)', () => {
+describe('v4: the leader plays first each round (#138) [leader-first]', () => {
   const progressOf = (state: RaceState, carId: number) => {
     const car = state.cars.find((c) => c.carId === carId)!;
     return (
@@ -876,7 +876,7 @@ describe('v4: the leader plays first each round (#138)', () => {
   });
 });
 
-describe('lanes as a trade-off (v5, #268)', () => {
+describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
   const seats = [{ isBot: false, ownerId: 'P1' }];
   const targetsOn = (rules: 'v4' | 'v5') => {
     const state = createRace(ctx, seats, 5, 0, rules);

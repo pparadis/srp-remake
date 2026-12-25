@@ -33,7 +33,7 @@ const delta = (from: string, to: string) =>
 const START = 'Z20_L1_00';
 const BLOCKER = 'Z23_L1_00';
 
-describe('pass and return: go around a blocker and rejoin your lane', () => {
+describe('pass and return: go around a blocker and rejoin your lane [route-search]', () => {
   it('offers lane-1 cells beyond the blocker, which used to be unreachable in one move', () => {
     const targets = targetsFrom(START, [BLOCKER]);
     // before the blocker: as before
@@ -199,7 +199,7 @@ describe('cars on the lane-3 bend, where forwardIndex repeats (#114)', () => {
   });
 });
 
-describe('price of a lane change', () => {
+describe('price of a lane change [lane-change-price]', () => {
   it("keeps ordinary single lane changes at today's price", () => {
     // values the engine charged before pass-and-return (checked against it on simulated races)
     expect(targetsFrom('Z01_L1_00').get('Z02_L2_00')?.moveSpend).toBe(2);
