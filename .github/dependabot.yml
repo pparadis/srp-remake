@@ -11,6 +11,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # 2 to 3 times slower under software WebGL (#295)
+      - dependency-name: phaser
+        versions: ['4.3.0']
     groups:
       npm:
         update-types: [minor, patch]
