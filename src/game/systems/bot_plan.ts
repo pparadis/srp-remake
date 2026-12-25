@@ -63,7 +63,7 @@ export interface BotPlanContext {
   adapt?: boolean;
   // Race seed, for Easy's dice.
   seed?: number;
-  // The other cars: lane-1 equivalent position and lane (the pit lane for cars in it).
+  // The other cars on the main lanes (one in the pit lane is no rival to pass, queue behind or block).
   rivals?: RivalView[];
 }
 
@@ -135,6 +135,21 @@ export function cycleSizes(budget: number): number[] {
   return Array.from({ length: MOVE_CYCLE.moves }, (_item, i) => base + (i < larger ? 1 : 0));
 }
 
+// The mean size factor of a cycle, kept per rules object and budget: every projection of every bot decision asks for it.
+const cycleFactors = new WeakMap<ResourceRules, Map<number, { tire: number; fuel: number }>>();
+function cycleFactor(budget: number, resources: ResourceRules): { tire: number; fuel: number } {
+  let known = cycleFactors.get(resources);
+  if (!known) cycleFactors.set(resources, (known = new Map()));
+  let factor = known.get(budget);
+  if (!factor) {
+    const sizes = cycleSizes(budget);
+    const mean = (kind: 'tire' | 'fuel') =>
+      sizes.reduce((sum, size) => sum + resources.sizeFactor(size)[kind], 0) / sizes.length;
+    known.set(budget, (factor = { tire: mean('tire'), fuel: mean('fuel') }));
+  }
+  return factor;
+}
+
 // Per-cell wear averaged over the moves of a cycle at this car's budget: the pace it mostly runs at. The same as
 // wearPerCell where the size of a move changes nothing (v1 and v2).
 export function expectedWearPerCell(
@@ -143,10 +158,8 @@ export function expectedWearPerCell(
   lane?: keyof LaneTable
 ): { tire: number; fuel: number } {
   const base = wearPerCell(car.setup, resources, lane);
-  const sizes = cycleSizes(resources.cycleBudget(car));
-  const mean = (kind: 'tire' | 'fuel') =>
-    sizes.reduce((sum, size) => sum + resources.sizeFactor(size)[kind], 0) / sizes.length;
-  return { tire: base.tire * mean('tire'), fuel: base.fuel * mean('fuel') };
+  const factor = cycleFactor(resources.cycleBudget(car), resources);
+  return { tire: base.tire * factor.tire, fuel: base.fuel * factor.fuel };
 }
 
 // Cells of racing left before tire or fuel hits 0; `safety` shaves the projection for planning.
@@ -307,10 +320,13 @@ export function pitSetupFor(car: Car, cell: TrackCell, plan: BotPlanContext): Ca
   );
 }
 
-/** What the car holds after a stop that fits `setup`: fresh tires and the tank topped up to the fuel load. */
+/**
+ * What the car holds after a stop that fits `setup`: fresh tires and the tank topped up to the fuel load. A projection
+ * to read from: it shares `setup` with the caller (a copy per projection is slow).
+ */
 export function servicedCar(car: Wearing, setup: CarSetup, resources: ResourceRules): Wearing {
   const serviced = { tire: car.tire, fuel: car.fuel, setup: car.setup };
-  resources.pitService(serviced, structuredClone(setup));
+  resources.pitService(serviced, setup);
   return serviced;
 }
 
@@ -341,15 +357,16 @@ export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext): bool
   if (toFeeder === null) return false;
   const { remaining, untilEmpty, shortfall } = projectShortfall(car, cell, plan);
   if (shortfall === 0) return false;
+  // Pit as late as possible, but before the next pass would find the car already empty. Asked before the setup search,
+  // which costs far more.
+  if (untilEmpty - toFeeder >= plan.spineLen + 10 + (plan.style?.pitWindow ?? 0)) return false;
   const stopSetup = bestSetup(remaining - toFeeder, plan.resources, car.fuel);
   const serviced = servicedCar(car, stopSetup, plan.resources);
   const fresh = cellsUntilEmpty(serviced.tire, serviced.fuel, stopSetup, plan.resources);
   const afterStop = Math.max(0, remaining - toFeeder - fresh);
   const gain =
     (shortfall - afterStop) * EMPTY_SLOWDOWN - PIT_LANE_CELLS + (plan.style?.pitGain ?? 0);
-  if (gain <= 0) return false;
-  // Pit as late as possible, but before the next pass would find the car already empty.
-  return untilEmpty - toFeeder < plan.spineLen + 10 + (plan.style?.pitWindow ?? 0);
+  return gain > 0;
 }
 
 // Progress a move makes along the track. Outer lanes have cells that share a forwardIndex, so

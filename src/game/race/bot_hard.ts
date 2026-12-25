@@ -40,7 +40,13 @@ const VALUE = {
 } as const;
 
 interface HardDeps {
-  applyAction(ctx: RaceContext, state: RaceState, action: RaceAction): ApplyResult;
+  // `targets`: the active car's, already computed when its action was decided (no second search).
+  applyAction(
+    ctx: RaceContext,
+    state: RaceState,
+    action: RaceAction,
+    targets: BotTurnDecision['targets']
+  ): ApplyResult;
   // The Normal policy for whoever is active in `state`.
   decideNormal(ctx: RaceContext, state: RaceState): BotTurnDecision;
 }
@@ -101,15 +107,16 @@ function simulateRound(
   state: RaceState,
   meId: number,
   action: RaceAction,
+  targets: BotTurnDecision['targets'],
   deps: HardDeps
 ): RaceState | null {
   const sim = structuredClone(state);
-  if (!deps.applyAction(ctx, sim, action).ok) return null;
+  if (!deps.applyAction(ctx, sim, action, targets).ok) return null;
   let guard = sim.cars.length * 2;
   while (sim.winnerCarId === null && getCurrentCarId(sim.turn) !== meId && guard > 0) {
     guard -= 1;
     const reply = deps.decideNormal(ctx, sim);
-    if (!deps.applyAction(ctx, sim, reply.action).ok) break;
+    if (!deps.applyAction(ctx, sim, reply.action, reply.targets).ok) break;
   }
   return sim;
 }
@@ -138,6 +145,7 @@ export function decideHardBotAction(
       state,
       car.carId,
       actionFor(ctx, plan, car, candidate.cellId, candidate.info),
+      normal.targets,
       deps
     );
     if (!sim) continue;

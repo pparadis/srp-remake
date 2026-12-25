@@ -124,34 +124,47 @@ interface Route {
   laneChanges: number;
 }
 
-// The track as integer arrays, built once per track: the route search runs for every bot decision and every lookahead.
+// The track as linked nodes, built once per track: the route search runs for every bot decision and every lookahead, so
+// all that depends on the track alone (which steps are legal, which change lane) is worked out here, not in the search.
+interface RouteNode {
+  id: string;
+  index: number;
+  edges: RouteEdge[];
+}
+interface RouteEdge {
+  to: RouteNode;
+  changesLane: boolean;
+  diagonal: boolean;
+}
 interface RouteGraph {
-  ids: string[];
-  index: Map<string, number>;
-  next: number[][];
-  lane: number[];
-  lap: number[];
-  pitEntry: boolean[];
+  nodes: RouteNode[];
+  byId: Map<string, RouteNode>;
 }
 const routeGraphs = new WeakMap<TrackIndex, RouteGraph>();
 function routeGraphOf(trackIndex: TrackIndex): RouteGraph {
   let graph = routeGraphs.get(trackIndex);
   if (graph) return graph;
-  const cells = trackIndex.track.cells;
-  const index = new Map(cells.map((c, i) => [c.id, i]));
-  graph = {
-    ids: cells.map((c) => c.id),
-    index,
-    next: cells.map((c) =>
-      c.next.flatMap((id) => {
-        const i = index.get(id);
-        return i === undefined ? [] : [i];
-      })
-    ),
-    lane: cells.map((c) => c.laneIndex),
-    lap: cells.map((c) => trackIndex.lapPos.get(c.id) ?? c.forwardIndex),
-    pitEntry: cells.map((c) => (c.tags ?? []).includes('PIT_ENTRY'))
-  };
+  const { cellMap, track } = trackIndex;
+  const nodes = track.cells.map((c, index): RouteNode => ({ id: c.id, index, edges: [] }));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const node of nodes) {
+    const from = must(cellMap.get(node.id), 'cell of a route node');
+    for (const id of from.next) {
+      const to = byId.get(id);
+      const cell = cellMap.get(id);
+      if (!to || !cell) continue;
+      const toPitLane = cell.laneIndex === PIT_LANE;
+      const toPitEntry = (cell.tags ?? []).includes('PIT_ENTRY');
+      // pit entry only from lane 1, the rest of the pit lane only from the pit lane
+      if (toPitEntry && from.laneIndex !== INNER_MAIN_LANE) continue;
+      if (toPitLane && !toPitEntry && from.laneIndex !== PIT_LANE) continue;
+      const changesLane =
+        !toPitLane && from.laneIndex !== PIT_LANE && cell.laneIndex !== from.laneIndex;
+      const diagonal = changesLane && lapAhead(trackIndex, from, cell) >= DIAGONAL_MIN_GAIN;
+      node.edges.push({ to, changesLane, diagonal });
+    }
+  }
+  graph = { nodes, byId };
   routeGraphs.set(trackIndex, graph);
   return graph;
 }
@@ -172,78 +185,44 @@ function searchRoutes(
   trace?: { parent: Int32Array; best: Int32Array }
 ): Map<string, Route & { minSteps: number }> {
   const g = routeGraphOf(trackIndex);
-  const { spineLen } = trackIndex;
-  const start = must(g.index.get(startCell.id), 'start cell in the route graph');
-  // lap position gained from cell a to cell b, as lapAhead does it
-  const gain = (a: number, b: number) =>
-    Math.round(
-      ((((must(g.lap[b], 'lap position') - must(g.lap[a], 'lap position')) % spineLen) + spineLen) %
-        spineLen) *
-        10
-    ) / 10;
-  const blocked = new Uint8Array(g.ids.length);
+  const start = must(g.byId.get(startCell.id), 'start cell in the route graph');
+  const blocked = new Uint8Array(g.nodes.length);
   for (const id of occupied) {
-    const i = g.index.get(id);
-    if (i !== undefined && i !== start) blocked[i] = 1;
+    const node = g.byId.get(id);
+    if (node && node !== start) blocked[node.index] = 1;
   }
-  const seen = new Uint8Array(g.ids.length * MAX_DIAGONALS);
-  seen[start * MAX_DIAGONALS] = 1;
-  const minSteps = new Int16Array(g.ids.length);
-  const steps = new Int16Array(g.ids.length);
-  const price = new Int16Array(g.ids.length).fill(32767);
-  const changes = new Int16Array(g.ids.length);
-  const order: number[] = [];
-  // frontier entries: cell, diagonal lane changes, all lane changes
-  let frontier = [start, 0, 0];
-  for (let step = 0; step < maxSteps && frontier.length > 0; step += 1) {
-    const nextFrontier: number[] = [];
-    for (let f = 0; f < frontier.length; f += 3) {
-      const cur = must(frontier[f], 'frontier cell');
-      const diagonals = must(frontier[f + 1], 'frontier diagonals');
-      const laneChanges = must(frontier[f + 2], 'frontier lane changes');
-      const curLane = must(g.lane[cur], 'lane');
-      for (const nxt of must(g.next[cur], 'next cells')) {
-        if (blocked[nxt]) continue;
-        const lane = must(g.lane[nxt], 'lane');
-        const isPitLane = lane === PIT_LANE;
-        if (g.pitEntry[nxt] && curLane !== INNER_MAIN_LANE) continue;
-        if (isPitLane && !g.pitEntry[nxt] && curLane !== PIT_LANE) continue;
-        const changesLane = !isPitLane && curLane !== PIT_LANE && lane !== curLane;
-        const diagonal = changesLane && gain(cur, nxt) >= DIAGONAL_MIN_GAIN;
-        const nextDiagonals = diagonals + (diagonal ? 1 : 0);
+  const seen = new Uint8Array(g.nodes.length * MAX_DIAGONALS);
+  seen[start.index * MAX_DIAGONALS] = 1;
+  const best = new Map<string, Route & { minSteps: number }>();
+  let frontier = [{ node: start, diagonals: 0, laneChanges: 0 }];
+  for (let steps = 1; steps <= maxSteps && frontier.length > 0; steps += 1) {
+    const nextFrontier: typeof frontier = [];
+    for (const { node, diagonals, laneChanges } of frontier) {
+      for (const { to, changesLane, diagonal } of node.edges) {
+        if (blocked[to.index]) continue;
+        const nextDiagonals = diagonal ? diagonals + 1 : diagonals;
         // Even the cheapest price of this route (cells + surcharges beyond the first) is over budget: prune.
-        if (step + 1 + (nextDiagonals > 1 ? nextDiagonals - 1 : 0) > maxSteps) continue;
-        const key = nxt * MAX_DIAGONALS + nextDiagonals;
+        if (nextDiagonals > 1 && steps + nextDiagonals - 1 > maxSteps) continue;
+        const key = to.index * MAX_DIAGONALS + nextDiagonals;
         if (seen[key]) continue;
         seen[key] = 1;
-        const nextChanges = laneChanges + (changesLane ? 1 : 0);
-        nextFrontier.push(nxt, nextDiagonals, nextChanges);
-        const p = step + 1 + nextDiagonals;
-        const known = must(price[nxt], 'price');
-        if (known === 32767) {
-          order.push(nxt);
-          minSteps[nxt] = step + 1;
-        }
+        const nextChanges = changesLane ? laneChanges + 1 : laneChanges;
+        nextFrontier.push({ node: to, diagonals: nextDiagonals, laneChanges: nextChanges });
+        if (trace) trace.parent[key] = node.index * MAX_DIAGONALS + diagonals;
+        const price = steps + nextDiagonals;
+        const known = best.get(to.id);
         // frontiers go by steps, so the first visit has the fewest; later visits can only win on price.
-        if (trace) trace.parent[key] = cur * MAX_DIAGONALS + diagonals;
-        if (p < known) {
-          price[nxt] = p;
-          steps[nxt] = step + 1;
-          changes[nxt] = nextChanges;
-          if (trace) trace.best[nxt] = key;
-        }
+        if (known && price >= known.price) continue;
+        if (trace) trace.best[to.index] = key;
+        best.set(to.id, {
+          steps,
+          price,
+          laneChanges: nextChanges,
+          minSteps: known ? known.minSteps : steps
+        });
       }
     }
     frontier = nextFrontier;
-  }
-  const best = new Map<string, Route & { minSteps: number }>();
-  for (const i of order) {
-    best.set(must(g.ids[i], 'cell id'), {
-      steps: must(steps[i], 'steps'),
-      price: must(price[i], 'price'),
-      laneChanges: must(changes[i], 'lane changes'),
-      minSteps: must(minSteps[i], 'minimum steps')
-    });
   }
   return best;
 }
@@ -263,21 +242,21 @@ export function routeCells(
   const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
   const g = routeGraphOf(trackIndex);
-  const target = g.index.get(targetCellId);
-  const start = g.index.get(startCellId);
-  if (!startCell || target === undefined || start === undefined || target === start) return null;
+  const target = g.byId.get(targetCellId);
+  const start = g.byId.get(startCellId);
+  if (!startCell || !target || !start || target === start) return null;
   const trace = {
-    parent: new Int32Array(g.ids.length * MAX_DIAGONALS),
-    best: new Int32Array(g.ids.length).fill(-1)
+    parent: new Int32Array(g.nodes.length * MAX_DIAGONALS),
+    best: new Int32Array(g.nodes.length).fill(-1)
   };
   searchRoutes(trackIndex, startCell, occupied, maxSteps, trace);
-  let key = must(trace.best[target], 'best state');
+  let key = must(trace.best[target.index], 'best state');
   if (key < 0) return null;
   const cells: string[] = [];
   for (;;) {
-    const cell = Math.floor(key / MAX_DIAGONALS);
-    cells.push(must(g.ids[cell], 'cell id'));
-    if (cell === start) return cells.reverse();
+    const node = must(g.nodes[Math.floor(key / MAX_DIAGONALS)], 'route node');
+    cells.push(node.id);
+    if (node === start) return cells.reverse();
     key = must(trace.parent[key], 'parent state');
   }
 }
@@ -363,6 +342,13 @@ export function computeValidTargets(
     if (occupied.has(cellId)) continue;
     const cell = cellMap.get(cellId);
     if (!cell) continue;
+    if (
+      !startIsPitLane &&
+      cell.laneIndex !== PIT_LANE &&
+      Math.abs(cell.laneIndex - startCell.laneIndex) > 1
+    ) {
+      continue;
+    }
     const isPitEntryTarget = (cell.tags ?? []).includes('PIT_ENTRY');
     const isPitBox = (cell.tags ?? []).includes('PIT_BOX');
     const passing = cellId === passTarget;
@@ -372,14 +358,6 @@ export function computeValidTargets(
     if (startIsPitLane && cell.laneIndex === PIT_LANE && d > 1) {
       if (!passing && (!pitBoxAdjacent || !isPitBox)) continue;
     }
-    if (
-      !startIsPitLane &&
-      cell.laneIndex !== PIT_LANE &&
-      Math.abs(cell.laneIndex - startCell.laneIndex) > 1
-    ) {
-      continue;
-    }
-    const targetDelta = lapAhead(trackIndex, startCell, cell);
     // Main-lane moves are priced by their cheapest route (lane changes included); the pit lane keeps the plain walk.
     const route: Route | undefined =
       !startIsPitLane && cell.laneIndex !== PIT_LANE ? routes.get(cellId) : undefined;
@@ -387,8 +365,9 @@ export function computeValidTargets(
     if (
       !startIsPitLane &&
       cell.laneIndex !== startCell.laneIndex &&
-      (targetDelta < DIAGONAL_MIN_GAIN || cell.zoneIndex === startCell.zoneIndex) &&
-      !isPitEntryTarget
+      !isPitEntryTarget &&
+      (cell.zoneIndex === startCell.zoneIndex ||
+        lapAhead(trackIndex, startCell, cell) < DIAGONAL_MIN_GAIN)
     ) {
       continue;
     }
@@ -408,7 +387,7 @@ export function computeValidTargets(
       moveSpend > steps;
     if (slingshot) moveSpend -= 1;
     if (moveSpend > maxSteps) continue;
-    if (options.disallowPitBoxTargets && (cell.tags ?? []).includes('PIT_BOX')) continue;
+    if (options.disallowPitBoxTargets && isPitBox) continue;
 
     const { tireCost, fuelCost } = computeCosts(
       steps,
@@ -418,17 +397,20 @@ export function computeValidTargets(
       drafted,
       options.laneTradeOff ? trackIndex : undefined
     );
-    targets.set(cellId, {
+    const info: TargetInfo = {
       distance: steps,
       moveSpend,
       tireCost,
       fuelCost,
-      isPitTrigger: (cell.tags ?? []).includes('PIT_BOX'),
-      ...(route && route.laneChanges >= 2 ? { laneChanges: route.laneChanges } : {}),
-      ...(drafted ? { drafted: true as const } : {}),
-      ...(slingshot ? { slingshot: true as const } : {}),
-      ...(slingshot && moveSpend + 1 > maxSteps ? { slingshotOnly: true as const } : {})
-    });
+      isPitTrigger: isPitBox
+    };
+    if (route && route.laneChanges >= 2) info.laneChanges = route.laneChanges;
+    if (drafted) info.drafted = true;
+    if (slingshot) {
+      info.slingshot = true;
+      if (moveSpend + 1 > maxSteps) info.slingshotOnly = true;
+    }
+    targets.set(cellId, info);
   }
 
   if (options.allowPitExitSkip && startIsPitLane && (startCell.tags ?? []).includes('PIT_BOX')) {
