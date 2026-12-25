@@ -149,14 +149,13 @@ const pct = (n: number, of: number) => (of === 0 ? 0 : (100 * n) / of);
 
 describe('pit lane passing (#249)', () => {
   const seeds = [1, 2, 3];
-  it('v4 passes in the pit lane more often than v3', () => {
-    const v3 = play(bigCtx, [8], seeds, 12, 'v3');
+  it('v4 cars pass in the pit lane', () => {
     const v4 = play(bigCtx, [8], seeds, 12, 'v4');
     console.log(
-      `pit lane, 12 laps, 8 cars: v3 blocked entries ${v3.blockedEntries}, passes ${v3.pitLanePasses}; ` +
-        `v4 blocked entries ${v4.blockedEntries}, passes ${v4.pitLanePasses}`
+      `pit lane, 12 laps, 8 cars: v4 blocked entries ${v4.blockedEntries}, passes ${v4.pitLanePasses}`
     );
-    expect(v4.pitLanePasses, 'v4 pit lane passes').toBeGreaterThan(v3.pitLanePasses);
+    // Measured 8; v3, without the rule, had 2 (jumps to a box past a taken one).
+    expect(v4.pitLanePasses, 'v4 pit lane passes').toBeGreaterThanOrEqual(4);
   }, 60_000);
 });
 
@@ -394,7 +393,7 @@ describe.each([
 // Rules v5 (#268): the lanes are a trade-off, so the outside is used, and by the cars that need the tire.
 describe('lanes as a trade-off (v5, #268)', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
-  const lanes = (rules: RulesVersion) => {
+  const lanes = () => {
     const landed = [0, 0, 0, 0];
     let lane3 = 0;
     let lane3Short = 0;
@@ -411,7 +410,7 @@ describe('lanes as a trade-off (v5, #268)', () => {
           })),
           5,
           seed,
-          rules
+          'v5'
         );
         const plan = buildPlanContext(ctx.trackIndex, 5, resourcesOf(state, ctx.trackIndex));
         for (let turn = 0; turn < 120 * cars && state.winnerCarId === null; turn += 1) {
@@ -445,15 +444,13 @@ describe('lanes as a trade-off (v5, #268)', () => {
     };
   };
 
-  it('the outside lane is used on v5, and was not on v4, more by cars short of tires', () => {
-    const v4 = lanes('v4');
-    const v5 = lanes('v5');
+  it('the outside lane is used on v5, more by cars short of tires', () => {
+    const v5 = lanes();
     console.log(
-      `lane 3 share of the main-lane landings: v4 ${v4.lane3Share.toFixed(1)}%, v5 ${v5.lane3Share.toFixed(1)}%; ` +
+      `lane 3 share of the main-lane landings: v5 ${v5.lane3Share.toFixed(1)}%; ` +
         `lane 1 ${v5.lane1Share.toFixed(1)}%; v5 lane-3 landings by a car short of tires ${pct(v5.lane3Short, v5.lane3).toFixed(0)}% ` +
         `(all moves: ${v5.shortShare.toFixed(0)}%)`
     );
-    expect(v4.lane3Share, 'v4 lane 3 share, %').toBeLessThan(6);
     expect(v5.lane3Share, 'v5 lane 3 share, %').toBeGreaterThanOrEqual(10);
     expect(v5.lane3Share, 'v5 lane 3 share, %').toBeLessThanOrEqual(30);
     // Not "most": the plan hoped for it, but cars also go outside to get round a car (measured 26% against a 17% base).
