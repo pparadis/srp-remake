@@ -1,19 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
-import { bearer, legalMove, playRaceToEnd, readLobby } from './helpers.js';
+import {
+  bearer,
+  legalMove,
+  playRaceToEnd,
+  readLobby,
+  BASE_CONFIG as TEST_CONFIG
+} from './helpers.js';
 
 // The player token in a header (#194 step 3): every lobby route reads `Authorization: Bearer`. The body or query field
 // still works for one release, for a page loaded before the deploy; the WebSocket keeps its query (a browser sets no
 // header on one, see ws.sync.contract.test.ts).
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 type App = Awaited<ReturnType<typeof createApp>>;
 type How = 'header' | 'legacy';
 

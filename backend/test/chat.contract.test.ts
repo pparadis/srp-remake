@@ -4,14 +4,7 @@ import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import type { ChatMessage } from '../src/types.js';
-import { playRaceToEnd } from './helpers.js';
-
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 type App = Awaited<ReturnType<typeof createApp>>;
 interface Seat {

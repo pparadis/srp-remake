@@ -3,16 +3,9 @@ import test, { mock } from 'node:test';
 import type { BackendConfig } from '../src/config.js';
 import { loadConfig } from '../src/config.js';
 import { createApp, redactTokens } from '../src/server.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A partial config, like the other contract tests: the rate limit is off unless a test turns it on.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 type App = Awaited<ReturnType<typeof createApp>>;
 
 // `fakeTime` mocks Date and setInterval from before the app starts, so the reaper's interval is the fake one.

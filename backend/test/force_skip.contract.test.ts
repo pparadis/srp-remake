@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ApplyResult } from '../../src/game/race/race_engine';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-
-const CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400,
-  HOST_GRACE_SECONDS: 45
-};
+import { BASE_CONFIG as CONFIG } from './helpers.js';
 
 test('force-skip: 409 when the autopilot turn is refused, not a 200 with nothing played', async (t) => {
   class RefusingStore extends LobbyStore {

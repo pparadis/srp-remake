@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
 import type { RaceState } from '../src/types.js';
-import { legalMove, playRaceToEnd } from './helpers.js';
-
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
+import { legalMove, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 interface WsEvent {
   event: string;

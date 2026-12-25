@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replayRace } from '../../src/game/race/race_log';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext } from '../src/tracks.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // GET /lobbies/:id/recap (#169): the finished race as data, for a seated player, and only once somebody has won.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 async function seatedRace(t: test.TestContext) {
   const lobbyStore = new LobbyStore();
   const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore });

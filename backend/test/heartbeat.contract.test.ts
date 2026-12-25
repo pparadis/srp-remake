@@ -2,17 +2,9 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-
-const CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400,
-  HOST_GRACE_SECONDS: 45
-};
+import { BASE_CONFIG as CONFIG } from './helpers.js';
 
 async function lobbyWithTwoSeats(t: { after: (fn: () => Promise<void>) => void }) {
   const app = await createApp(CONFIG, { logger: false, pingIntervalMs: 60 });

@@ -47,6 +47,9 @@ jobs:
         run: npm run format:check
       - name: Lint
         run: npm run lint
+      # The files the two builds do not check: tools, the configs, the e2e specs and the backend tests (#318).
+      - name: Type Check
+        run: npm run typecheck
       - name: Test Coverage
         run: npm run test:coverage
       - name: Build

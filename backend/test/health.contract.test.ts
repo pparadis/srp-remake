@@ -2,15 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadConfig, type BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
-
-const BASE: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400,
-  HOST_GRACE_SECONDS: 45,
-  TURN_TIMER_TIME_SCALE: 1
-};
+import { BASE_CONFIG as BASE } from './helpers.js';
 
 async function health(config: BackendConfig) {
   const app = await createApp(config, { logger: false });

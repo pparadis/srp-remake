@@ -2,15 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
+import { BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // Renaming a player in the lobby (#78): PATCH /lobbies/:id/player.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 type App = Awaited<ReturnType<typeof createApp>>;
 
 async function startApp(t: test.TestContext, config: Partial<BackendConfig> = {}): Promise<App> {
