@@ -40,7 +40,7 @@ async function startRace(
   return { app, lobbyId: created.lobby.lobbyId, token: created.playerToken, raceState, submit };
 }
 
-test('rejects illegal actions without touching the race', async (t) => {
+test('rejects illegal actions without touching the race [skip-only-when-stuck]', async (t) => {
   const { app, lobbyId, token, raceState, submit } = await startRace();
   t.after(() => app.close());
   const hostSetup = raceState.cars[0]!.setup;

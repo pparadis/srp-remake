@@ -425,7 +425,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z01_L0_00')).toBe(false);
   });
 
-  it('disallows pit box targets after service', () => {
+  it('disallows pit box targets after service [no-second-stop]', () => {
     const occupied = new Set<string>();
     occupied.add('Z02_L0_00');
     const targets = computeValidTargets(
