@@ -905,6 +905,28 @@ describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
     expect(perCell(1)[0]).toBeCloseTo(perCell(2)[0]!, 0);
   });
 
+  // #289: the outside is easy on tires, so a car short of them stayed there and drove past the entry.
+  it.each(['hard', 'normal'] as const)('a %s bot due a stop comes in from lane 3', (botLevel) => {
+    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1', botLevel }], 12, 0, 'v5');
+    const car = getActiveCar(state);
+    Object.assign(car, { cellId: 'Z06_L3_00', lapCount: 5, tire: 30, fuel: 25 });
+    while (car.lapCount === 5 && !car.pitServiced) {
+      expect(applyAction(ctx, state, decideBotAction(ctx, state).action).ok).toBe(true);
+    }
+    expect(ctx.cellMap.get(car.cellId)!.laneIndex).toBe(0);
+  });
+
+  it('a bot due a stop does not end beside the last lane-1 cell before the entry', () => {
+    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1' }], 12, 0, 'v5');
+    const car = getActiveCar(state);
+    Object.assign(car, { cellId: 'Z22_L2_00', lapCount: 5, tire: 25, fuel: 20 });
+    const scores = new Map(
+      decideBotAction(ctx, state, 'normal').trace!.candidates.map((c) => [c.cellId, c.score])
+    );
+    // Z29_L2 is level with the entry's lane-1 cell: one cell short of it a car can still come in, level it cannot.
+    expect(scores.get('Z28_L2_00')).toBeGreaterThan(scores.get('Z29_L2_00')!);
+  });
+
   it('applies the price of the target lane to the car', () => {
     const { state, car, targets } = targetsOn('v5');
     const [id, info] = inLane(targets, 2)[0]!;

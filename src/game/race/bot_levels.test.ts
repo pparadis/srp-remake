@@ -136,6 +136,18 @@ describe('bot levels benchmark on rules v5', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeLessThan(order[1]!);
   });
+
+  // 8 laps of it take a stop: Hard lost to Normal there while it saved the tires a stop replaces (#289).
+  it('keeps that order on the big oval, stops included', () => {
+    const big = runBench(createRaceContext(parseTrack(bigOval)), {
+      lineup,
+      laps: [5, 8],
+      seeds: [1, 2, 3, 4],
+      rulesVersion: 'v5'
+    });
+    const order = lineup.map((p) => big.stats.get(p)!.avgFinish);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  }, 60_000);
 });
 
 // The compounds: every compound is the fastest at some race length (soft in a sprint,
