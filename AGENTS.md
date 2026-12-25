@@ -211,8 +211,9 @@ description; any other tool should read the file before working in that area.
 
 - If a test failure is reported, run `npm test` first to confirm the failure before using `npm run test:coverage`.
 - From time to time, run `npm run build` to ensure the full build stays green.
-- `npm run deps:check` (#315, by hand, not in CI) says what is behind or vulnerable, root and backend. A red dependency
-  PR is handled the week it arrives, or gets an issue naming its blocker.
+- `npm run deps:check` (#315, by hand, not in CI) says what is behind or vulnerable (npm in root and
+  backend, and the Node LTS major) and shows the Postgres major; Dependabot does not follow Node or the Docker images. A
+  red dependency PR is handled the week it arrives, or gets an issue naming its blocker.
 
 ## TypeScript style
 
