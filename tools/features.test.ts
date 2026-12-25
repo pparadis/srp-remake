@@ -11,14 +11,17 @@ const [catalogue = '', history = ''] = page.split('\n## History\n');
 const entries = [...catalogue.matchAll(/^- `([a-z0-9-]+)`.*$/gm)];
 const ids = entries.map((m) => m[1] ?? '');
 
-// The title of every describe / it / test call (with or without `.each(...)`) in the tracked tests.
-const CALL = /\b(?:describe|it|test)(?:\.each\([\s\S]*?\))?\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g;
+// The title of every describe / it / test call (with or without `.each(...)`) in the tracked tests. A call starts its
+// line, so a commented-out test does not count.
+const CALL =
+  /^[ \t]*(?:test\.)?(?:describe|it|test)(?:\.each\([\s\S]*?\))?\s*\(\s*(['"`])((?:\\.|(?!\1).)*)\1/gm;
 const tags = execFileSync('git', ['ls-files', '*.test.ts', '*.spec.ts'], { encoding: 'utf8' })
   .split('\n')
   .filter(Boolean)
   .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(CALL)])
+  // Any bracketed word is a tag, so a misspelled one ([Drafting], [draft_ing]) is reported rather than ignored.
   .flatMap((call) =>
-    [...(call[2] ?? '').matchAll(/\[([a-z][a-z0-9-]+)\]/g)].map((m) => m[1] ?? '')
+    [...(call[2] ?? '').matchAll(/\[([A-Za-z][^[\]]*)\]/g)].map((m) => m[1] ?? '')
   );
 
 /** A heading's anchor, as GitHub makes it. */
