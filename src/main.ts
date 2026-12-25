@@ -447,7 +447,7 @@ async function sendChatText(text: string) {
     // the broadcast brings it too; the panel drops the duplicate
     chat.add(message);
   } catch (error) {
-    throw new Error(toErrorText(error));
+    throw new Error(toErrorText(error), { cause: error });
   }
 }
 

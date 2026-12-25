@@ -16,9 +16,16 @@ function panel(
 
 const canvas = new DOMRect(0, 0, 1280, 800);
 
+// Attached: like a browser, jsdom computes no style for an element outside the document.
+function createHud(): HTMLElement {
+  return document.body.appendChild(document.createElement('div'));
+}
+
 describe('hudGutters', () => {
+  afterEach(() => document.body.replaceChildren());
+
   it('takes the side columns of a desktop from the left and the right', () => {
-    const hud = document.createElement('div');
+    const hud = createHud();
     panel(hud, { x: 10, y: 10, w: 210, h: 400 }, 'left');
     panel(hud, { x: 1020, y: 10, w: 250, h: 300 }, 'right');
     panel(hud, { x: 500, y: 10, w: 200, h: 30 }); // the banner floats over the track
@@ -26,7 +33,7 @@ describe('hudGutters', () => {
   });
 
   it('takes a top bar from the top, and ignores a closed drawer and floating panels', () => {
-    const hud = document.createElement('div');
+    const hud = createHud();
     panel(hud, { x: 6, y: 4, w: 700, h: 30 }, 'top');
     panel(hud, { x: 600, y: 40, w: 0, h: 0 }, 'right'); // display: none
     panel(hud, { x: 600, y: 40, w: 230, h: 200 }, 'none'); // an open drawer covers the track on purpose
@@ -34,7 +41,7 @@ describe('hudGutters', () => {
   });
 
   it('measures from the canvas, not the page', () => {
-    const hud = document.createElement('div');
+    const hud = createHud();
     panel(hud, { x: 30, y: 20, w: 200, h: 100 }, 'left');
     expect(hudGutters(hud, new DOMRect(20, 20, 1000, 700)).left).toBe(220);
   });
