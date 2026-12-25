@@ -31,3 +31,22 @@ updates:
     groups:
       npm-backend:
         update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+    ignore:
+      # Node moves by hand, to an LTS only, in one PR: .nvmrc, the workflows, this image and @types/node (#315).
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+  # Also covers the Postgres of ci.yml by hand: Dependabot does not read a workflow's service images.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Postgres follows the version Neon runs in production, not the latest (#315).
+      - dependency-name: '*postgres'
+        update-types: [version-update:semver-major]
+      # our own image, built here
+      - dependency-name: localhost/*

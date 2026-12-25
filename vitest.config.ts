@@ -12,6 +12,7 @@ export default defineConfig({
       'tools/diagrams/**/*.test.ts',
       'tools/gen_track.test.ts',
       'tools/make404.test.ts',
+      'tools/deps_check.test.ts',
       'tools/file_names.test.ts'
     ],
     environment: 'jsdom',
