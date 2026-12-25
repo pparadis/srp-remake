@@ -149,7 +149,11 @@ export default [
     files: ['src/**/*.ts', 'backend/src/**/*.ts'],
     ignores: ['**/*.d.ts'],
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname }
+      // TypeScript 7.1 checks types here: typescript-eslint's opt-in backend, until its formal support (#306).
+      parserOptions: {
+        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        tsconfigRootDir: import.meta.dirname
+      }
     },
     rules: {
       '@typescript-eslint/prefer-readonly': 'error',
