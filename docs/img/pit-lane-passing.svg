@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 658" width="840" height="658">
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0b0f14"/><rect width="3" height="7" fill="#5aa9ff" opacity="0.5"/></pattern></defs>
 <rect x="0" y="0" width="840" height="658" fill="#0b0f14"/>
-<text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Pit lane passing (v4): a jam cannot block the entry</text>
+<text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Pit lane passing: a jam cannot block the entry</text>
 <text x="40" y="70" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Each cell shows what the engine offers, or a cross.</text>
 <text x="40" y="88" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The pit lane has its own forwardIndex scale: its dots do not compare with lane 1.</text>
 <rect x="40" y="126" width="760" height="245.6" rx="10" fill="#111821" stroke="#2a3642"/>
-<text x="60" y="154" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">v4: from next to a taken box you still reach a free one</text>
-<text x="60" y="172" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The car in Z02 is in its box; v3 offers nothing here.</text>
+<text x="60" y="154" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">From next to a taken box you still reach a free one</text>
+<text x="60" y="172" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The car in Z02 is in its box: the jump goes past it.</text>
 <polyline points="111.2,315.6 234.7,315.6 358.2,315.6 481.7,315.6 605.3,315.6 728.8,315.6" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
 <polyline points="111.3,232.0 234.8,232.0 358.3,232.0 481.8,232.0 605.3,232.0 728.8,232.0" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
 <circle cx="111.2" cy="315.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
@@ -49,7 +49,7 @@
 <rect x="212.7" y="300.6" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
 <text x="234.7" y="319.6" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
 <rect x="40" y="391.6" width="760" height="245.6" rx="10" fill="#111821" stroke="#2a3642"/>
-<text x="60" y="419.6" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">v4: from the entry, the first free pit cell ahead, past the cars between</text>
+<text x="60" y="419.6" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">From the entry, the first free pit cell ahead, past the cars between</text>
 <text x="60" y="437.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z01_L0_00 and Z02_L0_00 are taken: the move lands on Z03_L0_00 (still one move point).</text>
 <polyline points="111.2,581.2 234.7,581.2 358.2,581.2 481.7,581.2 605.3,581.2 728.8,581.2" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
 <polyline points="111.3,497.6 234.8,497.6 358.3,497.6 481.8,497.6 605.3,497.6 728.8,497.6" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>

@@ -79,8 +79,8 @@ description; any other tool should read the file before working in that area.
   same races: `npx tsx tools/rules_compare.ts [--rules v3,v4]` (the bots' ordering, overtakes, race length, how often
   tows, slingshots, squeezes and lane changes come up, lane use). A test that is written for one version's numbers
   passes it to `createRace` (`createRace(ctx, seats, laps, seed, 'v3')`) instead of relying on the default; the rule
-  diagrams in `tools/diagrams/` play v3 with car 1 on soft tires (cap 9), set in `positionOf`; the e2e specs play v3 too (`?rules=v3`,
-  backend `RULES_VERSION=v3`), and `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that v3 and v4 open.
+  diagrams in `tools/diagrams/` (car 1 on soft tires, cap 9, set in `positionOf`), the e2e specs and the probes name no
+  version, so they follow the default; `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
   `v4` (#138, #249, frozen with a golden file; tag `rules-v4`) is v3 plus a play order re-sorted by the standings every round (leader first,
   `leaderFirst` in `versions.ts`, `nextTurn` in `race_engine.ts`) and pit lane passing (#249, `pitLanePassing`: a car in
   the pit lane takes the first free cell ahead and may jump to a box past a taken one, so a jam cannot block the

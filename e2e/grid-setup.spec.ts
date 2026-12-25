@@ -13,12 +13,12 @@ async function pressSetup(page: Page) {
   await page.mouse.click(pos!.x, pos!.y);
 }
 
-// Rules v3 (#148): the panel opens by itself on the first turn, with the three compounds and a fuel load.
-test('rules v3: the grid setup opens by itself, picks a compound and a fuel load, and is not forced again', async ({
+// The panel opens by itself on the first turn, with the three compounds and a fuel load (#148).
+test('the grid setup opens by itself, picks a compound and a fuel load, and is not forced again', async ({
   page
 }) => {
   const errors = collectErrors(page);
-  await quickRace(page, { bots: 2, laps: 3, rules: 'v3', keepGridSetup: true });
+  await quickRace(page, { bots: 2, laps: 3, keepGridSetup: true });
   const press = async (name: 'setup' | SetupButton) => {
     if (name === 'setup') await pressSetup(page);
     else await page.getByTestId(`setup-${name}`).click();
@@ -34,7 +34,7 @@ test('rules v3: the grid setup opens by itself, picks a compound and a fuel load
   await expect(page.getByTestId('hud-pace')).toContainText('HEAVY');
   // nobody pressed Setup: the panel is already open
   await expect(panel).toBeVisible();
-  // v3 ignores the tire pressures (#163): no row for them (visibility is computed from the CSS, `hidden` alone is not enough)
+  // the tire pressures cost nothing (#163): no row for them (visibility is computed from the CSS, `hidden` alone is not enough)
   await expect(page.getByTestId('setup-psi-row')).toBeHidden();
 
   await press('compound-soft');
@@ -74,7 +74,7 @@ test('grid setup on a phone in landscape: the menu is inside the screen and noth
 }) => {
   await page.setViewportSize({ width: 874, height: 348 });
   const errors = collectErrors(page);
-  await quickRace(page, { bots: 2, laps: 3, rules: 'v3', keepGridSetup: true });
+  await quickRace(page, { bots: 2, laps: 3, keepGridSetup: true });
   const card = page.locator('.setup-card');
   await expect(card).toBeVisible();
   const box = (await card.boundingBox())!;

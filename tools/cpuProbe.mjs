@@ -66,7 +66,7 @@ async function measure(url) {
     await page.getByTestId('lobby-laps').press('Tab');
     await page.getByTestId('lobby-start').click();
     await page.waitForFunction(() => window.__srp?.state().cars.length > 0);
-    // v3 and v4 open the grid setup on the first turn, over the board the probe drags on
+    // the grid setup opens on the first turn, over the board the probe drags on
     await page
       .getByTestId('setup-cancel')
       .click({ timeout: 3000 })
@@ -136,7 +136,7 @@ for (const v of variants) {
     await new Promise((r) => setTimeout(r, 3000));
     const secs = [];
     for (let i = 0; i < runs; i++) {
-      secs.push(await measure(`http://localhost:${port}/?seed=0&rules=v3`));
+      secs.push(await measure(`http://localhost:${port}/?seed=0`));
     }
     results.push({ label, median: median(secs), all: secs.map((s) => s.toFixed(1)).join(' ') });
   } finally {

@@ -74,27 +74,25 @@ export const PIT_LANE_PANELS: StripSpec[] = [
   }
 ];
 
-// v4 (#249): cars in the pit lane pass each other. The jam of the issue: boxes Z02 and the line Z01 taken.
+// Cars in the pit lane pass each other (#249). The jam of the issue: boxes Z02 and the line Z01 taken.
 export const PIT_PASSING_PANELS: StripSpec[] = [
   {
-    title: 'v4: from next to a taken box you still reach a free one',
-    note: 'The car in Z02 is in its box; v3 offers nothing here.',
+    title: 'From next to a taken box you still reach a free one',
+    note: 'The car in Z02 is in its box: the jump goes past it.',
     start: 'Z01_L0_00',
     cars: ['Z02_L0_00'],
     zones: [28, 1, 2, 3, 4, 5],
     lanes: [1, 0],
-    mark: pitAhead,
-    rules: 'v4'
+    mark: pitAhead
   },
   {
-    title: 'v4: from the entry, the first free pit cell ahead, past the cars between',
+    title: 'From the entry, the first free pit cell ahead, past the cars between',
     note: 'Z01_L0_00 and Z02_L0_00 are taken: the move lands on Z03_L0_00 (still one move point).',
     start: 'Z28_L0_00',
     cars: ['Z01_L0_00', 'Z02_L0_00'],
     zones: [28, 1, 2, 3, 4, 5],
     lanes: [1, 0],
-    mark: pitAhead,
-    rules: 'v4'
+    mark: pitAhead
   }
 ];
 
@@ -131,7 +129,7 @@ export function pitLaneSvg(ctx: RaceContext) {
 export function pitPassingSvg(ctx: RaceContext) {
   return stack(
     ctx,
-    'Pit lane passing (v4): a jam cannot block the entry',
+    'Pit lane passing: a jam cannot block the entry',
     ['Each cell shows what the engine offers, or a cross.', SIDE],
     PIT_PASSING_PANELS
   );

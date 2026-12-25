@@ -28,12 +28,9 @@ export default defineConfig({
       // clocks and break e2e/afk.spec.ts; stop it or use another E2E_BACKEND_PORT.
       // BOT_SEED=0: neutral bots and the grid in car order, so the specs are deterministic.
       // RATE_LIMIT_ENABLED=false: the specs open many lobbies from 127.0.0.1.
-      // RULES_VERSION=v3: the online specs are written for v3's numbers and its play order (the engine's default is v4,
-      // which re-sorts the order each round; the contract tests and main.multiplayer.test.ts cover online v4).
       env: {
         PORT: backendPort,
         BOT_SEED: '0',
-        RULES_VERSION: 'v3',
         TURN_TIMER_TIME_SCALE: '0.1',
         HOST_GRACE_SECONDS: '8',
         RATE_LIMIT_ENABLED: 'false'

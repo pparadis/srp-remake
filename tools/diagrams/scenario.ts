@@ -10,7 +10,6 @@ import {
   type RaceState
 } from '../../src/game/race/race_engine';
 import { editCar, placeCar, setActiveCar, type CarEdit } from '../../src/game/race/sandbox';
-import type { RulesVersion } from '../../src/game/rules/ids';
 import type { TargetInfo } from '../../src/game/systems/movement_system';
 import type { Car } from '../../src/game/types/car';
 import type { TrackData } from '../../src/game/types/track';
@@ -39,21 +38,19 @@ export function contextOf(track: TrackData): RaceContext {
 }
 
 /**
- * Car 1 on `start` to play, one more car per entry of `cars`, all humans, seed 0. Car 1 is on soft tires, whose cap is
+ * Car 1 on `start` to play, one more car per entry of `cars`, all humans, seed 0, the default rules. Car 1 is on soft tires, whose cap is
  * 9 points a move (the doc's "9-point cap"); hard and medium cap at 8, and a picture that wants them says so in `edit`.
  */
 export function positionOf(
   ctx: RaceContext,
-  s: Pick<Scenario, 'start' | 'cars' | 'edit'>,
-  rules: RulesVersion = 'v3'
+  s: Pick<Scenario, 'start' | 'cars' | 'edit'>
 ): Position {
   const cells = [s.start, ...s.cars];
   const state = createRace(
     ctx,
     cells.map((_cell, i) => ({ isBot: false, ownerId: `P${i + 1}` })),
     5,
-    0,
-    rules
+    0
   );
   cells.forEach((cell, i) => {
     // placeCar swaps with whoever stands on the cell: every car ends on its own cell, as each cell is named once
