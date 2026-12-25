@@ -9,6 +9,7 @@ import sys
 WRAPPERS = {'npx', 'env', 'time', 'nice', 'command', 'exec'}
 SEPARATOR = re.compile(r'^[;&|()<>]+$')
 ENV_ASSIGNMENT = re.compile(r'^\w+=')
+FLOCK_VALUE_OPTION = re.compile(r'^(-[a-z]*[wE]|--(timeout|wait|conflict-exit-code))$')  # the value is the next word
 
 
 def segments(command):
@@ -30,8 +31,15 @@ def refusal(words):
     while words:
         if ENV_ASSIGNMENT.match(words[0]) or words[0] in WRAPPERS:
             words = words[1:]
-        elif words[0] in ('timeout', 'flock'):  # one argument before the command: the duration, the lock file
+        elif words[0] == 'timeout':  # one argument before the command: the duration
             words = words[2:]
+        elif words[0] == 'flock':  # its options, then the lock file, then a command or -c "a command line"
+            words = words[1:]
+            while words and words[0].startswith('-'):
+                words = words[2 if FLOCK_VALUE_OPTION.match(words[0]) else 1:]
+            words = words[1:]
+            if words[:1] in (['-c'], ['--command']):
+                return check(' '.join(words[1:2]))
         else:
             break
     if not words:
@@ -70,6 +78,9 @@ def self_test():
         'npm test && timeout 60 npx playwright test',
         '(cd e2e; playwright test)',
         'flock /tmp/srp-remake-heavy.lock npx playwright test',
+        'flock -w 60 /tmp/srp-remake-heavy.lock npx playwright test',
+        'FOO=1 flock /tmp/srp-remake-heavy.lock npm run test:e2e',
+        'flock /tmp/srp-remake-heavy.lock -c "npx playwright test"',
     ):
         assert check(command), command
     for command in (
@@ -81,6 +92,8 @@ def self_test():
         'grep -n "playwright test" AGENTS.md',
         "echo don't",
         'npm test',
+        'flock /tmp/srp-remake-heavy.lock npm test',
+        'flock -n /tmp/srp-remake-heavy.lock npx playwright test e2e/track.spec.ts',
     ):
         assert not check(command), command
     print('ok')
