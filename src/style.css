@@ -69,8 +69,8 @@ body[data-screen='season'] #screen-season {
 
 /* The board's frame. Not drawn by Phaser: it would run the shape shader on every pixel of the board (#295). */
 #app canvas {
-  outline: 1px solid rgb(42 54 66 / 80%);
-  outline-offset: -1px;
+  outline: 2px solid rgb(42 54 66 / 40%);
+  outline-offset: -2px;
 }
 
 button {
