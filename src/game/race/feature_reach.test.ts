@@ -8,6 +8,7 @@ import { resourcesOf } from '../rules/versions';
 import { buildPlanContext, projectShortfall } from '../systems/bot_plan';
 import type { TrackData } from '../types/track';
 import { lapAhead, rankPosition } from '../systems/track_index';
+import { runBench } from './bot_bench';
 import {
   applyAction,
   computeTargets,
@@ -387,6 +388,33 @@ describe.each([
     expect(unsorted, 'rounds that did not start in standing order').toBe(0);
     expect(reordered / rounds, 'rounds where the order changed').toBeGreaterThan(0.05);
     expect(reordered / rounds, 'rounds where the order changed').toBeLessThan(1);
+  }, 60_000);
+});
+
+// A car due a stop has to be in lane 1 at the pit entry, and the outside is where a car short of tires wants to be (#289).
+describe.each([
+  { name: 'the oval', raceCtx: ctx },
+  { name: 'the big oval', raceCtx: bigCtx }
+])('bots that need a stop make it (v5), on $name', ({ name, raceCtx }) => {
+  it('Hard and Normal go in at most passes with a stop due', () => {
+    const { results } = runBench(raceCtx, {
+      lineup: ['hard', 'normal', 'easy', 'normal'],
+      laps: [12],
+      seeds: [1, 2, 3, 4],
+      rulesVersion: 'v5'
+    });
+    // Easy is left out: it plans no stop, on any rules.
+    const tallies = results
+      .flatMap((r) => r.finishers)
+      .filter((f) => f.policy !== 'easy')
+      .map((f) => f.tally);
+    const taken = tallies.reduce((sum, t) => sum + t.stopsTaken, 0);
+    const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0);
+    console.log(
+      `${name}: v5, 12 laps, ${tallies.length} Hard and Normal cars: stops ${taken}, passes missed ${missed}`
+    );
+    expect(taken / tallies.length, 'stops per car').toBeGreaterThanOrEqual(0.9);
+    expect(pct(missed, taken + missed), 'due passes missed, %').toBeLessThanOrEqual(25);
   }, 60_000);
 });
 

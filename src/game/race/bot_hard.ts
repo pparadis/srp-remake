@@ -8,11 +8,14 @@ import { must } from '../must';
 import { resourcesOf } from '../rules/versions';
 import {
   buildPlanContext,
+  cellsToFeeder,
   crawlCost,
   forwardGain,
+  isFinalLap,
   pitSetupFor,
   PIT_LANE_CELLS,
   progressOf,
+  projectShortfall,
   servicedCar,
   type BotPlanContext
 } from '../systems/bot_plan';
@@ -91,13 +94,23 @@ function valueOf(ctx: RaceContext, sim: RaceState, meId: number, plan: BotPlanCo
   }
   const rivalTerm = rivals > 0 ? (rivalSum / rivals) * VALUE.rival : 0;
   let crawl = crawlCost(me, myCell, plan);
-  if (myCell.laneIndex === PIT_LANE && !me.pitServiced) {
-    // A stop under way: count the fresh tires and tank it is about to get, less the pit moves left.
+  const inPitLane = myCell.laneIndex === PIT_LANE;
+  // v5: a stop still to come counts too, or Hard saves tires and fuel that the stop replaces (#289).
+  const canStop = inPitLane || (plan.resources.laneWear !== null && !isFinalLap(me, plan));
+  if (canStop && !me.pitServiced) {
+    // Count the fresh tires and tank the stop gives, less the pit moves left.
     const fresh = {
       ...me,
       ...servicedCar(me, pitSetupFor(me, myCell, plan), plan.resources)
     };
-    crawl = Math.min(crawl, crawlCost(fresh, myCell, plan) + PIT_LANE_CELLS);
+    // Cells crawled on empty before the pit entry comes round.
+    const late = inPitLane
+      ? 0
+      : Math.max(
+          0,
+          (cellsToFeeder(myCell, plan) ?? Infinity) - projectShortfall(me, myCell, plan).untilEmpty
+        );
+    crawl = Math.min(crawl, crawlCost(fresh, myCell, plan) + PIT_LANE_CELLS + late);
   }
   return mine - rivalTerm - crawl;
 }

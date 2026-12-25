@@ -304,6 +304,8 @@ export function evaluateNormalTargets(
   const toFeeder = plan && from && !inPitLane ? cellsToFeeder(from, plan) : null;
   const weights =
     plan && from && !inPitLane ? resourceWeights(car, from, plan) : { tire: 1, fuel: 1 };
+  // A due stop replaces the tires: saving them then only holds a v5 car outside, past the pit entry (#289).
+  if (stopDue && resources.laneWear) weights.tire = 1;
   const wear = wearPerCell(car.setup, resources);
   const style = plan?.style ?? PERSONALITIES.balanced;
   // The largest move size the car can keep to the flag (v3): each point above it costs style.paceWeight.
@@ -350,11 +352,15 @@ export function evaluateNormalTargets(
         else score += stopDue ? NORMAL.pitEntryBonus : -NORMAL.pitEntryAvoid;
       } else if (stopDue && from && cell.laneIndex !== PIT_LANE) {
         // Steer for the one cell a stop can start from: lane 1, landing exactly on it.
-        if (cell.laneIndex === 1) score += NORMAL.innerLaneBonus;
-        if (toFeeder !== null && toFeeder > 0 && toFeeder <= fullCap) {
+        if (resources.laneWear) {
+          score += NORMAL.innerLaneBonus * (OUTER_MAIN_LANE - cell.laneIndex);
+        } else if (cell.laneIndex === 1) score += NORMAL.innerLaneBonus;
+        if (toFeeder !== null && toFeeder > 0) {
           const delta = (cell.forwardIndex - from.forwardIndex + plan.spineLen) % plan.spineLen;
+          // Coming in takes at least a cell a lane: a car that ends closer than that has missed the feeder (#289).
+          const wayIn = resources.laneWear ? cell.laneIndex - 1 : 0;
           if (delta === toFeeder && cell.laneIndex === 1) score += NORMAL.landOnFeederBonus;
-          else if (delta > toFeeder) score -= NORMAL.overshootFeederPenalty;
+          else if (delta + wayIn > toFeeder) score -= NORMAL.overshootFeederPenalty;
         }
       }
     }

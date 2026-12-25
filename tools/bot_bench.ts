@@ -130,6 +130,38 @@ for (const [policy, s] of [...stats].sort((a, b) => a[1].avgFinish - b[1].avgFin
     `${policy.padEnd(10)} ${String(s.wins).padStart(5)}  ${(s.winRate * 100).toFixed(0).padStart(6)}%  ${s.avgFinish.toFixed(2).padStart(10)}  ${s.avgMoves.toFixed(1).padStart(9)}  ${s.meanDecisionMs.toFixed(3).padStart(10)}`
   );
 }
+console.log(
+  '\nper car and race: passes at the pit entry with a stop due (taken, missed), turns begun on empty, lane use'
+);
+console.log(
+  'policy      stops due  taken  missed  empty tank  empty tires  ran dry  lanes 1/2/3 %'
+);
+for (const policy of stats.keys()) {
+  const tallies = results.flatMap((r) =>
+    r.finishers.filter((f) => f.policy === policy).map((f) => f.tally)
+  );
+  const mean = (of: (t: (typeof tallies)[number]) => number) =>
+    tallies.reduce((sum, t) => sum + of(t), 0) / tallies.length;
+  const main = mean((t) => t.lanes[1] + t.lanes[2] + t.lanes[3]);
+  const lanes = ([1, 2, 3] as const).map((l) =>
+    ((100 * mean((t) => t.lanes[l])) / main).toFixed(0)
+  );
+  console.log(
+    `${policy.padEnd(10)} ${mean((t) => t.stopsTaken + t.stopsMissed)
+      .toFixed(2)
+      .padStart(10)} ${mean((t) => t.stopsTaken)
+      .toFixed(2)
+      .padStart(6)} ${mean((t) => t.stopsMissed)
+      .toFixed(2)
+      .padStart(7)} ${mean((t) => t.emptyTank)
+      .toFixed(1)
+      .padStart(11)} ${mean((t) => t.emptyTires)
+      .toFixed(1)
+      .padStart(
+        12
+      )} ${(100 * mean((t) => Number(t.emptyTank + t.emptyTires > 0))).toFixed(0).padStart(7)}%  ${lanes.join('/')}`
+  );
+}
 console.log('\npersonality  races  win rate  avg finish');
 for (const [style, s] of [...statsBy(results, (f) => f.style)].sort(
   (a, b) => a[1].avgFinish - b[1].avgFinish

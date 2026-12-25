@@ -122,6 +122,14 @@ pass `"autopilot"` explicitly.
   entry that still beats crawling; on the plain setup (hard, Medium wing) it pays from about 9 laps, solo. The entry is
   reachable only from lane 1 at one cell (the "feeder" cell, `forwardIndex` 26 on `oval16_3lanes`), so a due stop
   drifts to lane 1 and lands exactly on it; in the pit lane it takes a box.
+- **Pit stop on v5** (#289): saving tires pulls a car outside, two lanes from the entry, so a car short of tires drove past
+  its stop and ran dry. A due stop replaces the tires, so saving them is then worth nothing extra (the fuel still is: it
+  may need another lap), each lane inward earns `innerLaneBonus`, and a move that ends with fewer cells to the
+  feeder than lanes to cross counts as missing it. Hard's position value counts the stop still to come, plus the cells it
+  would crawl before the entry; without that it saved tires for the flag in a race with a stop and lost to Normal on the big
+  oval. Measured over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
+  0.08 on `oval16_3lanes`, 0.63 to 0.08 on `oval32_3lanes`; every Hard and Normal car now stops. What is left is
+  traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop, on any rules.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound and wing level from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the six pairs it projects the moves to cover the distance still to go (`projectedMoves`:
   the cycle budget gives the pace, `cellsUntilEmpty` the stint, then either crawl the rest at 4 a move or stop, a stop
@@ -142,7 +150,7 @@ laps and `forwardIndex`):
 
 ```
 value = progress(me) - 0.1 * mean(progress(rivals))
-        - crawl cost (unfinished tires/fuel; a stop under way counts its fresh resources)
+        - crawl cost (unfinished tires/fuel; a stop under way, or on v5 still to come, counts its fresh resources)
         + 0.1 * (Normal score - 10 * gain)      // budget cycle, wear worth, pit plan, field terms
 ```
 
@@ -232,7 +240,8 @@ npx tsx tools/bot_bench.ts --strategist [--laps 3,5,8] [--seeds 60] [--level nor
 `src/game/race/bot_bench.ts` plays deterministic headless races: every rotation of the line-up on every lap count and
 seed (the seed shuffles the grid and deals the personalities; `--styles` forces one per line-up entry instead). Cars
 play until all have crossed the line. It prints per policy, per personality and per grid slot (1 = pole) win rate and
-average finish (lower is better). Line-up entries `scripted` / `greedy` are the human baseline of the strategy report
+average finish (lower is better), and per policy the passes at the pit entry with a stop due (taken or missed), the turns
+begun on an empty tank or tires, and the lanes used. Line-up entries `scripted` / `greedy` are the human baseline of the strategy report
 (inner lane, 9-8-8-8-7, resp. the biggest move; they work their way in from the outer lane); `--strategist` plays it
 from every grid slot against 3 bots.
 

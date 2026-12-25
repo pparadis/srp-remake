@@ -2,9 +2,15 @@
 // One policy per grid slot; rotating the line-up gives every policy every grid slot (and every
 // starting tire), so pole position and the default setups are not a bias. Each race has a seed
 // (it decides the bots' personalities); results can be cut by policy, personality or grid slot.
-import { COMPOUNDS } from '../constants';
+import { COMPOUNDS, PIT_LANE } from '../constants';
 import { must } from '../must';
-import { SETUP_CHOICES } from '../systems/bot_plan';
+import {
+  buildPlanContext,
+  cellsToFeeder,
+  forwardGain,
+  SETUP_CHOICES,
+  stopIsDue
+} from '../systems/bot_plan';
 import { recommendedFuel } from '../systems/resource_system';
 import { trackFwd } from '../systems/track_index';
 import type { CarSetup } from '../types/car';
@@ -48,6 +54,17 @@ interface BenchFinisher {
   // turn it did not need: it crossed the line `overshoot` cells in, of a move of `moveSpend`. A fraction, so that
   // a 2.5% pace difference shows in a race of 11 turns.
   moves: number;
+  tally: BenchTally;
+}
+
+// What a car did about its tires and tank over a race (#289).
+interface BenchTally {
+  // Passes at the pit entry with a stop due (`stopIsDue`, read before the move): the car went in, or drove by.
+  stopsTaken: number;
+  stopsMissed: number;
+  emptyTank: number; // turns begun on an empty tank
+  emptyTires: number; // turns begun on empty tires
+  lanes: [number, number, number, number]; // turns ended in each lane, the pit lane first
 }
 
 interface BenchRaceResult {
@@ -138,6 +155,18 @@ export function playBenchRace(
   const turnsPlayed = new Map<number, number>();
   const decisionMs: BenchRaceResult['decisionMs'] = {};
   const finishers: BenchFinisher[] = [];
+  const styleOf = (carId: number) => {
+    const forced = styles?.[carId - 1];
+    return forced ? personalityFor(forced, seed, carId) : personalityOf(seed, carId);
+  };
+  const plan = buildPlanContext(ctx.trackIndex, laps, resourcesOf(state, ctx.trackIndex));
+  const tallies = policies.map((): BenchTally => ({
+    stopsTaken: 0,
+    stopsMissed: 0,
+    emptyTank: 0,
+    emptyTires: 0,
+    lanes: [0, 0, 0, 0]
+  }));
   let overtakes = 0;
   const spineLen = ctx.trackIndex.spineLen;
   // Cars ahead first, by laps done then place along the lap (pit cells ranked by the lane-1 cell beside them).
@@ -164,7 +193,23 @@ export function playBenchRace(
     stat.totalMs += performance.now() - t0;
     stat.count += 1;
     turnsPlayed.set(car.carId, (turnsPlayed.get(car.carId) ?? 0) + 1);
+    const tally = must(tallies[car.carId - 1], 'tally of the active car');
+    const from = must(ctx.cellMap.get(car.cellId), 'cell of the active car');
+    if (car.fuel === 0) tally.emptyTank += 1;
+    if (car.tire === 0) tally.emptyTires += 1;
+    const style = policy === 'easy' || policy === 'normal' ? styleOf(car.carId) : undefined;
+    const due =
+      from.laneIndex !== PIT_LANE && stopIsDue(car, from, { ...plan, ...(style && { style }) });
     const applied = applyAction(ctx, state, action);
+    const to = must(ctx.cellMap.get(car.cellId), 'cell the car ended on');
+    if (to.laneIndex in tally.lanes) tally.lanes[to.laneIndex as 0 | 1 | 2 | 3] += 1;
+    if (due && to.laneIndex === PIT_LANE) tally.stopsTaken += 1;
+    else if (
+      due &&
+      forwardGain(from, to, 0, plan) > must(cellsToFeeder(from, plan), 'cells to the feeder')
+    ) {
+      tally.stopsMissed += 1;
+    }
     if (applied.ok) {
       // Pairs whose order flipped since the last turn: the mover got ahead of each car it passed.
       const after = standings();
@@ -186,7 +231,6 @@ export function playBenchRace(
     if (state.winnerCarId !== null) {
       const finished = state.winnerCarId;
       const p = must(policies[finished - 1], 'policy of the winner');
-      const forced = styles?.[finished - 1];
       finishers.push({
         policy: p,
         slot: finished - 1,
@@ -196,9 +240,9 @@ export function playBenchRace(
             ? null
             : p === 'hard'
               ? 'adaptive'
-              : (forced ? personalityFor(forced, seed, finished) : personalityOf(seed, finished))
-                  .key,
+              : styleOf(finished).key,
         place: finishers.length + 1,
+        tally: must(tallies[finished - 1], 'tally of the winner'),
         moves:
           (turnsPlayed.get(finished) ?? 0) - overshootOf(ctx, state, finished, applied.moveSpend)
       });
