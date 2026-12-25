@@ -48,8 +48,6 @@ test('race screen with the HUD looks right', async ({ page }) => {
   await page.mouse.move(640, 790);
   await expect(page.getByTestId('race-canvas').locator('..')).toHaveScreenshot('race-hud.png', {
     animations: 'disabled',
-    // the version line names the commit, so it differs on every build
-    style: '[data-testid="version"] { visibility: hidden; }',
     timeout: 20_000
   });
 });
