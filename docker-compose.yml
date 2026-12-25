@@ -1,7 +1,7 @@
 services:
   # Throwaway dev database (#206); the same major version as Neon's. Bound to localhost only.
   postgres:
-    image: docker.io/library/postgres:17-alpine
+    image: docker.io/library/postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: srp
@@ -10,7 +10,9 @@ services:
     ports:
       - '127.0.0.1:55432:5432'
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # From 18 the image keeps its data in a per-major folder below this one. A new volume name: 17's `pgdata`
+      # cannot be read by 18 and is left as it is.
+      - pgdata18:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U srp -d srp']
       interval: 5s
@@ -42,4 +44,4 @@ services:
       retries: 3
 
 volumes:
-  pgdata:
+  pgdata18:

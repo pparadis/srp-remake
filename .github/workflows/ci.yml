@@ -20,7 +20,7 @@ jobs:
     # A real Postgres for the race store tests (#206); production is Neon.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: srp
           POSTGRES_PASSWORD: srp
