@@ -18,6 +18,7 @@ that guard it, and add it to the history line of the rules version that brings i
 - `move-budget`: A car spends its move points from a budget that covers a cycle of five moves. [Step budget](movement-spec.md#step-budget), none found
 - `squeeze`: A boxed-in car may pass through other cars to a free cell for two extra points per car passed. [Squeeze](movement-spec.md#squeeze-boxed-in), none found
 - `pit-exit-squeeze`: A car blocked at the pit exit may squeeze out onto lane 1, up to three cells. [Pit exit squeeze](movement-spec.md#pit-exit-squeeze), none found
+- `skip-only-when-stuck`: A car may skip only when it has no target, squeeze targets included. [Squeeze](movement-spec.md#squeeze-boxed-in), none found
 
 ## Drafting
 
@@ -28,14 +29,15 @@ that guard it, and add it to the history line of the rules version that brings i
 
 - `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-lane`: In the pit lane a car moves one cell at a time or jumps from next to a box to a box ahead, and leaves onto lane 1. [Pit rules](movement-spec.md#pit-rules), none found
-- `pit-stop`: A stop on a pit box fits fresh tires, refuels, may change the setup and costs the car its next turn. [Resources](movement-spec.md#resources-on-rules-v3-148), none found
+- `pit-stop`: A stop on a pit box fits fresh tires, refuels, may change the setup and costs the car its next turn. [Pit rules](movement-spec.md#pit-rules), none found
+- `no-second-stop`: After a stop, pit boxes are not offered again until the car has left the pit lane. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-exit-skip`: After a stop, a car in a pit box may jump to the pit lane cell just past the last box. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-lane-passing` (v4, v5 only): A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
 
 ## Race
 
 - `lap-counting`: Crossing the start line in any lane, the pit lane included, completes a lap, and the first car to the race distance wins. [Laps](movement-spec.md#laps), none found
-- `seeded-grid`: The race seed decides every car's grid slot, and the pole sitter plays first. [Seed, personalities and the grid](bot-system.md#seed-personalities-and-the-grid), none found
+- `seeded-grid`: The race seed decides every car's grid slot (except championship race 3, whose grid is reversed from the standings), and the pole sitter plays first. [Seed, personalities and the grid](bot-system.md#seed-personalities-and-the-grid), none found
 - `leader-first` (v4, v5 only): Each round the cars play in standing order, the leader first. [Play order](movement-spec.md#play-order-on-rules-v4-138), #138
 
 ## Car and resources
@@ -45,6 +47,7 @@ that guard it, and add it to the history line of the rules version that brings i
 - `fuel-load`: A car chooses its fuel load, 40 to 100, and a stop refuels up to it. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
 - `heavy-tank`: A car holding more than 70 fuel has one move point less in its budget. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
 - `wear-by-move-size`: A move of 7 points or less wears less fuel and tire per cell than an 8, and a 9 wears more. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
+- `worn-out`: A car with a tire or the tank empty moves at most 4 points. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
 - `wing`: The wing level trades one budget point for more or less tire and fuel wear. [Downforce](strategy-and-feel.md#downforce-wing), #48
 - `lane-factors` (v3, v4 only): The inner lane wears more tire and less fuel, the outer lane the reverse. [Costs](movement-spec.md#costs), none found
 - `lane-trade-off` (v5 only): Tire wear per cell falls with the lane's length and fuel is the same in every lane. [Lanes as a trade-off](movement-spec.md#lanes-as-a-trade-off-on-rules-v5-268-draft), #268

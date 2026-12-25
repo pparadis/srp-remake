@@ -86,7 +86,7 @@ describe('the rules of a race', () => {
     expect(isHeavy({ fuel: 70 })).toBe(false);
   });
 
-  it('caps a move by compound, and at 4 when a tire or the tank is empty', () => {
+  it('caps a move by compound, and at 4 when a tire or the tank is empty [worn-out]', () => {
     expect(rules.moveCap(car({ setup: setup({ compound: 'hard' }) }))).toBe(8);
     expect(rules.moveCap(car({ setup: setup({ compound: 'soft' }) }))).toBe(9);
     expect(rules.moveCap(car({ tire: 0 }))).toBe(4);

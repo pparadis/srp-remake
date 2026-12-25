@@ -215,7 +215,9 @@ Example: car on `Z06_L0_00`, another on `Z07_L1_00`. No normal target. `Z08_L1_0
   stand between, and the jump to a box applies when the next cell is a box, free or taken. Such a move costs 1 move
   point like any pit-lane move and wears by the cells walked. The entry from lane 1 is unchanged.
 - `PIT_BOX` targets can be disallowed by options (and are disallowed after a pit stop has been serviced).
-- A special “pit exit skip” can add an extra target when applicable.
+- A stop costs the car its next turn, served in the box.
+- **Pit exit skip:** once that turn is served, a car still on a pit box is also offered the pit lane cell just past the
+  last box, if it is free. It is that car's way past a box it may no longer target.
 
 Entry, drawn from the engine: only from lane 1, only one zone before the entry cell.
 
