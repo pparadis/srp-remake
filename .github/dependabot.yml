@@ -11,7 +11,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # the default of 5 hid major updates while older PRs waited
+    open-pull-requests-limit: 10
     groups:
+      # each needs the other at the same version
+      vitest:
+        patterns: [vitest, '@vitest/*']
       npm:
         update-types: [minor, patch]
   - package-ecosystem: npm
