@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replayRace } from '../../src/game/race/race_log';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext, knownTrackIds } from '../src/tracks.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A lobby races on the track of its settings (#175): the bigger oval is played to the flag, and its log replays on it.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 test('the server knows both ovals', () => {
   assert.deepEqual(knownTrackIds().sort(), ['oval16_3lanes', 'oval32_3lanes']);
   assert.ok(getRaceContext('oval32_3lanes')!.trackIndex.spineLen > 28);

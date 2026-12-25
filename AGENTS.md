@@ -210,8 +210,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 - Why: each e2e page is headless Chromium (software WebGL is heavy: a full-suite run means many pages and used to push the
   machine to load 35-70), and timing-sensitive tests flake under load. A flake under load is never a reason to loosen a test.
-- Locally run: `npm test`, `npm run test:coverage`, `npm run lint`, `npm run build`, `npm run backend:test`,
-  `npm run backend:build`, plus ONLY the e2e specs the change touches, one chain at a time. Never the full e2e suite,
+- Locally run: `npm test`, `npm run test:coverage`, `npm run lint`, `npm run build`, `npm run typecheck`,
+  `npm run backend:test`, `npm run backend:build`, plus ONLY the e2e specs the change touches, one chain at a time. Never the full e2e suite,
   the CI shards or repeat loops (`.claude/hooks/e2e_guard.py` refuses them).
 - Test layers, lowest first; put a check in the lowest one that can see the behavior:
   1. engine and systems (`src/game/race/race_engine.test.ts`, `src/game/systems/*.test.ts`): rules;
@@ -267,7 +267,13 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   nested one may be an arrow, and so may an arrow with a type annotation).
 - Tests (`*.test.ts`, `backend/test`, `e2e`) may use top-level arrow helpers.
 - Deviation: `export default` in the config files (`vite`, `vitest`, `playwright`, and `neon.ts`), which the tools require.
-- Type-aware rules run only on `src/**` and `backend/src/**` (the files a tsconfig covers).
+- Every `.ts` file is type checked (#318): `npm run build` covers `src` and `tools/diagrams`, `npm run backend:build`
+  covers `backend/src`, and `npm run typecheck` (in CI) covers the rest with Node types: `tools/` and the root configs
+  (`tools/tsconfig.json`), `e2e/` (`e2e/tsconfig.json`) and `backend/test/` (its own `tsconfig.json`). Game code gets
+  no Node types, so `process` in `src` stays a build error. A new root `.ts` file is matched by `*.config.ts` or added to
+  `tools/tsconfig.json`.
+- Type-aware rules run on `src/**`, `backend/**`, `tools/**` and `e2e/**`, not on the root configs (no `tsconfig.json`
+  above them includes them).
 - Two TypeScripts in the root package (#306): the build runs 7.1 (the alias `@typescript/native`, called by path
   because both packages ship a `tsc`); `typescript` stays 6.0 because typescript-eslint needs it next to its opt-in
   7.1 backend (`EXPERIMENTAL_backend: 'tsgo'` in `eslint.config.js`). Dependabot skips the alias: bump 7.1 by hand.

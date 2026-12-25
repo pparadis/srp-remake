@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client"], "allowJs": true },
+  "include": [
+    "**/*.ts",
+    "../*.config.ts",
+    "../neon.ts",
+    "../src/vite-env.d.ts",
+    "../src/game/scenes/race_scene.ts"
+  ],
+  "exclude": []
+}

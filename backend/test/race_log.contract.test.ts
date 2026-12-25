@@ -1,21 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replayRace } from '../../src/game/race/race_log';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext } from '../src/tracks.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // The server keeps every accepted action of a race (#169): human turns, bot turns and the host's force-skip. Replaying
 // the log must land on the race the server ended with.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
-
 test('the server race log replays to the finished race, force-skip and bots included', async (t) => {
   const lobbyStore = new LobbyStore();
   const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore });

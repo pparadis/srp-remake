@@ -1,0 +1,4 @@
+{
+  "extends": "../tools/tsconfig.json",
+  "include": ["**/*.ts", "../src/vite-env.d.ts", "../src/game/scenes/race_scene.ts"]
+}

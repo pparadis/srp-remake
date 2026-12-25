@@ -14,15 +14,9 @@ import type { TrackData } from '../../src/game/types/track';
 import type { BackendConfig } from '../src/config.js';
 import { MemoryRaceStore, type RaceStore } from '../src/race_store.js';
 import { createApp } from '../src/server.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // The race history (#170): solo races uploaded by their players, online races stored by the server, all anonymous.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
 const ctx = createRaceContext(track as unknown as TrackData);
 
 function soloLog(laps = 2, seed = 4): RaceLog {

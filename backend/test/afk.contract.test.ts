@@ -5,16 +5,7 @@ import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { legalMove, playRaceToEnd, readLobby } from './helpers.js';
-
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400,
-  HOST_GRACE_SECONDS: 45,
-  TURN_TIMER_TIME_SCALE: 1
-};
+import { legalMove, playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 type App = Awaited<ReturnType<typeof createApp>>;
 interface WsPayload {
@@ -292,7 +283,7 @@ test('host grace: a host reconnect within the grace period keeps the lobby', asy
     guest.events.some(
       (e) =>
         e.event === 'lobby.state' &&
-        e.payload.players.find((p: { isHost: boolean }) => p.isHost).connected === false
+        e.payload.players.find((p: { isHost: boolean }) => p.isHost)!.connected === false
     )
   );
   const back = connect(app, lobbyId, hostToken);

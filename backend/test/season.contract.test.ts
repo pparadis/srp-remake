@@ -9,21 +9,14 @@ import {
   startSeasonRace,
   type Season
 } from '../../src/game/season';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { MemoryRaceStore, type RaceStore } from '../src/race_store.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { playRaceToEnd } from './helpers.js';
+import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A lobby's championship (#273): the host switches `season`, the server keeps the standings, the same seats race the
 // calendar, and a season is picked up again by its id.
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
 const SETTINGS = { totalCars: 3, humanCars: 1, botCars: 2, turnTimerSec: 0, season: true };
 
 async function start(t: test.TestContext, raceStore: RaceStore = new MemoryRaceStore()) {

@@ -146,7 +146,7 @@ export default [
   },
   {
     // Type-aware rules, only where a tsconfig covers the file (the typed pass is the slow part of lint).
-    files: ['src/**/*.ts', 'backend/src/**/*.ts'],
+    files: ['src/**/*.ts', 'backend/**/*.ts', 'tools/**/*.ts', 'e2e/**/*.ts'],
     ignores: ['**/*.d.ts'],
     languageOptions: {
       // TypeScript 7.1 checks types here: typescript-eslint's opt-in backend, until its formal support (#306).

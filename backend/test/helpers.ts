@@ -8,7 +8,28 @@ import {
 } from '../../src/game/race/race_engine';
 import type { TrackData } from '../../src/game/types/track';
 import { toEngineRace } from '../../src/net/race_sync';
+import {
+  DEFAULT_HOST_GRACE_SECONDS,
+  DEFAULT_LOBBY_IDLE_SECONDS,
+  DEFAULT_MAX_LOBBIES,
+  type BackendConfig
+} from '../src/config.js';
 import type { RaceState } from '../src/types.js';
+
+// The contract tests' server config. From HOST_GRACE_SECONDS down, each value is what server.ts and realtime.ts
+// use when the field is absent: no proxy trust, no rate limit.
+export const BASE_CONFIG: BackendConfig = {
+  HOST: '127.0.0.1',
+  PORT: 3001,
+  CORS_ALLOWED_ORIGINS: '*',
+  PLAYER_TOKEN_TTL_SECONDS: 86400,
+  HOST_GRACE_SECONDS: DEFAULT_HOST_GRACE_SECONDS,
+  LOBBY_IDLE_SECONDS: DEFAULT_LOBBY_IDLE_SECONDS,
+  MAX_LOBBIES: DEFAULT_MAX_LOBBIES,
+  TRUST_PROXY: false,
+  RATE_LIMIT_ENABLED: false,
+  TURN_TIMER_TIME_SCALE: 1
+};
 
 const ctx = createRaceContext(track as unknown as TrackData);
 

@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { playRaceToEnd, readLobby } from './helpers.js';
-
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400,
-  HOST_GRACE_SECONDS: 45,
-  TURN_TIMER_TIME_SCALE: 1
-};
+import { playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 async function createTestApp(t: { after: (fn: () => Promise<void>) => void }) {
   const app = await createApp(TEST_CONFIG, { logger: false });

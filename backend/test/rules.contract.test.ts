@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
-import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp, MAX_DEDUPED_RESULTS } from '../src/server.js';
 import type { RaceState } from '../src/types.js';
-import { legalMove, playRaceToEnd, readLobby } from './helpers.js';
-
-const TEST_CONFIG: BackendConfig = {
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  CORS_ALLOWED_ORIGINS: '*',
-  PLAYER_TOKEN_TTL_SECONDS: 86400
-};
+import { legalMove, playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 async function startRace(
   settings: Record<string, number> = { totalCars: 2, humanCars: 1, botCars: 1, raceLaps: 3 }
