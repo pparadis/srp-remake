@@ -104,6 +104,29 @@ describe('computeValidTargets', () => {
     expect(targets.has('P1')).toBe(false);
   });
 
+  // The fixture above has no edge from lane 2 to the entry, so only this one reaches the lane check.
+  it('refuses the pit entry from lane 2 even where an edge leads to it [pit-entry]', () => {
+    const track = makeTrack();
+    track.cells.find((c) => c.id === 'A1')?.next.push('P1');
+    const targets = computeValidTargets(
+      buildTrackIndex(track),
+      'A1',
+      new Set(),
+      2,
+      {},
+      {
+        tireRate: 0.5,
+        fuelRate: 0.45,
+        setup: {
+          compound: 'soft',
+          psi: { fl: 23, fr: 23, rl: 21, rr: 21 },
+          wing: 'medium' as const
+        }
+      }
+    );
+    expect(targets.has('P1')).toBe(false);
+  });
+
   it('allows pit entry from inner lane', () => {
     const track = makeTrack();
     const targets = computeValidTargets(
