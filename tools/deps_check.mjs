@@ -126,12 +126,13 @@ async function checkRuntimes() {
  * reached, and that reads as "nothing behind".
  */
 function npm(cache, dir, ...args) {
-  const fresh = [`--cache=${cache}`, '--offline=false', '--logs-max=0'];
+  // One retry, not npm's two: offline, every command waits out its retries.
+  const fresh = [`--cache=${cache}`, '--offline=false', '--fetch-retries=1', '--logs-max=0'];
   return spawnSync('npm', [...args, ...fresh], { cwd: dir, encoding: 'utf8' });
 }
 
 /** `npm ls` only checks the package.json ranges, so every installed version is compared with the lock file too. */
-function isStale(cache, dir) {
+export function isStale(cache, dir) {
   const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const differs = Object.entries(read('package-lock.json').packages).some(([path, locked]) => {
     if (!path) return false;
@@ -142,8 +143,8 @@ function isStale(cache, dir) {
   return differs || npm(cache, dir, 'ls', '--depth=0').status !== 0;
 }
 
-async function main() {
-  const cache = mkdtempSync(join(tmpdir(), 'deps-check-'));
+/** Prints the npm sections; returns what belongs in the last line. */
+function checkPackages(cache) {
   const view = npm(cache, '.', 'view', 'typescript-eslint', 'peerDependencies.typescript');
   const peerRange = view.status === 0 ? view.stdout.trim() : '';
   if (!peerRange) {
@@ -177,7 +178,17 @@ async function main() {
     console.log((audit.stdout + audit.stderr).trim());
     if (audit.status !== 0) problems.push(`${label} audit failed (see above)`);
   }
-  rmSync(cache, { recursive: true, force: true });
+  return problems;
+}
+
+async function main() {
+  const cache = mkdtempSync(join(tmpdir(), 'deps-check-'));
+  let problems;
+  try {
+    problems = checkPackages(cache);
+  } finally {
+    rmSync(cache, { recursive: true, force: true });
+  }
   problems.push(...(await checkRuntimes()));
   const summary = problems.join('; ') || 'npm packages and Node up to date (Postgres follows Neon)';
   console.log(`\ndeps:check: ${summary}`);

@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkNode, describePostgres, majorsIn, sortOutdated } from './deps_check.mjs';
+import { checkNode, describePostgres, isStale, majorsIn, sortOutdated } from './deps_check.mjs';
 
 describe('deps:check runtimes (#315)', () => {
   const index = [
@@ -62,5 +65,28 @@ describe('deps:check outdated parsing (#315)', () => {
   it('reads no output as nothing behind, and an npm error as a failure', () => {
     expect(sortOutdated('.', '')).toEqual({ behind: [], excepted: [] });
     expect(() => sortOutdated('.', '{"error":{"summary":"offline"}}')).toThrow('offline');
+  });
+});
+
+describe('deps:check installed packages (#315)', () => {
+  it('sees a transitive package that differs from the lock file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'deps-check-test-'));
+    const write = (path: string, json: object) => {
+      mkdirSync(join(dir, path, '..'), { recursive: true });
+      writeFileSync(join(dir, path), JSON.stringify(json));
+    };
+    write('package.json', { name: 'x', version: '1.0.0', dependencies: { a: '1.0.0' } });
+    write('package-lock.json', {
+      packages: {
+        '': {},
+        'node_modules/a': { version: '1.0.0' },
+        'node_modules/a/node_modules/b': { version: '1.0.1' }
+      }
+    });
+    write('node_modules/a/package.json', { name: 'a', version: '1.0.0' });
+    write('node_modules/a/node_modules/b/package.json', { name: 'b', version: '1.0.0' });
+    // A difference returns before any npm call, so the cache folder is never used.
+    expect(isStale(dir, dir)).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
   });
 });
