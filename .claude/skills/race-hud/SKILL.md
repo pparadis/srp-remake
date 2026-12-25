@@ -31,6 +31,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   (`transparent: true`, `style.css`), not a Phaser `tileSprite`. A 4000x3000 `tileSprite` was redrawn each frame and
   Firefox on a real display (X11) fell to 9 fps while Chromium was at 60 (#79; headless Firefox did not show it, so
   check a real window with the `P` readout). Draw big static layers once (the track is baked with `generateTexture`).
+  The same goes for a large outlined or rounded shape: since Phaser 4.3 each is one quad whose shader runs on every
+  pixel inside it. The 1 px frame around the board nearly tripled the CPU of software WebGL (7.7 s to 21.4 s), so it
+  is a CSS outline on the canvas (#295). `render: { sdfShapes: false }` in the game config goes back to triangles.
 - Sharpness on phones (on by default since #157, `?hidpi=0` turns it off): Phaser 3.90 has no `resolution` option, so
   the canvas would be 1x and a phone stretches it (blurry). `main.ts` reads the flag once and passes it to `startGame`:
   the game uses `Scale.NONE` with a canvas `renderScale()` times its container (`src/game/hidpi.ts`, capped at 3) shown
