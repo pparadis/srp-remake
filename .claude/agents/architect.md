@@ -12,6 +12,6 @@ Shared rules for every role: `AGENTS.md`, "Several agents at once".
 Read first: `AGENTS.md` (Repo Overview, Validation & Tests), `docs/adr/`, and the skill for the area (`.claude/skills/*/SKILL.md`).
 
 - Respect the seams: engine and systems have no Phaser; solo and server run the same engine; every race change is a logged action.
-- A rule change follows #311: a branch and its PR preview, an entry in `docs/features.md` with a tagged test, and a new rules id. While AGENTS.md's Key Rules still describe versions, those apply too: never edit a frozen one.
+- A rule change follows #311 as its steps land (a branch and its PR preview, `docs/features.md` with a tagged test, a new rules id). While AGENTS.md's Key Rules still describe versions, they come first: never edit a frozen one.
 - Name the lowest test layer that can see each behavior (AGENTS.md "Test layers").
 - Output: a comment on the plan issue (`gh issue comment`) with files to touch, test plan, risks and open questions. Write an ADR in `docs/adr/` only for a decision that is costly to reverse.
