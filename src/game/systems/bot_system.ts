@@ -203,7 +203,14 @@ export function evaluateEasyTargets(
   trace.candidates.forEach((c, i) => {
     // `follows` is only true when `plan`, `cellMap` and `from` exist
     if (follows && plan && cellMap) {
-      c.score += fieldScore(from, cellMap.get(c.cellId), c.info, plan, false);
+      const cell = cellMap.get(c.cellId);
+      c.score += fieldScore(
+        from,
+        cell,
+        forwardGain(from, cell, c.info.distance, plan),
+        plan,
+        false
+      );
     }
     if (sloppy) c.score += (seededUnit(car, seed, i) - 0.5) * 2 * sloppy;
   });
@@ -225,11 +232,11 @@ export function evaluateEasyTargets(
 }
 
 // What the field around the car is worth to its style: the personality's weights, plus Hard's.
-// `lanePlan` is false for Easy, which does not run the cycle plan but still has lane tastes.
+// `gain` is the move's `forwardGain`; `adapt` is false for Easy.
 function fieldScore(
   from: TrackCell | undefined,
   cell: TrackCell | undefined,
-  info: TargetInfo,
+  gain: number,
   plan: BotPlanContext,
   adapt = plan.adapt
 ): number {
@@ -237,7 +244,6 @@ function fieldScore(
   const style = plan.style ?? PERSONALITIES.balanced;
   const extra = adapt ? HARD_ADAPT : { overtake: 0, queue: 0, block: 0, innerLane: 0 };
   const len = plan.spineLen;
-  const gain = forwardGain(from, cell, info.distance, plan);
   let score = 0;
   score +=
     ((style.innerLane + extra.innerLane) *
@@ -250,7 +256,6 @@ function fieldScore(
   const block = style.block + extra.block;
   let blockGap = Infinity;
   for (const r of plan.rivals ?? []) {
-    if (r.lane === PIT_LANE) continue;
     const ahead = (r.fwd - from.forwardIndex + len) % len;
     if (ahead > 0 && ahead < gain) score += overtake;
     if (r.lane !== cell.laneIndex) continue;
@@ -354,7 +359,7 @@ export function evaluateNormalTargets(
       }
     }
 
-    if (plan) score += fieldScore(from, cell, info, plan);
+    if (plan) score += fieldScore(from, cell, gain, plan);
 
     candidates.push({ cellId, info, score });
     if (score > bestScore) {

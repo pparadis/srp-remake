@@ -351,8 +351,16 @@ function selectNextPlayable(ctx: RaceContext, state: RaceState) {
  *
  * Every accepted action must be appended to the `RaceLog` by the caller so the
  * race can be replayed deterministically.
+ *
+ * @param knownTargets - `computeTargets` of the active car in this very position, when the caller
+ *   has just computed it (the Hard bot's lookahead). Leave it out anywhere else.
  */
-export function applyAction(ctx: RaceContext, state: RaceState, action: RaceAction): ApplyResult {
+export function applyAction(
+  ctx: RaceContext,
+  state: RaceState,
+  action: RaceAction,
+  knownTargets?: Map<string, TargetInfo>
+): ApplyResult {
   if (state.winnerCarId !== null) return { ok: false, reason: 'race_finished' };
 
   const car = getActiveCar(state);
@@ -370,7 +378,7 @@ export function applyAction(ctx: RaceContext, state: RaceState, action: RaceActi
   }
 
   if (action.type === 'skip') {
-    if (car.state === 'ACTIVE' && computeTargets(ctx, state, car).size > 0) {
+    if (car.state === 'ACTIVE' && (knownTargets ?? computeTargets(ctx, state, car)).size > 0) {
       return { ok: false, reason: 'moves_available' };
     }
     car.setupLocked = true;
@@ -381,7 +389,7 @@ export function applyAction(ctx: RaceContext, state: RaceState, action: RaceActi
       car,
       fromCell,
       targetCell,
-      computeTargets(ctx, state, car),
+      knownTargets ?? computeTargets(ctx, state, car),
       true
     );
     if (!check.ok || !check.info || !targetCell || !fromCell || check.moveSpend == null) {
@@ -469,6 +477,7 @@ export function decideBotAction(
         const cell = must(ctx.cellMap.get(c.cellId), 'cell of a rival');
         return { fwd: trackFwd(cell, ctx.trackIndex.lane1FwdByZone), lane: cell.laneIndex };
       })
+      .filter((r) => r.lane !== PIT_LANE)
   };
   const { action, trace } = decideBotActionWithTrace(
     targets,
