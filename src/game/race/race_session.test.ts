@@ -3,7 +3,7 @@ import track from '../../../public/tracks/oval16_3lanes.json';
 import type { TrackData } from '../types/track';
 import type { PublicLobby } from '../../net/backend_api';
 import type { Car } from '../types/car';
-import { resourceRulesFor } from '../systems/resource_system';
+import { resourcesOf } from '../rules/versions';
 import { stintEstimate } from '../systems/strategy';
 import {
   applyAction,
@@ -21,8 +21,7 @@ import { RaceSession, SERVER_WAIT_MS, type HudView, type RaceSessionSetup } from
 const TRACK = track as unknown as TrackData;
 const AT = { x: 120, y: 340 };
 
-// Plays rules v2 unless a test says otherwise: most of what is checked here (budgets, wear, the HUD numbers) is
-// written for v2's resource rules; the v3 ones have their own block below and the version tests pass theirs.
+// Plays the default rules unless a test says otherwise.
 function solo(over: Partial<RaceSessionSetup> = {}): RaceSession {
   const botCars = over.botCars ?? 2;
   return new RaceSession(TRACK, {
@@ -31,14 +30,12 @@ function solo(over: Partial<RaceSessionSetup> = {}): RaceSession {
     botCars,
     raceLaps: 2,
     seed: 0,
-    rulesVersion: 'v3',
     ...over
   });
 }
 
-// The resource rules of the session's own race (its length decides the tank and the tires).
-const resourcesOf = (session: RaceSession) =>
-  resourceRulesFor({ raceLaps: session.race.raceLaps, spineLen: session.ctx.trackIndex.spineLen });
+// The resource rules of the session's own race (its version and length decide the tank and the tires).
+const rulesFor = (session: RaceSession) => resourcesOf(session.race, session.ctx.trackIndex);
 
 function view(over: Partial<HudView> = {}): HudView {
   return {
@@ -314,7 +311,7 @@ describe('RaceSession: solo', () => {
       stintEstimate(
         session.cars.find((c) => c.carId === 1)!,
         session.ctx.trackIndex.spineLen,
-        resourcesOf(session)
+        rulesFor(session)
       );
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
       stint: stintOf(),
@@ -336,7 +333,7 @@ describe('RaceSession: solo', () => {
       stintEstimate(
         { tire: 100, fuel: setup.fuelLoad ?? 100, setup: { ...setup, compound: 'hard' } },
         session.ctx.trackIndex.spineLen,
-        resourcesOf(session)
+        rulesFor(session)
       )
     );
   });
@@ -507,7 +504,7 @@ describe('RaceSession: solo', () => {
   });
 
   it('keeps a race log that replays to the race it played, and drops it once the sandbox edits the race (#169)', () => {
-    const session = solo({ botCars: 3, raceLaps: 2, botLevel: 'normal', rulesVersion: 'v3' });
+    const session = solo({ botCars: 3, raceLaps: 2, botLevel: 'normal' });
     for (let turn = 0; turn < 120 && !session.finished; turn += 1) playMyTurn(session);
     expect(session.finished).toBe(true);
     const log = session.raceLog()!;
@@ -525,7 +522,6 @@ describe('RaceSession: solo', () => {
       botCars: 3,
       raceLaps: 2,
       seed: 9,
-      rulesVersion: 'v4',
       names: ['', 'Ada', 'Bo', 'Cy'],
       styles: ['balanced', 'pusher', 'steady', 'racer'],
       grid: [3, 2, 1, 0]
@@ -546,7 +542,7 @@ describe('RaceSession: solo', () => {
   });
 
   it('recapInfo().order is the recap places, winner first (#273)', () => {
-    const session = solo({ botCars: 3, raceLaps: 2, seed: 4, rulesVersion: 'v4' });
+    const session = solo({ botCars: 3, raceLaps: 2, seed: 4 });
     for (let turn = 0; turn < 120 && !session.finished; turn += 1) playMyTurn(session);
     const info = session.recapInfo()!;
     const places = raceRecap(session.ctx, info.log).cars.map((car) => car.carId);
@@ -1129,16 +1125,16 @@ describe('RaceSession: following a car (#135)', () => {
   });
 });
 
-// The setup panel on rules v3 (#148): the three compounds, the fuel load, the Suggested setup.
-describe('setup panel data on rules v3', () => {
-  const v3 = () => solo({ botCars: 1, raceLaps: 5, rulesVersion: 'v3' });
+// The setup panel (#148): the three compounds, the fuel load, the Suggested setup.
+describe('setup panel data', () => {
+  const fiveLaps = () => solo({ botCars: 1, raceLaps: 5 });
 
   it('offers the medium compound and the fuel load, and not the pressures (ignored since v3, #163)', () => {
-    expect(v3().setupFeatures()).toEqual({ medium: true, fuelLoad: true, psi: false });
+    expect(fiveLaps().setupFeatures()).toEqual({ medium: true, fuelLoad: true, psi: false });
   });
 
   it('estimates a stint for each compound from the tank the load gives, not from a full one', () => {
-    const session = v3();
+    const session = fiveLaps();
     const setup = session.activeCar.setup;
     const stints = session.pitStints({ ...setup, fuelLoad: 60 });
     expect(stints.hard.cells).toBeGreaterThan(stints.medium.cells);
@@ -1149,7 +1145,7 @@ describe('setup panel data on rules v3', () => {
   });
 
   it('says how far the tank goes and how long it is heavy; a stop says where it tops up to', () => {
-    const session = v3();
+    const session = fiveLaps();
     const setup = session.activeCar.setup;
     expect(session.fuelNote({ ...setup, fuelLoad: 100 })).toMatch(
       /^5\.\d laps at 8s · heavy 1\.\d laps$/
@@ -1165,7 +1161,7 @@ describe('setup panel data on rules v3', () => {
   });
 
   it('suggests the setup the bots would take, with a fuel load the rules allow', () => {
-    const session = v3();
+    const session = fiveLaps();
     const suggested = session.suggestedSetup();
     expect(['hard', 'medium', 'soft']).toContain(suggested.compound);
     expect(suggested.fuelLoad! % 5).toBe(0);
@@ -1194,7 +1190,7 @@ describe('setup panel data on rules v3', () => {
   });
 
   it('the pace of a setup follows the tank: one point less while it is heavy', () => {
-    const session = v3();
+    const session = fiveLaps();
     const setup = session.activeCar.setup;
     expect(session.paceOf({ ...setup, fuelLoad: 100 })).toBe(
       session.paceOf({ ...setup, fuelLoad: 70 }) - 1

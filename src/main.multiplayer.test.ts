@@ -9,6 +9,7 @@ import {
   decideBotAction
 } from './game/race/race_engine';
 import { logAction, startRaceLog } from './game/race/race_log';
+import { DEFAULT_RULES_VERSION } from './game/rules/ids';
 import { newSeason, recordResult } from './game/season';
 import { rememberOnlineSeason } from './ui/season_store';
 import { NO_WEBGL_MESSAGE } from './ui/webgl_support';
@@ -530,7 +531,7 @@ describe('main multiplayer screens', () => {
   describe('resuming an online championship (#273)', () => {
     const remember = () =>
       rememberOnlineSeason(
-        newSeason(5, 1, 'normal', 'v4', 1000, 2, 'season-1'),
+        newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'season-1'),
         'Race 2 of 4 · Oval, 3 laps'
       );
 
@@ -630,7 +631,7 @@ describe('main multiplayer screens', () => {
       const seasonLobby = (lobbyId: string) => {
         const lobby = makeLobby(lobbyId);
         const season = recordResult(
-          newSeason(5, 1, 'normal', 'v4', 1000, 2, 'season-1'),
+          newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'season-1'),
           0,
           [2, 1, 3],
           null
@@ -734,8 +735,8 @@ describe('main multiplayer screens', () => {
           { isBot: false, ownerId: 'host-player-id' },
           { isBot: false, ownerId: 'guest-player-id' }
         ];
-        const state = createRace(ctx, seats, 5, 0, 'v3');
-        const log = startRaceLog(seats, 5, 0, 'v3');
+        const state = createRace(ctx, seats, 5, 0);
+        const log = startRaceLog(seats, 5, 0, DEFAULT_RULES_VERSION);
         for (let i = 0; i < 8; i += 1) {
           const action = decideBotAction(ctx, state, 'autopilot').action;
           applyAction(ctx, state, action);
@@ -1158,8 +1159,8 @@ describe('main multiplayer screens', () => {
       window.removeEventListener('srp:backend-turn-applied', applied);
     });
 
-    it('sends the medium compound and the fuel load of a v3 grid setup to the server untouched (#148)', async () => {
-      await enter('host', makeRaceLobby('grid-v3', 0));
+    it('sends the medium compound and the fuel load of a grid setup to the server untouched (#148)', async () => {
+      await enter('host', makeRaceLobby('grid-setup', 0));
       const setup = {
         compound: 'medium',
         psi: { fl: 32, fr: 32, rl: 32, rr: 32 },

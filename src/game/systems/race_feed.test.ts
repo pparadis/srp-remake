@@ -11,7 +11,7 @@ const name = (car: Car) => `Car ${car.carId}`;
 
 // A race with the three cars placed on known cells, and a copy of it for "after" to be edited.
 function states(cells: [string, string, string] = ['Z05_L1_00', 'Z07_L1_00', 'Z10_L1_00']) {
-  const before: RaceState = createRace(ctx, seats, 3, 0, 'v3');
+  const before: RaceState = createRace(ctx, seats, 3, 0);
   before.cars.forEach((car, i) =>
     Object.assign(car, { cellId: cells[i], lapCount: 0, tire: 80, fuel: 80 })
   );
@@ -72,8 +72,8 @@ describe('feedLines', () => {
     expect(texts(rear.before, rear.after).some((t) => /lap/.test(t))).toBe(false);
   });
 
-  it('on rules v3 says how far a stop refuelled, and names a grid setup with its fuel load', () => {
-    const before: RaceState = createRace(ctx, seats, 3, 0, 'v3');
+  it('says how far a stop refuelled, and names a grid setup with its fuel load', () => {
+    const before: RaceState = createRace(ctx, seats, 3, 0);
     before.cars.forEach((car, i) =>
       Object.assign(car, { cellId: ['Z05_L1_00', 'Z07_L1_00', 'Z10_L1_00'][i], lapCount: 0 })
     );

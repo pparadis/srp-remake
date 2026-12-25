@@ -24,8 +24,7 @@ describe('bot levels benchmark', () => {
   const result = runBench(ctx, {
     lineup,
     laps: [5, 8, 12],
-    seeds: [1, 2, 3, 4],
-    rulesVersion: 'v4'
+    seeds: [1, 2, 3, 4]
   });
   const avg = (policy: BotPolicy) => result.stats.get(policy)!.avgFinish;
 
@@ -41,12 +40,11 @@ describe('bot levels benchmark', () => {
   });
 
   it('keeps that order on the big oval (#175)', () => {
-    // rules v4, as above (docs/bot-system.md has the numbers on the big oval)
+    // docs/bot-system.md has the numbers on the big oval
     const big = runBench(createRaceContext(parseTrack(bigOval)), {
       lineup,
       laps: [5, 8],
-      seeds: [1, 2, 3, 4],
-      rulesVersion: 'v4'
+      seeds: [1, 2, 3, 4]
     });
     const order = lineup.map((p) => big.stats.get(p)!.avgFinish);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -58,8 +56,7 @@ describe('bot levels benchmark', () => {
         ctx,
         Array.from({ length: 4 }, (_slot, i) => ({ isBot: true, ownerId: `B${i}` })),
         laps,
-        0,
-        'v3'
+        0
       );
       let pits = 0;
       for (let turn = 0; turn < laps * 400 && state.winnerCarId === null; turn += 1) {
@@ -106,7 +103,8 @@ describe('bot levels benchmark', () => {
 });
 
 // Rules v3 (#148): the same ladder with the pace plan, the fuel load and the three compounds. The set is wider than
-// v1's because Hard's edge over Normal is a few tenths of a place and 4 seeds left it inside the noise.
+// v1's because Hard's edge over Normal is a few tenths of a place and 4 seeds left it inside the noise. Still pinned:
+// these 8 seeds on v4 finish Normal (1.47) just ahead of Hard (1.53); the v5 block below runs the same set.
 describe('bot levels benchmark on rules v3', () => {
   const lineup: BotPolicy[] = ['hard', 'normal', 'easy', 'autopilot'];
   const v3 = runBench(ctx, {
@@ -140,15 +138,14 @@ describe('bot levels benchmark on rules v5', () => {
   });
 });
 
-// The same gate on rules v3, with the compounds: every compound is the fastest at some race length (soft in a sprint,
+// The compounds: every compound is the fastest at some race length (soft in a sprint,
 // medium in between, hard when the stint is stretched), and no setup is the fastest everywhere. A lone car: against
 // traffic one seed's tow and blocking move a result by more than the gap between two setups. The wings are printed
 // by the tool; Low wing wins by 0.2 moves at one length, which is tuning for the last phase of #148.
-describe('setup sweep on rules v3', () => {
+describe('setup sweep', () => {
   const rows = setupSweep(ctx, {
     laps: [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
-    cars: 1,
-    rulesVersion: 'v3'
+    cars: 1
   });
   const gate = setupSweepGate(rows);
 

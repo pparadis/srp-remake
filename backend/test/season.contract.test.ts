@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
 import {
   newSeason,
@@ -198,7 +199,10 @@ test('two requests that resume one championship at once make one lobby, not two'
     return store.loadSeason(id);
   };
   const { post, raceStore } = await start(t, slow);
-  const season = startSeasonRace(newSeason(5, 1, 'normal', 'v4', 1000, 1, 'shared'), 0);
+  const season = startSeasonRace(
+    newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 1, 'shared'),
+    0
+  );
   await raceStore.saveSeason(season);
   const results = await Promise.all([
     post('/lobbies', { name: 'A', resumeSeasonId: 'shared' }),

@@ -22,7 +22,7 @@ import {
 } from './sandbox';
 
 const ctx = createRaceContext(track as unknown as TrackData);
-const newRace = (cars = 3, rulesVersion: RulesVersion = 'v3'): RaceState =>
+const newRace = (cars = 3, rulesVersion: RulesVersion = DEFAULT_RULES_VERSION): RaceState =>
   createRace(
     ctx,
     Array.from({ length: cars }, (_slot, i) => ({
@@ -143,13 +143,15 @@ describe('sandbox positions', () => {
   });
 
   it('refuses a snapshot from other rules, and takes one without a version as the default (#118)', () => {
-    const a = newRace(3);
+    const a = newRace(3, 'v3');
     const before = JSON.stringify(a);
-    expect(restorePosition(ctx, a, { ...snapshotOf(newRace(3)), rulesVersion: 'v4' })).toMatch(
-      /rules v4, this race plays v3/
-    );
+    expect(
+      restorePosition(ctx, a, { ...snapshotOf(newRace(3, 'v3')), rulesVersion: 'v4' })
+    ).toMatch(/rules v4, this race plays v3/);
     expect(JSON.stringify(a)).toBe(before);
-    expect(restorePosition(ctx, a, { ...snapshotOf(newRace(3)), rulesVersion: 'v3' })).toBeNull();
+    expect(
+      restorePosition(ctx, a, { ...snapshotOf(newRace(3, 'v3')), rulesVersion: 'v3' })
+    ).toBeNull();
     const old = snapshotOf(newRace(3, DEFAULT_RULES_VERSION));
     delete old.rulesVersion; // made before versions existed: it plays the default
     expect(restorePosition(ctx, newRace(3, DEFAULT_RULES_VERSION), old)).toBeNull();

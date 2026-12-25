@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../rules/ids';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import {
   applyAction,
@@ -23,7 +24,7 @@ const SEATS: RaceSeat[] = [
   { isBot: true, ownerId: 'BOT3', botLevel: 'hard' }
 ];
 
-// A race played to the end: a v3 grid setup for the human seat, which the autopilot then drives, and bots of three levels.
+// A race played to the end: a grid setup for the human seat, which the autopilot then drives, and bots of three levels.
 function playRace(rulesVersion: RulesVersion, seed: number, laps: number): RaceLog {
   const state = createRace(ctx, SEATS, laps, seed, rulesVersion);
   const log = startRaceLog(SEATS, laps, seed, rulesVersion);
@@ -31,10 +32,8 @@ function playRace(rulesVersion: RulesVersion, seed: number, laps: number): RaceL
     expect(applyAction(ctx, state, action).ok).toBe(true);
     logAction(log, action);
   };
-  if (rulesVersion === 'v3') {
-    while (getActiveCar(state).isBot) play(decideBotAction(ctx, state).action);
-    play({ type: 'setup', setup: { ...state.cars[0]!.setup, compound: 'soft', fuelLoad: 80 } });
-  }
+  while (getActiveCar(state).isBot) play(decideBotAction(ctx, state).action);
+  play({ type: 'setup', setup: { ...state.cars[0]!.setup, compound: 'soft', fuelLoad: 80 } });
   for (let i = 0; i < 2000 && state.winnerCarId === null; i += 1) {
     const car = getActiveCar(state);
     play(decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action);
@@ -43,14 +42,14 @@ function playRace(rulesVersion: RulesVersion, seed: number, laps: number): RaceL
 }
 
 describe('raceRecap (#169)', () => {
-  const log = playRace('v3', 3, 12);
+  const log = playRace(DEFAULT_RULES_VERSION, 3, 12);
   const recap = raceRecap(ctx, log, (id) => `Driver ${id}`);
 
   it('has one turn per logged action, in order, and names the cars', () => {
     expect(recap.turns).toHaveLength(log.actions.length);
     recap.turns.forEach((turn, i) => expect(turn.index).toBe(i));
     expect(recap.cars.map((c) => c.name).sort()).toEqual([1, 2, 3, 4].map((i) => `Driver ${i}`));
-    expect(recap.rulesVersion).toBe('v3');
+    expect(recap.rulesVersion).toBe(DEFAULT_RULES_VERSION);
     expect(recap.raceLaps).toBe(12);
   });
 
@@ -108,14 +107,16 @@ describe('raceRecap (#169)', () => {
   });
 
   it('refuses a log with nothing in it', () => {
-    expect(() => raceRecap(ctx, startRaceLog(SEATS, 1, 0, 'v3'))).toThrow(/no action/);
+    expect(() => raceRecap(ctx, startRaceLog(SEATS, 1, 0, DEFAULT_RULES_VERSION))).toThrow(
+      /no action/
+    );
   });
 });
 
 describe('finishOrder (#273)', () => {
   it('is the recap places, winner first, on seeded bot races', () => {
     for (const seed of [1, 2, 3, 4]) {
-      const log = playRace('v4', seed, 3);
+      const log = playRace(DEFAULT_RULES_VERSION, seed, 3);
       const end = replayEnd(ctx, log);
       const recap = raceRecap(ctx, log);
       expect(finishOrder(ctx, end)).toEqual(recap.cars.map((car) => car.carId));

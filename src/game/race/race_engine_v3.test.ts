@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
-import { resourcesOf, type RulesVersion } from '../rules/versions';
+import { resourcesOf } from '../rules/versions';
 import { recommendedFuel } from '../systems/resource_system';
 import type { CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
@@ -13,7 +13,7 @@ import {
   type RaceState
 } from './race_engine';
 
-// Rules v3 (#148): the compounds, the fuel load, wear by move size. v1 and v2 are covered by race_engine.test.ts.
+// The car's resources (#148, from rules v3): the compounds, the fuel load, wear by move size.
 const ctx = createRaceContext(track as unknown as TrackData);
 const HUMANS = [
   { isBot: false, ownerId: 'P1' },
@@ -26,8 +26,7 @@ const setupOf = (over: Partial<CarSetup> = {}): CarSetup => ({
   wing: 'medium',
   ...over
 });
-const race = (laps = 5, rulesVersion: RulesVersion = 'v3'): RaceState =>
-  createRace(ctx, HUMANS, laps, 0, rulesVersion);
+const race = (laps = 5): RaceState => createRace(ctx, HUMANS, laps, 0);
 const resourcesFor = (state: RaceState) => resourcesOf(state, ctx.trackIndex);
 const biggestMove = (state: RaceState) =>
   Math.max(
@@ -36,7 +35,7 @@ const biggestMove = (state: RaceState) =>
     )
   );
 
-describe('v3: the car dealt', () => {
+describe('the car dealt', () => {
   it('gets medium tires, Medium wing and the fuel a race of 8s needs', () => {
     const state = race(5);
     const fuel = recommendedFuel({ raceLaps: 5, spineLen: ctx.trackIndex.spineLen });
@@ -48,7 +47,7 @@ describe('v3: the car dealt', () => {
   });
 });
 
-describe('v3: the cap and the budget of a compound [compounds]', () => {
+describe('the cap and the budget of a compound [compounds]', () => {
   const biggestWith = (setup: CarSetup) => {
     const state = race();
     expect(applyAction(ctx, state, { type: 'setup', setup }).ok).toBe(true);
@@ -88,7 +87,7 @@ describe('v3: the cap and the budget of a compound [compounds]', () => {
   });
 });
 
-describe('v3: wear by move size [wear-by-move-size]', () => {
+describe('wear by move size [wear-by-move-size]', () => {
   it('burns more fuel and tire per cell on a 9 than on an 8, and less on a 7', () => {
     const state = race();
     applyAction(ctx, state, { type: 'setup', setup: setupOf({ compound: 'soft', fuelLoad: 60 }) });
@@ -122,7 +121,7 @@ describe('v3: wear by move size [wear-by-move-size]', () => {
   });
 });
 
-describe('v3: the fuel load [fuel-load]', () => {
+describe('the fuel load [fuel-load]', () => {
   it('sets the fuel at the grid and keeps the load on the setup', () => {
     const state = race();
     expect(applyAction(ctx, state, { type: 'setup', setup: setupOf({ fuelLoad: 60 }) }).ok).toBe(

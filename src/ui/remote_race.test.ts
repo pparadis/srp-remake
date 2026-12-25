@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import type { RaceLog } from '../game/race/race_log';
 import { loadRemoteRace } from './remote_race';
 
@@ -10,7 +11,7 @@ const log = {
   ],
   raceLaps: 1,
   seed: 1,
-  rulesVersion: 'v3',
+  rulesVersion: DEFAULT_RULES_VERSION,
   actions: []
 } as RaceLog;
 

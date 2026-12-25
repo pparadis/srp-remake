@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import track from '../../public/tracks/oval16_3lanes.json';
 import {
   applyAction,
@@ -22,8 +23,8 @@ const SEATS: RaceSeat[] = [
 ];
 
 function savedRace(): SavedRace {
-  const state = createRace(ctx, SEATS, 4, 5, 'v3');
-  const log = startRaceLog(SEATS, 4, 5, 'v3');
+  const state = createRace(ctx, SEATS, 4, 5);
+  const log = startRaceLog(SEATS, 4, 5, DEFAULT_RULES_VERSION);
   while (state.winnerCarId === null) {
     const action = decideBotAction(ctx, state).action;
     applyAction(ctx, state, action);

@@ -199,3 +199,21 @@ describe('feel events for pit-lane crossings', () => {
     ]);
   });
 });
+
+// A car serviced on a box is offered no other box, and its own step is one cell: the skip is its way on.
+describe('pit exit skip [pit-exit-skip]', () => {
+  it('after a stop offers the cell past the last box, and without one does not', () => {
+    const state = race(5, 1);
+    const car = play(state, 'Z01_L0_00', 1, 'Z02_L0_00', true);
+    expect(car.pitExitBoost).toBe(true); // alone on the track, so the turn the stop costs is served at once
+    const targets = computeTargets(ctx, state, car);
+    expect([...targets.keys()]).toEqual(['Z04_L0_00']);
+    expect(targets.get('Z04_L0_00')).toMatchObject({ distance: 2, moveSpend: 1 });
+
+    const unstopped = race(5, 1);
+    getActiveCar(unstopped).cellId = 'Z02_L0_00';
+    const others = [...computeTargets(ctx, unstopped, getActiveCar(unstopped)).keys()];
+    expect(others).toContain('Z03_L0_00');
+    expect(others).not.toContain('Z04_L0_00');
+  });
+});
