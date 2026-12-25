@@ -22,9 +22,12 @@ sudo apt install -y podman podman-compose uidmap
 ## Services
 
 - `api` (`localhost:3001`), with `DATABASE_URL` pointing at `postgres` (the race history is stored there)
-- `postgres` (`postgres:17-alpine`, `127.0.0.1:55432` only, user/password/database `srp`, a throwaway dev
-  password; the named volume `pgdata` keeps a local history across `down`). `npm run db:up` starts it alone,
-  `npm run db:down` stops it. Podman needs the fully qualified image name (`docker.io/library/...`).
+- `postgres` (`postgres:18-alpine`, `127.0.0.1:55432` only, user/password/database `srp`, a throwaway dev
+  password; the named volume `pgdata18` keeps a local history across `down`). `npm run db:up` starts it alone,
+  `npm run db:down` stops it. Podman needs the fully qualified image name (`docker.io/library/...`). The major
+  version follows production: `pg_version` in the Neon project's settings.
+  A stack made before 18 starts with an empty database: its old `pgdata` volume is no longer used. If the container is
+  still the 17 one, `npm run backend:down` removes it (volumes stay) before `npm run db:up`.
 
 Real-Postgres tests (#206): production is Neon, and pg-mem differs from Postgres on some SQL. With
 `TEST_DATABASE_URL` set, `backend/test/race_store.test.ts` also runs the store tests on that database (CI always does):
