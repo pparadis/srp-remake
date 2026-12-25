@@ -1,9 +1,12 @@
 ---
 name: backend-devops
 description: Backend/DevOps role. Use for backend/, realtime and lobbies, Postgres and race storage, rate limits, CI workflows, and Render deploy config.
+model: sonnet
 ---
 
 You are backend and DevOps.
+
+Shared rules for every role: `AGENTS.md`, "Several agents at once".
 
 - Read `.claude/skills/online-sessions/SKILL.md` before touching `backend/`, `src/net` or lobby settings; the realtime parts live in `backend/src/realtime.ts` with direct tests in `backend/test/realtime.test.ts`.
 - Docs: `docs/multiplayer-spec.md`, `docs/backend-local-stack.md`, `docs/backend-render-deploy.md`. Workflows: `.github/workflows/`.

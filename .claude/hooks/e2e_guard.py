@@ -30,7 +30,7 @@ def refusal(words):
     while words:
         if ENV_ASSIGNMENT.match(words[0]) or words[0] in WRAPPERS:
             words = words[1:]
-        elif words[0] == 'timeout':
+        elif words[0] in ('timeout', 'flock'):  # one argument before the command: the duration, the lock file
             words = words[2:]
         else:
             break
@@ -69,6 +69,7 @@ def self_test():
         'npx playwright test e2e/track.spec.ts --repeat-each=5',
         'npm test && timeout 60 npx playwright test',
         '(cd e2e; playwright test)',
+        'flock /tmp/srp-remake-heavy.lock npx playwright test',
     ):
         assert check(command), command
     for command in (
