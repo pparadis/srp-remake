@@ -83,7 +83,7 @@ function makeTrack(): TrackData {
 }
 
 describe('computeValidTargets', () => {
-  it('disallows pit entry from non-inner lane', () => {
+  it('disallows pit entry from non-inner lane [pit-entry]', () => {
     const track = makeTrack();
     const targets = computeValidTargets(
       buildTrackIndex(track),
@@ -125,7 +125,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('P1')).toBe(true);
   });
 
-  it('limits pit lane movement to 1 step', () => {
+  it('limits pit lane movement to 1 step [pit-lane]', () => {
     const track = makeTrack();
     const targets = computeValidTargets(
       buildTrackIndex(track),
@@ -315,7 +315,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z12_L2_00')).toBe(true);
   });
 
-  it('allows pit exit to lane 1 on real track', () => {
+  it('allows pit exit to lane 1 on real track [pit-lane]', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
@@ -336,7 +336,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z07_L1_00')).toBe(true);
   });
 
-  it('disallows sideways lane change with no forward progress', () => {
+  it('disallows sideways lane change with no forward progress [no-sideways-change]', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
@@ -358,7 +358,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z02_L1_00')).toBe(true);
   });
 
-  it('allows selecting any PIT_BOX when adjacent to pit boxes', () => {
+  it('allows selecting any PIT_BOX when adjacent to pit boxes [pit-lane]', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
@@ -380,7 +380,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z03_L0_00')).toBe(true);
   });
 
-  it('only allows pit entry at distance 1', () => {
+  it('only allows pit entry at distance 1 [pit-entry]', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
@@ -626,7 +626,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('C1')).toBe(true); // B1 is passed; there is no second car to stop at
   });
 
-  it('does not traverse through occupied cells to reach farther targets', () => {
+  it('does not traverse through occupied cells to reach farther targets [route-search]', () => {
     const track: TrackData = {
       trackId: 'gap-merge-test',
       zones: 5,
@@ -990,7 +990,7 @@ describe('computeValidTargets', () => {
     expect(target?.moveSpend).toBe(2);
   });
 
-  it('applies lane cost factors for tire and fuel', () => {
+  it('applies lane cost factors for tire and fuel [lane-factors]', () => {
     const track: TrackData = {
       trackId: 'cost-test',
       zones: 2,
@@ -1063,7 +1063,7 @@ describe('computeValidTargets', () => {
   });
 });
 
-describe('computeSqueezeTargets (boxed in)', () => {
+describe('computeSqueezeTargets (boxed in) [squeeze]', () => {
   const index = buildTrackIndex(track as unknown as TrackData);
   const costs = {
     tireRate: 0.5,
@@ -1131,7 +1131,7 @@ describe('computeSqueezeTargets (boxed in)', () => {
   });
 });
 
-describe('computeSqueezeTargets (pit exit blocked)', () => {
+describe('computeSqueezeTargets (pit exit blocked) [pit-exit-squeeze]', () => {
   const index = buildTrackIndex(track as unknown as TrackData);
   const costs = {
     tireRate: 0.5,
@@ -1185,7 +1185,7 @@ describe('computeSqueezeTargets (pit exit blocked)', () => {
   });
 });
 
-describe('wing wear', () => {
+describe('wing wear [wing]', () => {
   const wearAt = (wing: 'low' | 'medium' | 'high', tireRate: number, fuelRate: number) => {
     const costs = {
       tireRate,
@@ -1220,7 +1220,7 @@ describe('wing wear', () => {
   });
 });
 
-describe('drafting costs and the slingshot', () => {
+describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
   const idx = buildTrackIndex(track as unknown as TrackData);
   const costs = {
     tireRate: 20,
@@ -1340,7 +1340,7 @@ describe('drafting costs and the slingshot', () => {
   });
 });
 
-describe('no same-zone lane change (#108)', () => {
+describe('no same-zone lane change (#108) [no-sideways-change]', () => {
   const index = buildTrackIndex(track as unknown as TrackData);
   const costs = {
     tireRate: 0.5,
@@ -1382,7 +1382,7 @@ describe('no same-zone lane change (#108)', () => {
   });
 });
 
-describe('pit lane passing (#249)', () => {
+describe('pit lane passing (#249) [pit-lane-passing]', () => {
   const pitCosts = {
     tireRate: 0.5,
     fuelRate: 0.45,

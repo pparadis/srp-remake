@@ -51,7 +51,7 @@ describe('personalityOf', () => {
   });
 });
 
-describe('grid and play order', () => {
+describe('grid and play order [seeded-grid]', () => {
   it('keeps car order at seed 0', () => {
     expect(gridSlots(0, 5)).toEqual([0, 1, 2, 3, 4]);
     expect(turnOrderOf(0, 5)).toEqual([1, 2, 3, 4, 5]);

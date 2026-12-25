@@ -52,7 +52,7 @@ describe('capacity and rates', () => {
   });
 });
 
-describe('move size and rounding', () => {
+describe('move size and rounding [wear-by-move-size]', () => {
   it('a 7 or less is conservative, an 8 normal, a 9 high consumption', () => {
     expect(moveFactor(1)).toEqual({ fuel: 0.85, tire: 0.9 });
     expect(moveFactor(7)).toEqual({ fuel: 0.85, tire: 0.9 });
@@ -81,7 +81,7 @@ describe('recommended fuel', () => {
 describe('the rules of a race', () => {
   const rules = resourceRulesFor(race(5));
 
-  it('is heavy above 70 fuel only', () => {
+  it('is heavy above 70 fuel only [heavy-tank]', () => {
     expect(isHeavy({ fuel: 71 })).toBe(true);
     expect(isHeavy({ fuel: 70 })).toBe(false);
   });

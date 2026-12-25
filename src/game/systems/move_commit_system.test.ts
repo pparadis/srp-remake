@@ -43,7 +43,7 @@ function makeCell(
   };
 }
 
-describe('applyMove lap counting', () => {
+describe('applyMove lap counting [lap-counting]', () => {
   it('increments lap when forwardIndex wraps', () => {
     const car = makeCar();
     const fromCell = makeCell('Z12', 12);

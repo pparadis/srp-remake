@@ -47,7 +47,7 @@ function play(state: RaceState, cellId: string, lapCount: number, target: string
   return car;
 }
 
-describe('pit-lane start line', () => {
+describe('pit-lane start line [lap-counting]', () => {
   it('tags exactly one pit cell as the line and exposes its forwardIndex', () => {
     expect(ctx.trackIndex.pitLineFwd).toBe(ctx.cellMap.get('Z01_L0_00')!.forwardIndex);
   });

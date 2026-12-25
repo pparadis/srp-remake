@@ -147,7 +147,7 @@ function play(
 
 const pct = (n: number, of: number) => (of === 0 ? 0 : (100 * n) / of);
 
-describe('pit lane passing (#249)', () => {
+describe('pit lane passing (#249) [pit-lane-passing]', () => {
   const seeds = [1, 2, 3];
   it('v4 cars pass in the pit lane', () => {
     const v4 = play(bigCtx, [8], seeds, 12, 'v4');
@@ -178,7 +178,7 @@ describe.each([
     expect(reach.moves).toBeGreaterThan(500);
   });
 
-  it('drafting: a real share of moves start in a tow, and the slingshot is played', () => {
+  it('drafting: a real share of moves start in a tow, and the slingshot is played [drafting] [slingshot]', () => {
     // Before #98 this was 0.4% of turns and 0 slingshots: the rule was judged at a moment no car could satisfy it.
     expect(pct(reach.inTow, reach.moves), 'moves that started in a tow, %').toBeGreaterThanOrEqual(
       10
@@ -207,7 +207,7 @@ describe.each([
     ).toBeLessThanOrEqual(50);
   });
 
-  it('pit stops come up in a race long enough to need one (3 laps is a sprint with no stop)', () => {
+  it('pit stops come up in a race long enough to need one (3 laps is a sprint with no stop) [pit-stop]', () => {
     const long = play(raceCtx, [4], [1, 2, 3, 4], 12);
     console.log(
       `${name}: reach over ${long.races} 12-lap races: pit stops ${(long.pitStops / long.races).toFixed(1)}/race`
@@ -323,7 +323,7 @@ describe('rules v3: tire and fuel matter in play', () => {
     expect(median(five.finishTire), 'median tire at the flag').toBeLessThanOrEqual(30);
   });
 
-  it('the size of a move is a decision: some are 7 or less, and soft cars play 9s', () => {
+  it('the size of a move is a decision: some are 7 or less, and soft cars play 9s [wear-by-move-size]', () => {
     expect(pct(five.conservative, five.moves), 'moves of 7 or less, %').toBeGreaterThanOrEqual(15);
     expect(five.softMoves, 'soft cars on the grid').toBeGreaterThan(0);
     expect(five.softNines, 'soft 9s').toBeGreaterThan(0);
@@ -346,7 +346,7 @@ describe('rules v3: tire and fuel matter in play', () => {
 describe.each([
   { name: 'the oval', raceCtx: ctx },
   { name: 'the big oval', raceCtx: bigCtx }
-])('v4: the leader plays first, on $name', ({ name, raceCtx }) => {
+])('v4: the leader plays first, on $name [leader-first]', ({ name, raceCtx }) => {
   it('re-sorts the order in play, and the leader leads each round', () => {
     let rounds = 0;
     let reordered = 0;
@@ -391,7 +391,7 @@ describe.each([
 });
 
 // Rules v5 (#268): the lanes are a trade-off, so the outside is used, and by the cars that need the tire.
-describe('lanes as a trade-off (v5, #268)', () => {
+describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
   const lanes = () => {
     const landed = [0, 0, 0, 0];

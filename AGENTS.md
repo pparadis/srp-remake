@@ -63,6 +63,9 @@ description; any other tool should read the file before working in that area.
 
 ## Key Rules (Current)
 
+- `docs/features.md` is the catalogue of race rules (#311): one id per feature, carried as `[id]` in the titles of the
+  tests that guard it (`git grep '\[drafting\]'`), and `tools/features.test.ts` fails when the two disagree. A new rule
+  gets an entry there, a tagged test and a place on its rules version's history line.
 - Rules versions (#118): a race plays one movement-rules version (`RaceState.rulesVersion`, set by `createRace`, default
   `v4`; it was v3 from #148). The registry is `src/game/rules/versions.ts`: what differs between versions (target search, squeeze,
   draft test, and the tire, fuel and move-size rules via `rulesOf(state).resources` or `resourcesOf(state, trackIndex)`)
