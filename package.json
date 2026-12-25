@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky",
+    "deps:check": "node tools/deps_check.mjs",
     "test": "vitest",
     "test:e2e": "playwright test",
     "probe:cpu": "node tools/cpuProbe.mjs",
@@ -47,7 +48,7 @@
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {

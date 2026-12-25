@@ -20,6 +20,7 @@ jobs:
     # A real Postgres for the race store tests (#206); production is Neon.
     services:
       postgres:
+        # follows docker-compose.yml: Dependabot does not read service images
         image: postgres:17-alpine
         env:
           POSTGRES_USER: srp
