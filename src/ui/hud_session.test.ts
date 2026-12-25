@@ -16,8 +16,7 @@ function newSession(botCars: number, raceLaps: number) {
     humanCars: 1,
     botCars,
     raceLaps,
-    seed: 0,
-    rulesVersion: 'v3'
+    seed: 0
   });
 }
 
@@ -163,14 +162,13 @@ describe('race session -> HUD', () => {
     });
   });
 
-  it('rules v3: the card says the cap, the heavy tank and the pace, and the tooltip the fuel a cell (#148)', () => {
+  it('the card says the cap, the heavy tank and the pace, and the tooltip the fuel a cell (#148)', () => {
     const session = new RaceSession(TRACK, {
       totalCars: 1,
       humanCars: 1,
       botCars: 0,
       raceLaps: 5,
-      seed: 0,
-      rulesVersion: 'v3'
+      seed: 0
     });
     session.recomputeTargets();
     const [cellId] = [...session.validTargets].find(([, target]) => !target.isPitTrigger)!;

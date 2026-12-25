@@ -10,6 +10,7 @@ import {
   getActiveCar
 } from './game/race/race_engine';
 import { logAction, startRaceLog } from './game/race/race_log';
+import { DEFAULT_RULES_VERSION } from './game/rules/ids';
 import { saveRace } from './ui/recap_store';
 import { NO_WEBGL_MESSAGE } from './ui/webgl_support';
 import type { TrackData } from './game/types/track';
@@ -206,7 +207,7 @@ describe('main (solo flow)', () => {
         raceLaps: 2,
         botLevel: 'hard',
         seed: expect.any(Number),
-        rulesVersion: 'v4',
+        rulesVersion: DEFAULT_RULES_VERSION,
         hidpi: true,
         animate: false
       });
@@ -291,8 +292,8 @@ describe('main (solo flow)', () => {
         { isBot: false, ownerId: 'P1' },
         { isBot: true, ownerId: 'BOT1', botLevel: 'normal' as const }
       ];
-      const state = createRace(ctx, seats, 5, 0, 'v3');
-      const log = startRaceLog(seats, 5, 0, 'v3');
+      const state = createRace(ctx, seats, 5, 0);
+      const log = startRaceLog(seats, 5, 0, DEFAULT_RULES_VERSION);
       for (let i = 0; i < 8; i += 1) {
         const action = decideBotAction(
           ctx,
@@ -506,7 +507,7 @@ describe('main (solo flow)', () => {
         finishedAt: 1_700_000_000_000,
         source: 'solo',
         trackId: 'oval16_3lanes',
-        rulesVersion: 'v3',
+        rulesVersion: DEFAULT_RULES_VERSION,
         laps: 5,
         cars: 2,
         winnerCarId: 1
@@ -872,7 +873,13 @@ describe('main (solo flow)', () => {
           detail: {
             winnerCarId: order[0],
             recap: {
-              log: { seats: [], raceLaps: 5, seed: 0, rulesVersion: 'v4', actions: [] },
+              log: {
+                seats: [],
+                raceLaps: 5,
+                seed: 0,
+                rulesVersion: DEFAULT_RULES_VERSION,
+                actions: []
+              },
               names: { 1: 'You', 2: 'a', 3: 'b', 4: 'c' },
               order
             }

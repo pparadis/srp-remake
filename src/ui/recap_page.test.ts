@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import track from '../../public/tracks/oval16_3lanes.json';
 import {
   applyAction,
@@ -21,10 +22,10 @@ const SEATS: RaceSeat[] = [
   { isBot: true, ownerId: 'BOT3', botLevel: 'easy' }
 ];
 
-// A v3 race between three bots to the flag; one name is HTML, to check that it is shown as text.
+// A race between three bots to the flag; one name is HTML, to check that it is shown as text.
 function recapOfARace() {
-  const state = createRace(ctx, SEATS, 8, 4, 'v3');
-  const log = startRaceLog(SEATS, 8, 4, 'v3');
+  const state = createRace(ctx, SEATS, 8, 4);
+  const log = startRaceLog(SEATS, 8, 4, DEFAULT_RULES_VERSION);
   while (state.winnerCarId === null) {
     const action = decideBotAction(ctx, state).action;
     expect(applyAction(ctx, state, action).ok).toBe(true);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
+import { DEFAULT_RULES_VERSION } from '../rules/ids';
 import { personalityOf, SEEDED_STYLES, type PersonalityKey } from '../systems/bot_style';
 import type { TrackData } from '../types/track';
 import { playBenchRace, runBench, statsBy } from './bot_bench';
@@ -9,58 +10,56 @@ const ctx = createRaceContext(track as unknown as TrackData);
 
 // The seed decides the personalities, the grid and the play order. These are the acceptance tests of
 // the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
-// On v3 the spread is wider (measured 0.75 against 0.2 on the retired v2): a tow saves fuel and tire there, and Racer (queue 10)
-// avoids queueing behind a car, so it gives that saving up and finishes last. Pulling it in (queue 4) also strengthens
-// Normal and breaks Hard < Normal on v3, so the bound is wider for v3 and no personality wins over 30 % (#148).
-describe.each([
-  ['v3', 0.9],
-  ['v4', 0.9],
-  ['v5', 0.9]
-] as const)('personalities do not dominate on rules %s', (rulesVersion, spreadBound) => {
-  // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
-  // so every personality also starts from every grid slot.
-  const styles = [...SEEDED_STYLES];
-  const result = runBench(ctx, {
-    lineup: styles.map(() => 'normal' as const),
-    laps: [3, 4, 5, 6, 8, 10, 12],
-    seeds: [1, 2, 3, 4, 5, 6],
-    styles,
-    rulesVersion
-  });
-  const byStyle = statsBy(result.results, (f) => f.style);
-  const finishes = styles.map((style) => byStyle.get(style)!.avgFinish);
+// The spread bound is 0.9: a tow saves fuel and tire, and Racer (queue 10) avoids queueing behind a car, so it gives that
+// saving up and finishes last. Pulling it in (queue 4) also strengthens Normal and breaks Hard < Normal (#148).
+describe.each([DEFAULT_RULES_VERSION, 'v5'] as const)(
+  'personalities do not dominate on rules %s',
+  (rulesVersion) => {
+    // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
+    // so every personality also starts from every grid slot.
+    const styles = [...SEEDED_STYLES];
+    const result = runBench(ctx, {
+      lineup: styles.map(() => 'normal' as const),
+      laps: [3, 4, 5, 6, 8, 10, 12],
+      seeds: [1, 2, 3, 4, 5, 6],
+      styles,
+      rulesVersion
+    });
+    const byStyle = statsBy(result.results, (f) => f.style);
+    const finishes = styles.map((style) => byStyle.get(style)!.avgFinish);
 
-  it('plays 210 races with every personality in every one', () => {
-    expect(result.races).toBe(210);
-    for (const style of styles) expect(byStyle.get(style)!.races).toBe(210);
-  });
+    it('plays 210 races with every personality in every one', () => {
+      expect(result.races).toBe(210);
+      for (const style of styles) expect(byStyle.get(style)!.races).toBe(210);
+    });
 
-  // Measured spread between the best and the worst personality: about 0.2 places (1st to 5th is 4). The
-  // bound is twice that: it ignores tuning noise but fails if one style becomes a clear winner or loser.
-  it('keeps the average finish of the best and worst personality within the bound', () => {
-    expect(Math.max(...finishes) - Math.min(...finishes)).toBeLessThan(spreadBound);
-  });
+    // Measured spread between the best and the worst personality: about 0.2 places (1st to 5th is 4). The
+    // bound is twice that: it ignores tuning noise but fails if one style becomes a clear winner or loser.
+    it('keeps the average finish of the best and worst personality within the bound', () => {
+      expect(Math.max(...finishes) - Math.min(...finishes)).toBeLessThan(0.9);
+    });
 
-  // With the grid shuffled a fair share is 20 % (measured 17-31 % on v3 and v4); the cap leaves a few points over the best.
-  it('lets no personality win more than 35 % of the 5-car races', () => {
-    for (const style of styles) expect(byStyle.get(style)!.winRate).toBeLessThan(0.35);
-  });
+    // With the grid shuffled a fair share is 20 % (measured 17-31 %); the cap leaves a few points over the best.
+    it('lets no personality win more than 35 % of the 5-car races', () => {
+      for (const style of styles) expect(byStyle.get(style)!.winRate).toBeLessThan(0.35);
+    });
 
-  // Run with the others above, not in the `it`: the bench would count against the 5 s test timeout (#160).
-  const four: PersonalityKey[] = ['pusher', 'steady', 'racer', 'defender'];
-  const fourCar = runBench(ctx, {
-    lineup: four.map(() => 'normal' as const),
-    laps: [3, 5, 8, 12],
-    seeds: [1, 2, 3, 4, 5, 6],
-    styles: four,
-    rulesVersion
-  });
+    // Run with the others above, not in the `it`: the bench would count against the 5 s test timeout (#160).
+    const four: PersonalityKey[] = ['pusher', 'steady', 'racer', 'defender'];
+    const fourCar = runBench(ctx, {
+      lineup: four.map(() => 'normal' as const),
+      laps: [3, 5, 8, 12],
+      seeds: [1, 2, 3, 4, 5, 6],
+      styles: four,
+      rulesVersion
+    });
 
-  it('also holds in 4-car races with the same line-up of four styles', () => {
-    const stats = statsBy(fourCar.results, (f) => f.style);
-    for (const style of four) expect(stats.get(style)!.winRate).toBeLessThan(0.4);
-  });
-});
+    it('also holds in 4-car races with the same line-up of four styles', () => {
+      const stats = statsBy(fourCar.results, (f) => f.style);
+      for (const style of four) expect(stats.get(style)!.winRate).toBeLessThan(0.4);
+    });
+  }
+);
 
 describe('the scripted strategist is no longer a guaranteed win', () => {
   // Human baseline of the user's report: always the inner lane, 9-8-8-8-7. It is car 1, but the seed
@@ -68,22 +67,16 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
   const seeds = Array.from({ length: 48 }, (_slot, i) => i + 1);
   const races = (laps: number) =>
     seeds.map((seed) =>
-      playBenchRace(
-        ctx,
-        ['scripted', 'normal', 'normal', 'normal'],
-        laps,
-        seed,
-        undefined,
-        undefined,
-        'v4'
-      ).finishers.find((f) => f.slot === 0)!
+      playBenchRace(ctx, ['scripted', 'normal', 'normal', 'normal'], laps, seed).finishers.find(
+        (f) => f.slot === 0
+      )!
     );
 
   it('wins about its fair quarter of 5-lap races, not all of them (it won 100 % from pole before the seeded grid)', () => {
     const me = races(5);
     const winRate = me.filter((f) => f.place === 1).length / me.length;
     const avg = me.reduce((sum, f) => sum + f.place, 0) / me.length;
-    expect(winRate).toBeGreaterThan(0.05); // measured 10 % on v4; the v2 baseline won about a quarter
+    expect(winRate).toBeGreaterThan(0.05); // measured 10 %; the retired v2 baseline won about a quarter
     expect(winRate).toBeLessThan(0.5);
     expect(avg).toBeGreaterThan(2.0);
     expect(avg).toBeLessThan(3.0);

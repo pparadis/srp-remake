@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
 import track from '../../public/tracks/oval16_3lanes.json';
 import {
@@ -29,8 +30,8 @@ function soloLog(laps = 2, seed = 4): RaceLog {
     { isBot: false, ownerId: 'P1' },
     { isBot: true, ownerId: 'BOT1', botLevel: 'normal' }
   ];
-  const state = createRace(ctx, seats, laps, seed, 'v3');
-  const log = startRaceLog(seats, laps, seed, 'v3');
+  const state = createRace(ctx, seats, laps, seed);
+  const log = startRaceLog(seats, laps, seed, DEFAULT_RULES_VERSION);
   while (state.winnerCarId === null) {
     const car = state.cars[state.turn.order[state.turn.index]! - 1]!;
     const action = decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action;
@@ -341,8 +342,8 @@ test('a season race (#273): a log with bot styles and a reversed grid is accepte
     { isBot: true, ownerId: 'BOT2', botLevel: 'normal', style: 'steady' }
   ];
   const grid = [2, 1, 0];
-  const state = createRace(ctx, seats, 2, 9, 'v4', grid);
-  const log = startRaceLog(seats, 2, 9, 'v4', grid);
+  const state = createRace(ctx, seats, 2, 9, DEFAULT_RULES_VERSION, grid);
+  const log = startRaceLog(seats, 2, 9, DEFAULT_RULES_VERSION, grid);
   while (state.winnerCarId === null) {
     const car = state.cars[state.turn.order[state.turn.index]! - 1]!;
     const action = decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action;

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import { BackendApiClient, BackendApiError, resolveBackendWsBaseUrl } from './backend_api';
 
 function stubFetch(status: number, body: string) {
@@ -244,7 +245,13 @@ describe('BackendApiClient timeouts and new routes', () => {
 });
 
 describe('uploadRace device token (#194)', () => {
-  const log = { seats: [], raceLaps: 1, seed: 0, rulesVersion: 'v3', actions: [] } as never;
+  const log = {
+    seats: [],
+    raceLaps: 1,
+    seed: 0,
+    rulesVersion: DEFAULT_RULES_VERSION,
+    actions: []
+  } as never;
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
   // `races` answers each upload in turn; every call is recorded as "METHOD path auth".

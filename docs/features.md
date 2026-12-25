@@ -29,6 +29,7 @@ that guard it, and add it to the history line of the rules version that brings i
 - `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-lane`: In the pit lane a car moves one cell at a time or jumps from next to a box to a box ahead, and leaves onto lane 1. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-stop`: A stop on a pit box fits fresh tires, refuels, may change the setup and costs the car its next turn. [Resources](movement-spec.md#resources-on-rules-v3-148), none found
+- `pit-exit-skip`: After a stop, a car in a pit box may jump to the pit lane cell just past the last box. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-lane-passing` (v4, v5 only): A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
 
 ## Race

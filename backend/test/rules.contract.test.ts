@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
 import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
@@ -139,7 +140,6 @@ test('the server plays the race to a winner and then closes it', async (t) => {
 });
 
 test('a pit stop needs a legal setup; a valid one refills the car and costs the next turn', async (t) => {
-  playRules(t, 'v3'); // written for v3's play order
   const store = new LobbyStore();
   const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore: store });
   t.after(() => app.close());
@@ -188,8 +188,9 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
     [car.cellId, car.tire, car.fuel, car.pitServiced, car.setup.compound, car.setup.wing],
     ['Z02_L0_00', 100, 100, true, 'hard', 'medium']
   );
-  // The stop cost the host a turn: the bot played twice before it was the host's again.
-  assert.equal(lobby.revision, 3);
+  // The stop cost the host a turn, and the bot leads, so it plays first each round: host (pit), bot, then bot again
+  // and the host's turn served in the pit, then bot. Without the lost turn the revision would be 3.
+  assert.equal(lobby.revision, 4);
   assert.equal(lobby.raceState.activeSeatIndex, 0);
   assert.deepEqual([car.state, car.pitTurnsRemaining, car.pitExitBoost], ['ACTIVE', 0, true]);
 });
@@ -333,7 +334,7 @@ test('a grid setup changes the car for free, keeps the turn, and is refused afte
   assert.equal((late.json() as { reason: string }).reason, 'setup_locked');
 });
 
-// Rules v3 (#148). The server plays one version for every race: the engine's default, or RULES_VERSION.
+// The server plays one version for every race: the engine's default, or RULES_VERSION.
 function playRules(t: test.TestContext, version: string) {
   const before = process.env.RULES_VERSION;
   process.env.RULES_VERSION = version;
@@ -350,11 +351,10 @@ const V3_SETUP = {
   fuelLoad: 60
 };
 
-test('rules v3: the race says its rules, the human is dealt medium tires and a fuel load, and a grid setup takes both', async (t) => {
-  playRules(t, 'v3');
+test('the race says its rules, the human is dealt medium tires and a fuel load, and a grid setup takes both', async (t) => {
   const { app, token, lobbyId, raceState, submit } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v3');
+  assert.equal(raceState.rulesVersion, DEFAULT_RULES_VERSION);
   assert.deepEqual(
     [raceState.cars[0]!.setup.compound, raceState.cars[0]!.setup.fuelLoad, raceState.cars[0]!.fuel],
     ['medium', 95, 95]
@@ -388,8 +388,7 @@ test('a retired RULES_VERSION (v2) is ignored: the server plays the default', as
   assert.equal(raceState.rulesVersion, 'v4');
 });
 
-test('rules v3: a pit stop fits fresh tires and refuels to the load, and never takes fuel away', async (t) => {
-  playRules(t, 'v3');
+test('a pit stop fits fresh tires and refuels to the load, and never takes fuel away', async (t) => {
   for (const [fuelBefore, load, fuelAfter] of [
     [25, 80, 80],
     [90, 60, 90]
@@ -449,11 +448,10 @@ test('only the newest command results are remembered for resends', async (t) => 
 });
 
 // #138: the server owns the play order and sends it (from v4 it changes every round), so the client never derives it.
-test('rules v4: the race sends its play order, led by the active seat', async (t) => {
-  playRules(t, 'v4');
+test('the race sends its play order, led by the active seat', async (t) => {
   const { app, raceState } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v4');
+  assert.equal(raceState.rulesVersion, DEFAULT_RULES_VERSION);
   assert.deepEqual([...raceState.turnOrder].sort(), raceState.cars.map((c) => c.carId).sort());
   assert.equal(raceState.turnOrder[0], raceState.activeSeatIndex + 1);
 });

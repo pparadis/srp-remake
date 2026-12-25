@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import { isGrid } from '../game/race/race_engine';
 import {
   SEASON_CALENDAR,
@@ -24,7 +25,8 @@ import {
   saveSeason
 } from './season_store';
 
-const season = (seed = 42, bots = 3) => newSeason(seed, bots, 'normal', 'v4', 1000);
+const season = (seed = 42, bots = 3) =>
+  newSeason(seed, bots, 'normal', DEFAULT_RULES_VERSION, 1000);
 // A season with `orders` already run
 function played(orders: number[][], bots = 3): Season {
   return orders.reduce((s, order, i) => recordResult(s, i, order, `saved-${i}`), season(42, bots));
@@ -46,7 +48,9 @@ describe('a new season (#273)', () => {
 
   it('gives every bot its own name, and the first five bots their own style', () => {
     for (let seed = 1; seed <= 100; seed += 1) {
-      const bots = newSeason(seed, 10, 'hard', 'v4').drivers.filter((d) => !d.human);
+      const bots = newSeason(seed, 10, 'hard', DEFAULT_RULES_VERSION).drivers.filter(
+        (d) => !d.human
+      );
       expect(new Set(bots.map((d) => d.name)).size).toBe(10);
       expect(new Set(bots.slice(0, 5).map((d) => d.style)).size).toBe(5);
     }
@@ -213,7 +217,7 @@ describe('the stored season (#273)', () => {
 });
 
 describe('a lobby season (#273)', () => {
-  const lobbySeason = () => newSeason(42, 2, 'normal', 'v4', 1000, 2, 'secret-id');
+  const lobbySeason = () => newSeason(42, 2, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'secret-id');
 
   it('seats the humans first, then the bots, and keeps the id it was given', () => {
     const s = lobbySeason();
@@ -226,7 +230,7 @@ describe('a lobby season (#273)', () => {
     ]);
     expect(s.drivers.slice(0, 2).map((d) => d.name)).toEqual(['Player 1', 'Player 2']);
     // the bots draw the same names and styles as in a solo season of the same seed
-    const solo = newSeason(42, 2, 'normal', 'v4', 1000);
+    const solo = newSeason(42, 2, 'normal', DEFAULT_RULES_VERSION, 1000);
     expect(s.drivers.slice(2).map((d) => [d.name, d.style])).toEqual(
       solo.drivers.slice(1).map((d) => [d.name, d.style])
     );
@@ -246,7 +250,7 @@ describe('the online championship the browser remembers (#273)', () => {
   beforeEach(() => window.localStorage.clear());
 
   it('keeps the id of a running season, and forgets it when it is over or there is none', () => {
-    const running = newSeason(1, 1, 'normal', 'v4', 1, 2, 'abc');
+    const running = newSeason(1, 1, 'normal', DEFAULT_RULES_VERSION, 1, 2, 'abc');
     rememberOnlineSeason(running, 'Race 1 of 4');
     expect(loadOnlineSeason()).toEqual({ id: 'abc', label: 'Race 1 of 4' });
     const over = [0, 1, 2, 3].reduce((s, i) => recordResult(s, i, [1, 2, 3], null), running);

@@ -83,13 +83,6 @@ test('supports CORS preflight on v1 endpoints', async (t) => {
 });
 
 test('runs bot turns on backend', async (t) => {
-  // written for v3's fixed play order (v4 re-sorts it each round)
-  const pinned = process.env.RULES_VERSION;
-  process.env.RULES_VERSION = 'v3';
-  t.after(() => {
-    if (pinned === undefined) delete process.env.RULES_VERSION;
-    else process.env.RULES_VERSION = pinned;
-  });
   const app = await createTestApp();
   t.after(async () => {
     await app.close();
@@ -150,8 +143,10 @@ test('runs bot turns on backend', async (t) => {
     };
   };
   const raceState = readBody.lobby.raceState;
-  assert.equal(readBody.lobby.revision, 3);
-  assert.equal(raceState.turnIndex, 3);
+  // The host's one-cell move leaves it behind both bots, so with the leader playing first they open round 2 too:
+  // host, bot, bot, then bot, bot before the host is on turn again.
+  assert.equal(readBody.lobby.revision, 5);
+  assert.equal(raceState.turnIndex, 5);
   assert.equal(raceState.activeSeatIndex, 0);
   // The host's move was validated and applied, and both bots drove for real.
   assert.equal(raceState.cars[0]?.cellId, hostMove.type === 'move' ? hostMove.targetCellId : '');
