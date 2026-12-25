@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
+import { DEFAULT_RULES_VERSION, RULES_VERSIONS } from '../game/rules/ids';
 import { BackendApiClient, BackendApiError, resolveBackendWsBaseUrl } from './backend_api';
 
 function stubFetch(status: number, body: string) {
@@ -44,7 +44,7 @@ describe('BackendApiClient', () => {
     expect(lastCall(fetchMock)).toEqual({
       url: 'http://api.test/api/v1/lobbies',
       method: 'POST',
-      body: { name: 'Host', settings }
+      body: { name: 'Host', rules: [...RULES_VERSIONS], settings }
     });
 
     // a new player sends no token; a reconnect sends it as a bearer token, not in the body
@@ -52,7 +52,7 @@ describe('BackendApiClient', () => {
     expect(lastCall(fetchMock)).toEqual({
       url: 'http://api.test/api/v1/lobbies/a%20b/join',
       method: 'POST',
-      body: { name: 'Guest' }
+      body: { name: 'Guest', rules: [...RULES_VERSIONS] }
     });
 
     await client.joinLobby('L1', 'Guest', 'tok');

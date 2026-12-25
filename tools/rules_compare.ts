@@ -1,5 +1,5 @@
 // Compare movement-rules versions on the same deterministic races (#118):
-//   npx tsx tools/rules_compare.ts [--rules v3,v4] [--seeds 12] [--laps 5] [--track oval16_3lanes]
+//   npx tsx tools/rules_compare.ts [--rules v4,v6] [--seeds 12] [--laps 5] [--track oval16_3lanes]
 // Per version: the bot benchmark (the bots' ordering, overtakes, race length in turns) and, from bot-only races of 6, 12
 // and 16 cars, how often each rule comes up (tows, slingshots, squeezes, lane changes) and which lanes the cars drive.
 import { readFileSync } from 'node:fs';
@@ -27,7 +27,7 @@ const track = JSON.parse(
   )
 ) as TrackData;
 const ctx = createRaceContext(track);
-const versions = arg('rules', 'v3,v4').split(',');
+const versions = arg('rules', 'v4,v6').split(',');
 for (const v of versions) if (!isRulesVersion(v)) throw new Error(`Unknown rules version ${v}`);
 const seedCount = Number(arg('seeds', '12'));
 const seeds = Array.from({ length: seedCount }, (_item, i) => i + 1);

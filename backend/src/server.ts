@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { DEFAULT_MAX_LOBBIES, loadConfig, type BackendConfig } from './config.js';
 import { deviceHash, mintDeviceToken, verifyDeviceToken } from './device_token.js';
-import { LobbyError, LobbyStore, toPublicLobby } from './lobby_store.js';
+import { LobbyError, LobbyStore, raceRulesVersion, toPublicLobby } from './lobby_store.js';
 import { createRaceStore, type RaceStore } from './race_store.js';
 import { createRealtime, seatOf, type LobbySocket } from './realtime.js';
 import { getRaceContext } from './tracks.js';
@@ -112,8 +112,23 @@ function playerTokenOf(request: BearerRequest, fromBodyOrQuery: string | undefin
   return token;
 }
 
+// The rules versions a page can draw (#311). It holds its own copy of the rules, so one that lacks this server's breaks
+// on the first race state.
+const pageRulesSchema = z.array(z.string().max(16)).max(20).optional();
+
+// A page that sends no list was loaded before v6; a browser always sends `Origin` here, a script (which draws nothing)
+// does not. 426 and not 409: on a 409 such a page forgets the championship it was resuming.
+function requirePageRules(origin: string | undefined, rules: string[] | undefined): void {
+  if (rules ? rules.includes(raceRulesVersion()) : origin === undefined) return;
+  throw new LobbyError(
+    426,
+    'the game was updated. Reload the page to play online (if this stays, try again in a few minutes)'
+  );
+}
+
 const createLobbySchema = z.object({
   name: playerNameSchema,
+  rules: pageRulesSchema,
   settings: lobbySettingsPatchSchema.optional(),
   // A championship kept by the race store (#273): the lobby carries on from its next race.
   resumeSeasonId: z.string().min(1).max(64).optional()
@@ -121,6 +136,7 @@ const createLobbySchema = z.object({
 
 const joinLobbySchema = z.object({
   name: playerNameSchema.optional(),
+  rules: pageRulesSchema,
   playerToken: optionalPlayerTokenSchema
 });
 
@@ -421,6 +437,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
 
   app.post(`${API_V1_PREFIX}/lobbies`, { config: limit(10) }, async (request, reply) => {
     const body = createLobbySchema.parse(request.body);
+    requirePageRules(request.headers.origin, body.rules);
     const resume = body.resumeSeasonId ? await loadSeasonToResume(body.resumeSeasonId) : undefined;
     // Two lobbies on one championship would overwrite each other, and a race still running there is not a forfeit. Asked
     // here, with no await before the lobby is made: two requests that both waited for the database cannot both pass.
@@ -489,6 +506,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   app.post(`${API_V1_PREFIX}/lobbies/:lobbyId/join`, { config: limit(30) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
     const body = joinLobbySchema.parse(request.body);
+    requirePageRules(request.headers.origin, body.rules);
     // A reconnect carries its token, a new player none; too long a token is refused like any other field.
     const { lobby, player, isReconnect } = lobbyStore.joinLobby(
       params.lobbyId,

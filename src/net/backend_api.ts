@@ -1,6 +1,6 @@
 import type { RaceAction, RejectReason } from '../game/race/race_engine';
 import type { RaceLog } from '../game/race/race_log';
-import type { RulesVersion } from '../game/rules/ids';
+import { RULES_VERSIONS, type RulesVersion } from '../game/rules/ids';
 import type { BotLevel, Car } from '../game/types/car';
 import type { Season } from '../game/season';
 
@@ -231,6 +231,8 @@ export class BackendApiClient {
     return payload as T;
   }
 
+  // `rules`: the versions this page can draw. The server refuses (426) a page that lacks the one it plays (#311).
+
   /** `resumeSeasonId`: a new lobby that carries on the championship stored under that id (#273). */
   createLobby(
     name: string,
@@ -239,6 +241,7 @@ export class BackendApiClient {
   ): Promise<CreateLobbyResponse> {
     return this.request('POST', '/api/v1/lobbies', {
       name,
+      rules: RULES_VERSIONS,
       settings,
       ...(resumeSeasonId ? { resumeSeasonId } : {})
     });
@@ -249,7 +252,7 @@ export class BackendApiClient {
     return this.request(
       'POST',
       `/api/v1/lobbies/${encodeURIComponent(lobbyId)}/join`,
-      { name },
+      { name, rules: RULES_VERSIONS },
       playerToken ? bearer(playerToken) : undefined
     );
   }

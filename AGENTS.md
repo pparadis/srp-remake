@@ -103,19 +103,19 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   tests that guard it (`git grep '\[drafting\]'`), and `tools/features.test.ts` fails when the two disagree. A new rule
   gets an entry there, a tagged test and a place on its rules version's history line.
 - Rules versions (#118): a race plays one movement-rules version (`RaceState.rulesVersion`, set by `createRace`, default
-  `v4`; it was v3 from #148). The registry is `src/game/rules/versions.ts`: what differs between versions (target search, squeeze,
+  `v6` since #311; before that v4). The registry is `src/game/rules/versions.ts`: what differs between versions (target search, squeeze,
   draft test, and the tire, fuel and move-size rules via `rulesOf(state).resources` or `resourcesOf(state, trackIndex)`)
   goes through `rulesOf(state)`, never a direct import of `computeValidTargets` / `draftAhead` in engine code, nor of
-  `cycleBudget` / `MOVE_RATES` / `MOVE_BUDGET` for a car. Every frozen version (v3, v4) is replayed by `rules_golden.test.ts` from `src/game/rules/golden/<version>.json` (made by
+  `cycleBudget` / `MOVE_RATES` / `MOVE_BUDGET` for a car. Every frozen version (v3, v4, v6) is replayed by `rules_golden.test.ts` from `src/game/rules/golden/<version>.json` (made by
   `tools/rules_golden.ts`) and fails if a version's targets, prices or the car after the recorded move change, whether
-  through its own code or shared code (constants, track, pit, wear). `v1` and `v2` were retired (#254): not selectable, no code; the git tags `rules-v1`, `rules-v2` and `retired-v1-v2` hold their code, golden files, docs and diagrams. A race of theirs already in the history (or saved in a browser) keeps its stats and cannot be replayed (`replayBlock` in `ids.ts`: the recap and board replay say why, the history row is not clickable). `v3` (#148, tag `rules-v3`) and `v4`
+  through its own code or shared code (constants, track, pit, wear). `v1` and `v2` were retired (#254): not selectable, no code; the git tags `rules-v1`, `rules-v2` and `retired-v1-v2` hold their code, golden files, docs and diagrams. A race of theirs already in the history (or saved in a browser) keeps its stats and cannot be replayed (`replayBlock` in `ids.ts`: the recap and board replay say why, the history row is not clickable); the same goes for `v5`, the draft of v6 (#311). `v3` (#148, tag `rules-v3`), `v4` and `v6`
   (the default) share the live code in `src/game/systems/` (`movement_system.ts`, `draft_system.ts`, `track_index.ts`,
-  `resource_system.ts`): the movement rules below are those of v3 and v4 (v3 changed the resources of the older rules: three compounds, a
-  fuel load, wear by move size, see `docs/movement-spec.md`). **To change the rules, make a v5**: copy the live rule code to
-  `src/game/rules/v4/` first (as v2's was; v3 and v4 both point at it), then change the live code, add `v5` to
+  `resource_system.ts`): the movement rules below are those of all three unless they say otherwise (v3 changed the resources of the older rules: three compounds, a
+  fuel load, wear by move size, see `docs/movement-spec.md`). **To change the rules, make a v7**: put the difference behind a
+  flag of `MovementRules` that is off for the older versions (as `laneTradeOff` is; their golden files guard it), add `v7` to
   `src/game/rules/ids.ts` and `versions.ts` (a `draft` while it is tried), and generate its golden file when you
-  freeze it (`npx tsx tools/rules_golden.ts src/game/rules/golden/v5.json v5`; tag `rules-v5`). Compare versions on the
-  same races: `npx tsx tools/rules_compare.ts [--rules v3,v4]` (the bots' ordering, overtakes, race length, how often
+  freeze it (`npx tsx tools/rules_golden.ts src/game/rules/golden/v7.json v7`; tag `rules-v7`). Compare versions on the
+  same races: `npx tsx tools/rules_compare.ts [--rules v4,v6]` (the bots' ordering, overtakes, race length, how often
   tows, slingshots, squeezes and lane changes come up, lane use). A test that is written for one version's numbers
   passes it to `createRace` (`createRace(ctx, seats, laps, seed, 'v3')`) instead of relying on the default; the rule
   diagrams in `tools/diagrams/` (car 1 on soft tires, cap 9, set in `positionOf`), the e2e specs and the probes name no
@@ -124,14 +124,18 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   `leaderFirst` in `versions.ts`, `nextTurn` in `race_engine.ts`) and pit lane passing (#249, `pitLanePassing`: a car in
   the pit lane takes the first free cell ahead and may jump to a box past a taken one, so a jam cannot block the
   entry); it copies no rule code, and the server sends `turnOrder`. See `docs/movement-spec.md`.
-  `v5` (#268, a **draft**: no golden file yet, selectable like the others) is v4 plus `laneTradeOff`: tire wear per cell by lane
+  `v6` (#311, the default, frozen with a golden file; tag `rules-v6`) is v4 plus two flags. `pitDriveThrough` off (#329): the pit
+  entry ends a move, so no route from the track runs through the pit lane (draw a path with `RaceSession.pathOf`, which
+  knows the race's rules). `laneTradeOff` on (#268): tire wear per cell by lane
   from the track's lane lengths (`src/game/systems/lane_trade_off.ts`, `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the
   inside hard on tires, the outside easy for its extra cells) and fuel 1 per cell in every lane. It is a flag in the live
   movement code (`MovementOptions.laneTradeOff`, `laneWearFactors(lane, trackIndex)`), not a copy in `rules/v4/`:
   the v3 and v4 golden files guard that the flag-off code is unchanged. `ResourceRules.laneWear` carries the table to the
   bots (`wearPerCell` plans the middle lane's tire; `LANE_SPAN_TRADE_OFF` shrinks their flat lane term) and the HUD
-  (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). The next v5 plan keeps the draft and
-  adds its flag the same way; freeze v5 with a golden file and the tag `rules-v5` when the draft ends.
+  (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). Its known racing
+  gaps are the `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`), left for #297.
+  Online, a page sends the rules it knows (`rules` on create and join) and the server answers 426 "reload the page" when it
+  lacks the server's (`requirePageRules` in `backend/src/server.ts`): an older page cannot draw a race on newer rules.
   In solo the version is chosen in the Quick race card (`lobbyRules`, hidden online: online plays the default or the
   server's `RULES_VERSION`; `?rules=v3` only seeds that select (an unknown or retired value is the default), and the sandbox link carries it). The names live in `src/game/rules/ids.ts` (the
   page loads it eagerly), the rules in `versions.ts` (lazy, with the game). "Copy debug" records `rulesVersion`, and a

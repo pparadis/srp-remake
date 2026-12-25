@@ -1,4 +1,4 @@
-// v5 (#268): the lanes as a trade-off. The inside is short and hard on tires, the outside is long and easy on them. The
+// v6 (#268): the lanes as a trade-off. The inside is short and hard on tires, the outside is long and easy on them. The
 // tire wear per cell comes from the track's lane lengths; fuel is 1.0 per cell in every lane (the outside already burns
 // more by its length). Pure and Phaser-free: the engine, the bots and the HUD all read this one table.
 import {

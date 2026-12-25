@@ -265,7 +265,8 @@ export function computeTargets(
       drafted: (car.draftTurns ?? 0) >= 1,
       slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS,
       pitLanePassing: rules.pitLanePassing,
-      laneTradeOff: rules.laneTradeOff
+      laneTradeOff: rules.laneTradeOff,
+      pitDriveThrough: rules.pitDriveThrough
     },
     costs
   );

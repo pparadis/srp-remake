@@ -271,7 +271,7 @@ describe('pass and return through the engine', () => {
   });
 });
 
-// Simulated races (the cars play with the Normal bot): the rules hold at every position that comes up.
+// Simulated races (bots of every level: with the leader playing first, Normal cars alone seldom bunch up):the rules hold at every position that comes up.
 describe('over simulated races', () => {
   it('prices every target at the cells walked plus at most a point per lane change, and caps it at the budget', () => {
     let positions = 0;
@@ -284,15 +284,12 @@ describe('over simulated races', () => {
           Array.from({ length: cars }, (_slot, i) => ({
             isBot: true,
             ownerId: `B${i}`,
-            botLevel: 'normal' as const
+            botLevel: (['hard', 'normal', 'easy'] as const)[i % 3]!
           })),
-          3,
-          seed,
-          // Pinned: these races on the default rules reach a route from lane 1 through the whole pit lane and back onto
-          // lane 1, which passes a car with no lane change (an engine bug, on every version) and fails the check below.
-          'v3'
+          5,
+          seed
         );
-        for (let turn = 0; turn < 200 && state.winnerCarId === null; turn += 1) {
+        for (let turn = 0; turn < 600 && state.winnerCarId === null; turn += 1) {
           const car = getActiveCar(state);
           const from = cell(car.cellId);
           const targets: Map<string, TargetInfo> = computeTargets(ctx, state, car);

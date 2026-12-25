@@ -46,7 +46,7 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
   share of the 40-point cycle shrinks (a cell of progress is 10 points, so 48 forces an even spend and 0 front-loads).
 - `innerLane` is the share of `LANE_SPAN` (60 points) the driver sees between the inner and the outer lane (linear):
   the inner lane has 28 cells a lap against 30 and 32, so every move is worth about 0.6 cells more per lane inward.
-  On v5 (#268) the lanes carry their own tire price, which the score already counts through `resourceWeights`, so the
+  On v6 (#268) the lanes carry their own tire price, which the score already counts through `resourceWeights`, so the
   flat term shrinks to the geometry it stands for (`LANE_SPAN_TRADE_OFF` 12): a car with tires to spare stays inside, a
   car short of them drifts outside until it can finish. The plan (`wearPerCell`) counts the middle lane's tire per cell
   of progress and fuel at 1; `ResourceRules.laneWear` carries the table. Measured at 12 seeds on `oval16_3lanes`
@@ -122,16 +122,17 @@ pass `"autopilot"` explicitly.
   entry that still beats crawling; on the plain setup (hard, Medium wing) it pays from about 9 laps, solo. The entry is
   reachable only from lane 1 at one cell (the "feeder" cell, `forwardIndex` 26 on `oval16_3lanes`), so a due stop
   drifts to lane 1 and lands exactly on it; in the pit lane it takes a box.
-- **Pit stop on v5** (#289): saving tires pulls a car outside, two lanes from the entry, so a car short of tires drove past
+- **Pit stop on v6** (#289): saving tires pulls a car outside, two lanes from the entry, so a car short of tires drove past
   its stop and ran dry. A due stop replaces the tires, so saving them is then worth nothing extra (the fuel still is: it
   may need another lap), each lane inward earns `innerLaneBonus`, and a move that ends with fewer cells to the
   feeder than lanes to cross counts as missing it. Hard's position value counts the stop still to come, plus the cells it
   would crawl before the entry; without that it saved tires for the flag in a race with a stop and lost to Normal on the big
   oval. In traffic the feeder is often taken, and a flat price for missing it (6 cells) made a car a cell or two short
-  drive on: on v5 a miss also costs 10 points for each cell the car would crawl on empty before the entry comes round
+  drive on: on v6 a miss also costs 10 points for each cell the car would crawl on empty before the entry comes round
   again. Measured with 8 Normal cars, 9 lengths from 5 to 20 laps, 48 seeds, before and after: passes missed per car 0.49 to
   0.35 on `oval16_3lanes`, 0.65 to 0.42 on `oval32_3lanes`; cars that ran dry 31% to 22% and 39% to 21%; turns to finish
-  56.5 to 56.6 and 101.8 to 101.4. A wider stop window was tried and dropped: it helps at 12 laps and hurts at 20.
+  56.5 to 56.6 and 101.8 to 101.4. The cost of waiting (#333): 8-car races on the small oval are about 0.2 turns longer, for
+  about a third fewer cars running dry. A wider stop window was tried and dropped: it helps at 12 laps and hurts at 20.
   Measured before that, over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
   0.08 on `oval16_3lanes`, 0.63 to 0.08 on `oval32_3lanes`; every Hard and Normal car now stops. What is left is
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop, on any rules.
@@ -155,7 +156,7 @@ laps and `forwardIndex`):
 
 ```
 value = progress(me) - 0.1 * mean(progress(rivals))
-        - crawl cost (unfinished tires/fuel; a stop under way, or on v5 still to come, counts its fresh resources)
+        - crawl cost (unfinished tires/fuel; a stop under way, or on v6 still to come, counts its fresh resources)
         + 0.1 * (Normal score - 10 * gain)      // budget cycle, wear worth, pit plan, field terms
 ```
 
@@ -267,7 +268,7 @@ Hard beats Normal by 0.13 places in the 4-car mix (short of the 0.15 aimed for; 
 tried) and by 0.40 in the 8-car mix. Heads-up Hard vs Normal (84 races) is decided by the grid slot, 1.54 vs 1.46: the
 heads-up criterion was dropped.
 
-The big oval (#175, `--track oval32_3lanes`, 56 cells a lap) keeps the order. Rules v4 (the default), laps 5/8, 4 seeds (32 races):
+The big oval (#175, `--track oval32_3lanes`, 56 cells a lap) keeps the order. Rules v4, laps 5/8, 4 seeds (32 races):
 Hard 1.50, Normal 1.50, Easy 3.00, Autopilot 4.00 (`bot_levels.test.ts` asserts it; on the oval, laps 5/8/12, Hard 1.42, Normal 1.58). Rules v3, laps 5/8/12, 4 seeds (48
 races): Normal 1.48, Hard 1.69, Easy 2.83, Autopilot 4.00, which is what the oval gives too (Hard no better than Normal
 on v3 there either), so it is not the track. Bots pit as often on both (4.4 and 4.5 stops in a 12-lap race, 4 and 8 cars mixed).
@@ -344,7 +345,7 @@ medium now wins a race length too).
 
 ## Rules v3: the pace plan and the setup search (#148)
 
-On v3 and v4 (v4 is the default; `rulesOf(state).resources`) the bots play the resource model of `docs/movement-spec.md`, "Resources
+From v3 on (v6 is the default; `rulesOf(state).resources`) the bots play the resource model of `docs/movement-spec.md`, "Resources
 on rules v3". (The retired v1 and v2 kept the old behaviour; their benchmarks are at the tag `retired-v1-v2`.)
 
 - **Pace plan** (`sustainablePace` in `bot_plan.ts`): the largest move size (7, 8 or 9) a car can keep to the flag, or to
@@ -362,7 +363,7 @@ on rules v3". (The retired v1 and v2 kept the old behaviour; their benchmarks ar
   tire 5.4, 24% of moves 7 or less, soft 9s 37% of soft moves, 8 of 32 cars crawled, stops 0.0 a race; at 12 laps
   3.0 stops a race.
 - **Setup sweep** (`--setups --rules v3`, a lone car so a tow or a block does not decide it): every compound is the
-  fastest at some race length and no setup is fastest at every one (asserted in `bot_levels.test.ts`). With
+  fastest at some race length and no setup is fastest at every one. With
   `TIRE_LIFE` 1.4 / 1.0 / 0.95: soft/high wins 3-7 laps, medium/high 8-9 and 13, medium/medium 10-11, hard/high 8 and 14. Medium's tire life was 1.1 first, equal to `FUEL_MARGIN`: tires and fuel ran out together, so hard never won.
 - **Levels** (4 races x 3 lengths x 8 seeds): Hard < Normal < Easy < Autopilot holds on v3; Hard's edge over Normal is
   small, 0.02-0.08 places (adaptive inner lane 0.9, `ADAPTIVE_V3`). Do not tune a personality to help one level without
@@ -372,5 +373,11 @@ on rules v3". (The retired v1 and v2 kept the old behaviour; their benchmarks ar
   the retired v2: on v3 the best (Pusher, 2.75) and the worst (Racer, 3.50) are 0.75 places apart, against about 0.2 on v2,
   because Racer avoids queueing behind a car and so gives up the tow's saving. The test bound is 0.9 on v3 and v4, and the
   win-rate cap 35% (30.5% measured on v4 once v2 was gone, #254).
+- **Known gaps on v6** (#311, to tune in #297; each is an `it.fails` test named `KNOWN GAP`, which goes red when it closes),
+  on `oval16_3lanes`, v4 in brackets. A lone car is never fastest on hard tires from 3 to 20 laps: at 8 laps 32.00 turns
+  against 31.75 on medium (32.00 against 32.25); with 4 cars hard wins at 8. The scripted strategist wins 1 of 48 5-lap
+  races and finishes 3.19 on average (5 of 48, 2.92). From last on the grid it is second in 10 of 13 3-lap races (0 of 13);
+  pole still always wins. The Defender alone on the track never leaves lane 3 (in lane 1 after 2 moves); in a field it
+  plays 53% of its moves inside and 25% outside (98% and 0%).
 - **Known, left open:** Low wing still wins by 0.2 moves at one length (it is not asserted); no stop at 8 laps (medium/high
   at 7s beats a stop); `--setups` against three Normal bots (not the lone-car gate) is noisy at 8 laps.

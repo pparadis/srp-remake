@@ -6,6 +6,7 @@ import { must } from '../must';
 import type { RulesVersion } from '../rules/ids';
 import { resourcesOf } from '../rules/versions';
 import { buildPlanContext, projectShortfall } from '../systems/bot_plan';
+import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
 import { lapAhead, rankPosition } from '../systems/track_index';
 import { playBenchRace, runBench } from './bot_bench';
@@ -16,7 +17,8 @@ import {
   createRaceContext,
   decideBotAction,
   getActiveCar,
-  type RaceContext
+  type RaceContext,
+  type RaceState
 } from './race_engine';
 
 // Reachability: a rule that is never exercised in play passes every test that builds its own position, and the player
@@ -49,6 +51,22 @@ interface Reach {
   pitLanePasses: number;
   /** turns that began on the cell before the pit entry with the entry taken (#249: the jam that blocked a stop) */
   blockedEntries: number;
+  /** turns on the track where an open pit entry changes the targets on the track: a move through the pit lane (#329) */
+  pitDriveThroughs: number;
+}
+
+/** The active car's targets on the track with their prices, with the pit entry as it is or taken by one more car. */
+function trackTargets(ctx: RaceContext, state: RaceState, car: Car, entryTaken = false): string {
+  const entry = must(
+    ctx.track.cells.find((c) => c.tags?.includes('PIT_ENTRY')),
+    'pit entry'
+  );
+  const cars = entryTaken ? [...state.cars, { ...car, carId: 99, cellId: entry.id }] : state.cars;
+  return [...computeTargets(ctx, { ...state, cars }, car)]
+    .filter(([id]) => must(ctx.cellMap.get(id), 'target cell').laneIndex !== 0)
+    .map(([id, info]) => `${id}:${info.moveSpend}`)
+    .sort()
+    .join();
 }
 
 function play(
@@ -70,7 +88,8 @@ function play(
     passesTwoOrMore: 0,
     pitStops: 0,
     pitLanePasses: 0,
-    blockedEntries: 0
+    blockedEntries: 0,
+    pitDriveThroughs: 0
   };
   for (const cars of carCounts) {
     for (const seed of seeds) {
@@ -98,6 +117,12 @@ function play(
           .map((id) => ctx.cellMap.get(id)!)
           .find((c) => c.tags?.includes('PIT_ENTRY'));
         if (entry && state.cars.some((c) => c.cellId === entry.id)) reach.blockedEntries += 1;
+        if (
+          from.laneIndex !== 0 &&
+          trackTargets(ctx, state, car) !== trackTargets(ctx, state, car, true)
+        ) {
+          reach.pitDriveThroughs += 1;
+        }
         const towBefore = (car.draftTurns ?? 0) >= 1;
         const result = applyAction(ctx, state, action);
         if (!result.ok) {
@@ -150,13 +175,13 @@ const pct = (n: number, of: number) => (of === 0 ? 0 : (100 * n) / of);
 
 describe('pit lane passing (#249) [pit-lane-passing]', () => {
   const seeds = [1, 2, 3];
-  it('v4 cars pass in the pit lane', () => {
-    const v4 = play(bigCtx, [8], seeds, 12, 'v4');
+  it('cars pass in the pit lane', () => {
+    const reach = play(bigCtx, [8], seeds, 12);
     console.log(
-      `pit lane, 12 laps, 8 cars: v4 blocked entries ${v4.blockedEntries}, passes ${v4.pitLanePasses}`
+      `pit lane, 12 laps, 8 cars: blocked entries ${reach.blockedEntries}, passes ${reach.pitLanePasses}`
     );
-    // Measured 8; v3, without the rule, had 2 (jumps to a box past a taken one).
-    expect(v4.pitLanePasses, 'v4 pit lane passes').toBeGreaterThanOrEqual(4);
+    // Measured 8 on v4; v3, without the rule, had 2 (jumps to a box past a taken one).
+    expect(reach.pitLanePasses, 'pit lane passes').toBeGreaterThanOrEqual(4);
   }, 60_000);
 });
 
@@ -208,6 +233,10 @@ describe.each([
     ).toBeLessThanOrEqual(50);
   });
 
+  it('no move on the track runs through the pit lane (#329) [pit-entry]', () => {
+    expect(reach.pitDriveThroughs, 'turns offered a move through the pit lane').toBe(0);
+  });
+
   it('pit stops come up in a race long enough to need one (3 laps is a sprint with no stop) [pit-stop]', () => {
     const long = play(raceCtx, [4], [1, 2, 3, 4], 12);
     console.log(
@@ -217,7 +246,7 @@ describe.each([
   }, 30_000); // four 12-lap races: about 1.3 s plain, over 5 s with coverage on
 });
 
-// Rules v3 (#148): tire and fuel have to matter at any race length. Bot-only races again, the lineup a field would be
+// #148: tire and fuel have to matter at any race length. Bot-only races again, the lineup a field would be
 // (hard, normal, easy, normal), each car's resources read the moment it crosses the line.
 interface ResourceReach {
   cars: number;
@@ -250,10 +279,9 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
   for (const seed of seeds) {
     const state = createRace(
       ctx,
-      LEVELS_V3.map((botLevel, i) => ({ isBot: true, ownerId: `B${i}`, botLevel })),
+      FIELD.map((botLevel, i) => ({ isBot: true, ownerId: `B${i}`, botLevel })),
       laps,
-      seed,
-      'v3'
+      seed
     );
     reach.cars += state.cars.length;
     const crawlers = new Set<number>();
@@ -301,10 +329,10 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
   return reach;
 }
 
-const LEVELS_V3 = ['hard', 'normal', 'easy', 'normal'] as const;
+const FIELD = ['hard', 'normal', 'easy', 'normal'] as const;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
 
-describe('rules v3: tire and fuel matter in play', () => {
+describe('tire and fuel matter in play (#148)', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
   const five = playResources(5, seeds);
   const six = playResources(6, seeds.slice(0, 4));
@@ -343,11 +371,11 @@ describe('rules v3: tire and fuel matter in play', () => {
   });
 });
 
-// Rules v4 (#138): the play order is re-sorted by the standings every round. Bot-only races, on both ovals.
+// #138: the play order is re-sorted by the standings every round. Bot-only races, on both ovals.
 describe.each([
   { name: 'the oval', raceCtx: ctx },
   { name: 'the big oval', raceCtx: bigCtx }
-])('v4: the leader plays first, on $name [leader-first]', ({ name, raceCtx }) => {
+])('the leader plays first, on $name [leader-first]', ({ name, raceCtx }) => {
   it('re-sorts the order in play, and the leader leads each round', () => {
     let rounds = 0;
     let reordered = 0;
@@ -362,8 +390,7 @@ describe.each([
             botLevel: LEVELS[i % LEVELS.length]!
           })),
           3,
-          seed,
-          'v4'
+          seed
         );
         const progress = (carId: number) => {
           const car = state.cars.find((c) => c.carId === carId)!;
@@ -384,7 +411,7 @@ describe.each([
         }
       }
     }
-    console.log(`${name}: v4 re-sorted the order in ${reordered} of ${rounds} rounds`);
+    console.log(`${name}: re-sorted the order in ${reordered} of ${rounds} rounds`);
     expect(unsorted, 'rounds that did not start in standing order').toBe(0);
     expect(reordered / rounds, 'rounds where the order changed').toBeGreaterThan(0.05);
     expect(reordered / rounds, 'rounds where the order changed').toBeLessThan(1);
@@ -395,13 +422,13 @@ describe.each([
 describe.each([
   { name: 'the oval', raceCtx: ctx },
   { name: 'the big oval', raceCtx: bigCtx }
-])('bots that need a stop make it (v5), on $name', ({ name, raceCtx }) => {
+])('bots that need a stop make it (v6), on $name', ({ name, raceCtx }) => {
   it('Hard and Normal go in at most passes with a stop due', () => {
     const { results } = runBench(raceCtx, {
       lineup: ['hard', 'normal', 'easy', 'normal'],
       laps: [12],
       seeds: [1, 2, 3, 4],
-      rulesVersion: 'v5'
+      rulesVersion: 'v6'
     });
     // Easy is left out: it plans no stop, on any rules.
     const tallies = results
@@ -411,7 +438,7 @@ describe.each([
     const taken = tallies.reduce((sum, t) => sum + t.stopsTaken, 0);
     const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0);
     console.log(
-      `${name}: v5, 12 laps, ${tallies.length} Hard and Normal cars: stops ${taken}, passes missed ${missed}`
+      `${name}: v6, 12 laps, ${tallies.length} Hard and Normal cars: stops ${taken}, passes missed ${missed}`
     );
     expect(taken / tallies.length, 'stops per car').toBeGreaterThanOrEqual(0.9);
     expect(pct(missed, taken + missed), 'due passes missed, %').toBeLessThanOrEqual(25);
@@ -427,13 +454,13 @@ describe.each([
         seed,
         undefined,
         undefined,
-        'v5'
+        'v6'
       ).finishers.map((f) => f.tally)
     );
     const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0) / tallies.length;
     const dry = pct(tallies.filter((t) => t.emptyTank + t.emptyTires > 0).length, tallies.length);
     console.log(
-      `${name}: v5, 16 laps, 8 Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(0)}% ran dry`
+      `${name}: v6, 16 laps, 8 Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(0)}% ran dry`
     );
     // Measured 0.51 and 27% (oval), 0.35 and 21% (big oval); 0.81 and 48%, 0.54 and 39% with a miss at a flat price.
     expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.65);
@@ -441,8 +468,8 @@ describe.each([
   }, 60_000);
 });
 
-// Rules v5 (#268): the lanes are a trade-off, so the outside is used, and by the cars that need the tire.
-describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
+// Rules v6 (#268): the lanes are a trade-off, so the outside is used, and by the cars that need the tire.
+describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
   const lanes = () => {
     const landed = [0, 0, 0, 0];
@@ -461,7 +488,7 @@ describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
           })),
           5,
           seed,
-          'v5'
+          'v6'
         );
         const plan = buildPlanContext(ctx.trackIndex, 5, resourcesOf(state, ctx.trackIndex));
         for (let turn = 0; turn < 120 * cars && state.winnerCarId === null; turn += 1) {
@@ -495,18 +522,18 @@ describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
     };
   };
 
-  it('the outside lane is used on v5, more by cars short of tires', () => {
-    const v5 = lanes();
+  it('the outside lane is used on v6, more by cars short of tires', () => {
+    const v6 = lanes();
     console.log(
-      `lane 3 share of the main-lane landings: v5 ${v5.lane3Share.toFixed(1)}%; ` +
-        `lane 1 ${v5.lane1Share.toFixed(1)}%; v5 lane-3 landings by a car short of tires ${pct(v5.lane3Short, v5.lane3).toFixed(0)}% ` +
-        `(all moves: ${v5.shortShare.toFixed(0)}%)`
+      `lane 3 share of the main-lane landings: v6 ${v6.lane3Share.toFixed(1)}%; ` +
+        `lane 1 ${v6.lane1Share.toFixed(1)}%; v6 lane-3 landings by a car short of tires ${pct(v6.lane3Short, v6.lane3).toFixed(0)}% ` +
+        `(all moves: ${v6.shortShare.toFixed(0)}%)`
     );
-    expect(v5.lane3Share, 'v5 lane 3 share, %').toBeGreaterThanOrEqual(10);
-    expect(v5.lane3Share, 'v5 lane 3 share, %').toBeLessThanOrEqual(30);
+    expect(v6.lane3Share, 'v6 lane 3 share, %').toBeGreaterThanOrEqual(10);
+    expect(v6.lane3Share, 'v6 lane 3 share, %').toBeLessThanOrEqual(30);
     // Not "most": the plan hoped for it, but cars also go outside to get round a car (measured 26% against a 17% base).
-    expect(pct(v5.lane3Short, v5.lane3), 'lane-3 landings by a car short, %').toBeGreaterThan(
-      v5.shortShare
+    expect(pct(v6.lane3Short, v6.lane3), 'lane-3 landings by a car short, %').toBeGreaterThan(
+      v6.shortShare
     );
   }, 60_000);
 });

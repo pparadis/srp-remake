@@ -108,7 +108,7 @@ describe('main (solo flow)', () => {
     expect(window.location.pathname).toBe('/solo');
   });
 
-  it('the quick race menu picks the movement rules, v4 first, and the game gets them (#118)', async () => {
+  it('the quick race menu picks the movement rules, v6 first, and the game gets them (#118)', async () => {
     startGame.mockImplementation(() => ({
       destroy: vi.fn(),
       canvas: document.createElement('canvas')
@@ -117,8 +117,8 @@ describe('main (solo flow)', () => {
     byId('homeQuickBtn').click();
     const rules = byId<HTMLSelectElement>('lobbyRules');
     expect(byId('lobbyRulesField').hidden).toBe(false);
-    expect(rules.value).toBe('v4');
-    expect([...rules.options].map((o) => o.value)).toEqual(['v4', 'v3', 'v5']);
+    expect(rules.value).toBe('v6');
+    expect([...rules.options].map((o) => o.value)).toEqual(['v6', 'v4', 'v3']);
     rules.value = 'v3';
     rules.dispatchEvent(new Event('change'));
     expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v3'); // kept across the re-render
@@ -137,10 +137,10 @@ describe('main (solo flow)', () => {
     byId('homeQuickBtn').click();
     expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v3');
     vi.resetModules();
-    window.history.replaceState({}, '', '/?rules=v2');
+    window.history.replaceState({}, '', '/?rules=v5');
     await import('./main');
     byId('homeQuickBtn').click();
-    expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v4');
+    expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v6');
   });
 
   it('a browser without WebGL goes back home with a sentence, and never starts the game', async () => {

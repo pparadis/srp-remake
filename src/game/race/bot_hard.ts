@@ -95,7 +95,7 @@ function valueOf(ctx: RaceContext, sim: RaceState, meId: number, plan: BotPlanCo
   const rivalTerm = rivals > 0 ? (rivalSum / rivals) * VALUE.rival : 0;
   let crawl = crawlCost(me, myCell, plan);
   const inPitLane = myCell.laneIndex === PIT_LANE;
-  // v5: a stop still to come counts too, or Hard saves tires and fuel that the stop replaces (#289).
+  // v6: a stop still to come counts too, or Hard saves tires and fuel that the stop replaces (#289).
   const canStop = inPitLane || (plan.resources.laneWear !== null && !isFinalLap(me, plan));
   if (canStop && !me.pitServiced) {
     // Count the fresh tires and tank the stop gives, less the pit moves left.

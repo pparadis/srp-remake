@@ -362,7 +362,7 @@ test('the race says its rules, the human is dealt medium tires and a fuel load, 
   assert.deepEqual([car.setup.compound, car.setup.fuelLoad, car.fuel], ['medium', 60, 60]);
 });
 
-test('a server with no RULES_VERSION plays v4, the default', async (t) => {
+test('a server with no RULES_VERSION plays v6, the default', async (t) => {
   const before = process.env.RULES_VERSION;
   delete process.env.RULES_VERSION;
   t.after(() => {
@@ -370,14 +370,39 @@ test('a server with no RULES_VERSION plays v4, the default', async (t) => {
   });
   const { app, raceState } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v4');
+  assert.equal(raceState.rulesVersion, 'v6');
+});
+
+test('a page that does not know the rules this server plays is told to reload, and never gets a seat (#311)', async (t) => {
+  const store = new LobbyStore();
+  const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore: store });
+  t.after(() => app.close());
+  const headers = { origin: 'https://pparadis.github.io' };
+  const post = (url: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/api/v1/lobbies${url}`, headers, payload });
+  const current = { name: 'Ann', rules: ['v4', DEFAULT_RULES_VERSION] };
+
+  const created = await post('', { ...current, settings: { totalCars: 3, humanCars: 2 } });
+  assert.equal(created.statusCode, 201);
+  const { lobbyId } = (created.json() as { lobby: { lobbyId: string } }).lobby;
+  // loaded before v6 (it sends no list), or after it but from other rules
+  for (const page of [{ name: 'Old' }, { name: 'Old', rules: ['v4', 'v5'] }]) {
+    // 426 and not 409: an old page forgets the championship it resumes on a 409
+    const resume = await post('', { ...page, resumeSeasonId: 'some-season' });
+    assert.equal(resume.statusCode, 426);
+    assert.match((resume.json() as { error: string }).error, /Reload the page/);
+    assert.equal((await post(`/${lobbyId}/join`, page)).statusCode, 426);
+  }
+  assert.equal(store.allLobbies().length, 1);
+  assert.equal(store.getLobby(lobbyId)!.players.length, 1);
+  assert.equal((await post(`/${lobbyId}/join`, current)).statusCode, 200);
 });
 
 test('a retired RULES_VERSION (v2) is ignored: the server plays the default', async (t) => {
   playRules(t, 'v2');
   const { app, raceState } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v4');
+  assert.equal(raceState.rulesVersion, 'v6');
 });
 
 test('a pit stop fits fresh tires and refuels to the load, and never takes fuel away', async (t) => {

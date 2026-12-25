@@ -535,7 +535,7 @@ export class RaceSession {
         const blocked = new Set(
           [...standing].filter(([id]) => id !== car.carId).map(([, cellId]) => cellId)
         );
-        const path = movePath(this.ctx.trackIndex, from, car.cellId, blocked);
+        const path = this.pathOf(from, car.cellId, blocked);
         this.lastPaths.set(car.carId, path);
         const prev = before.cars.find((c) => c.carId === car.carId);
         if (prev) this.recordMove(prev, car, path, spentOn(prev, car));
@@ -562,6 +562,12 @@ export class RaceSession {
 
   // ---- moves, for the board to animate ------------------------------------------------------------------------------
 
+  /** `movePath` under this race's rules. */
+  pathOf(fromCellId: string, toCellId: string, blocked: ReadonlySet<string>): string[] {
+    const { pitDriveThrough } = rulesOf(this.race);
+    return movePath(this.ctx.trackIndex, fromCellId, toCellId, blocked, pitDriveThrough);
+  }
+
   // Cars that changed cell since the board last looked, in the order they moved (a car appears once).
   private movedCars: number[] = [];
 
@@ -575,7 +581,7 @@ export class RaceSession {
     if (!car || !prev || car.cellId === prev.cellId) return;
     if (!this.movedCars.includes(carId)) this.movedCars.push(carId);
     const blocked = new Set(this.cars.filter((c) => c.carId !== carId).map((c) => c.cellId));
-    const path = movePath(this.ctx.trackIndex, prev.cellId, car.cellId, blocked);
+    const path = this.pathOf(prev.cellId, car.cellId, blocked);
     this.lastPaths.set(carId, path);
     this.recordMove(prev, car, path, moveSpend);
   }
@@ -687,7 +693,7 @@ export class RaceSession {
     return {
       cellId,
       kind,
-      cells: movePath(this.ctx.trackIndex, this.activeCar.cellId, cellId, blocked)
+      cells: this.pathOf(this.activeCar.cellId, cellId, blocked)
     };
   }
 
@@ -842,7 +848,7 @@ export class RaceSession {
     };
   }
 
-  /** v5 (#268): the tooltip's lane line for a target lane; nothing for the middle lane, the pit lane or before v5. */
+  /** v6 (#268): the tooltip's lane line for a target lane; nothing for the middle lane, the pit lane or before v6. */
   private laneTireHud(laneIndex: number): Pick<HudHover, 'laneTire'> {
     if (!rulesOf(this.race).laneTradeOff) return {};
     if (laneIndex !== INNER_MAIN_LANE && laneIndex !== OUTER_MAIN_LANE) return {};

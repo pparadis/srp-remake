@@ -81,7 +81,7 @@ export interface HudHover {
   fuelBefore: number;
   /** Rules v3 only: fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). */
   fuelPerCell?: number;
-  /** Rules v5 (#268): the target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent). */
+  /** Rules v6 (#268): the target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent). */
   laneTire?: { lane: 'inside' | 'outside'; factor: number };
 }
 
@@ -249,7 +249,7 @@ export function formatCountdown(ms: number): string {
 }
 
 /**
- * "≈ 2.1 laps (~17 moves)": racing left until tire or fuel is empty. On v5 (#268) the laps come as a pair, "≈ 4.8 laps
+ * "≈ 2.1 laps (~17 moves)": racing left until tire or fuel is empty. On v6 (#268) the laps come as a pair, "≈ 4.8 laps
  * inside, 5.1 outside (~18 moves)": the stint all in the inside lane and all in the outside one.
  */
 export function formatStint(

@@ -136,7 +136,7 @@ Authoritative match state should include:
 - `turnOrder` (#138): the car ids in the order they play this round. The server is the authority: from v4 it is
   re-sorted by the standings every round, so the client takes it from the state (a server that predates the field
   plays the seed's grid order, `turnOrderOf`).
-- `rulesVersion` (#148): the movement and resource rules the race plays (`v3`, `v4`; a race of the retired `v1` or `v2` keeps its row in the history but no longer replays, #254). Every race on a server plays
+- `rulesVersion` (#148): the movement and resource rules the race plays (`v3`, `v4`, `v6`; a race of the retired `v1`, `v2` or `v5` keeps its row in the history but no longer replays, #254). Every race on a server plays
   the engine's default, or the `RULES_VERSION` env when it names a version (tests, trying a draft). The client builds its
   engine state with it, so the race offers the medium compound and the fuel load (`fuelLoad` on the setup) and prices
   wear by move size. A client that predates the field
@@ -157,9 +157,11 @@ the query of the two `GET`s. The header wins when both are sent. Those fields go
 REST:
 
 - `GET /health` (also used by the client to wake a sleeping server).
-- `POST /lobbies` `{ name, settings? }` creates a lobby (`201`, returns `playerId` + `playerToken`).
+- `POST /lobbies` `{ name, rules?, settings? }` creates a lobby (`201`, returns `playerId` + `playerToken`). `rules` is
+  the list of rules versions the page can draw, here and on `/join`: `426` when it lacks the one this server plays, or
+  when a browser sends no list (a page loaded before v6, #311), so a page never enters a race it cannot draw.
 - `GET /lobbies/:lobbyId` reads the lobby (`401` for a bad token, `404` unknown lobby).
-- `POST /lobbies/:lobbyId/join` `{ name? }` joins; with the bearer token it rejoins as that player.
+- `POST /lobbies/:lobbyId/join` `{ name?, rules? }` joins; with the bearer token it rejoins as that player.
 - `PATCH /lobbies/:lobbyId/settings` `{ settings }` (host, while `WAITING`).
 - `POST /lobbies/:lobbyId/start` (host, no body).
 - `POST /lobbies/:lobbyId/reset` (host, play again, no body).

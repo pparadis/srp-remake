@@ -11,7 +11,7 @@ import { buildTrackIndex } from './track_index';
 const smallIndex = buildTrackIndex(small as unknown as TrackData);
 const bigIndex = buildTrackIndex(parseTrack(big));
 
-describe('the v5 lane table (#268) [lane-trade-off]', () => {
+describe('the v6 lane table (#268) [lane-trade-off]', () => {
   it('reads the lane lengths of both ovals', () => {
     expect([1, 2, 3].map((l) => smallIndex.laneLength.get(l))).toEqual([28, 30, 32]);
     expect([1, 2, 3].map((l) => bigIndex.laneLength.get(l))).toEqual([56, 58, 60]);
@@ -48,7 +48,7 @@ describe('the v5 lane table (#268) [lane-trade-off]', () => {
   });
 });
 
-describe('a v5 move is priced by its target lane [lane-trade-off]', () => {
+describe('a v6 move is priced by its target lane [lane-trade-off]', () => {
   const start = smallIndex.track.cells.find((c) => c.laneIndex === 2 && c.forwardIndex === 3)!;
   const costs = {
     tireRate: 10,
