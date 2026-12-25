@@ -141,7 +141,6 @@ export class RaceScene extends Phaser.Scene {
   private gTrack!: Phaser.GameObjects.Graphics;
   private trackImage?: Phaser.GameObjects.Image;
   private targetMarkers!: TargetMarkers;
-  private gFrame!: Phaser.GameObjects.Graphics;
   private hoverCell: TrackCell | null = null;
   private showForwardIndex = false;
   private forwardIndexLabels: Phaser.GameObjects.Text[] = [];
@@ -284,13 +283,10 @@ export class RaceScene extends Phaser.Scene {
     // above the track, the trails and the target rings; under the cost labels and the cars
     this.gPreview = this.add.graphics().setDepth(8);
     this.gTow = this.add.graphics().setDepth(3); // under the target rings, the preview and the cars
-    this.gFrame = this.add.graphics();
     this.drawTrack();
-    this.drawFrame();
     this.centerTrack();
     this.setUIFixed();
     this.scale.on('resize', () => {
-      this.drawFrame();
       this.layoutUI();
       this.centerTrack();
     });
@@ -1154,15 +1150,8 @@ export class RaceScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  private drawFrame() {
-    this.gFrame.clear();
-    const s = renderScale(); // a 1 CSS px line
-    this.gFrame.lineStyle(s, 0x2a3642, 0.8);
-    this.gFrame.strokeRect(s, s, this.scale.width - 2 * s, this.scale.height - 2 * s);
-  }
-
   private setUIFixed() {
-    const fixed = [this.gFrame, this.skipButton, this.setupButton, this.fitButton].filter(Boolean);
+    const fixed = [this.skipButton, this.setupButton, this.fitButton].filter(Boolean);
     // zoomed in, a car can pass under the buttons: they stay on top of the board (the pit modal is above them, 100)
     for (const button of [this.skipButton, this.setupButton, this.fitButton]) button?.setDepth(80);
     for (const obj of fixed) pinToScreen(obj);
@@ -1376,8 +1365,6 @@ export class RaceScene extends Phaser.Scene {
     for (const t of texts) {
       if (t) t.setScale(k * s).setPosition(w / 2 + (t.x - w / 2) * k, h / 2 + (t.y - h / 2) * k);
     }
-    const origin = { x: (w / 2) * (1 - k), y: (h / 2) * (1 - k) };
-    this.gFrame?.setScale(k).setPosition(origin.x, origin.y);
     // The pit modal: centred, and scaled down when the screen is smaller than the panel (a phone in landscape).
     const fit = Math.min(s, (w - 16 * s) / PIT_PANEL.width, (h - 16 * s) / PIT_PANEL.height);
     const sc = k * fit;
