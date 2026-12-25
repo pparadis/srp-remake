@@ -187,7 +187,8 @@ description; any other tool should read the file before working in that area.
 - A rule with an effect the player can see needs a reachability check, not only a test on a position you build:
   `src/game/race/feature_reach.test.ts` plays seeded bot-only races (nobody placing cars) and asserts how often each
   rule comes up, in wide bands, and prints the numbers. A new such rule gets a line there. Drafting passed every
-  constructed-position test while it fired on 0 of 498 real turns (#98).
+  constructed-position test while it fired on 0 of 498 real turns (#98). Tests check the current rules; comparisons
+  between versions are run by hand with `tools/rules_compare.ts`.
 - A new e2e test must justify that it needs a real browser (a journey across pages or sockets, real pointer input, or
   pixels); everything else goes in a unit, session, page-controller or contract test.
 - One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 npx playwright test e2e/track.spec.ts --workers=2`
