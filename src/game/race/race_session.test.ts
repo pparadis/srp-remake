@@ -206,8 +206,8 @@ describe('RaceSession: rules version (#118)', () => {
       raceLaps: 2,
       seed: 0
     });
-    expect(session.race.rulesVersion).toBe('v4');
-    expect(session.debugSnapshot().rulesVersion).toBe('v4');
+    expect(session.race.rulesVersion).toBe('v6');
+    expect(session.debugSnapshot().rulesVersion).toBe('v6');
   });
 
   it('a solo race on v3 plays v3, and the snapshot says so', () => {
@@ -352,6 +352,7 @@ describe('RaceSession: solo', () => {
       fuelCost: target.fuelCost,
       fuelPerCell: expect.any(Number),
       isPit: false,
+      laneTire: { lane: 'inside', factor: expect.closeTo(1.05, 5) }, // the first target is in lane 1
       ...(target.laneChanges ? { laneChanges: target.laneChanges } : {}),
       tireBefore: car.tire,
       fuelBefore: car.fuel
@@ -1178,9 +1179,9 @@ describe('setup panel data', () => {
       seed: 0,
       rulesVersion: 'v3'
     });
-    const race = createRace(session.ctx, SEATS, 5, 0, 'v4');
+    const race = createRace(session.ctx, SEATS, 5, 0);
     expect(session.applyServerState(lobbyOf(race), 'host')).toMatchObject({ applied: true });
-    expect(session.race.rulesVersion).toBe('v4');
+    expect(session.race.rulesVersion).toBe('v6');
     expect(session.setupFeatures()).toEqual({ medium: true, fuelLoad: true, psi: false });
     expect(session.canSetup()).toBe(true);
     const mine = session

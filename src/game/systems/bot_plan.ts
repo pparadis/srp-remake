@@ -101,7 +101,7 @@ export function buildPlanContext(
 }
 
 /**
- * Wear per cell of progress. From v5 (#268) the plan counts the middle lane's tire (a mixed race: the lane-1 cost the
+ * Wear per cell of progress. From v6 (#268) the plan counts the middle lane's tire (a mixed race: the lane-1 cost the
  * v4 plan ignored, less what the outside saves) and fuel at 1 (the tank's margin covers the longer outside laps); a
  * `lane` asks for that lane's own tire and fuel, as the stint readout does.
  */
@@ -175,7 +175,7 @@ export function cellsUntilEmpty(
   return Math.min(tire / wear.tire, fuel / wear.fuel) * safety;
 }
 
-// Wear of the 8 -> 7 steps of a lap is not modelled (nor, before v5, the lane factors); the pace plan keeps this much in hand.
+// Wear of the 8 -> 7 steps of a lap is not modelled (nor, before v6, the lane factors); the pace plan keeps this much in hand.
 const PACE_MARGIN = 1.02;
 // Nothing below a 7 wears less per cell, so a car that cannot finish at 7 cannot finish by slowing down more.
 const SLOWEST_SIZE = 7;

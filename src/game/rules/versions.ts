@@ -24,8 +24,10 @@ export interface MovementRules {
   leaderFirst: boolean;
   /** True from v4 (#249): a car in the pit lane passes the cars in front of it. */
   pitLanePassing: boolean;
-  /** True from v5 (#268): tire wear per cell by lane from the lane lengths, fuel 1 in every lane. */
+  /** True from v6 (#268): tire wear per cell by lane from the lane lengths, fuel 1 in every lane. */
   laneTradeOff: boolean;
+  /** True up to v4: a move from the track may run through the whole pit lane and back onto it (the bug of #329). */
+  pitDriveThrough: boolean;
 }
 
 export const RULES: Record<
@@ -42,12 +44,13 @@ export const RULES: Record<
       resources: resourceRulesFor,
       leaderFirst: false,
       pitLanePassing: false,
-      laneTradeOff: false
+      laneTradeOff: false,
+      pitDriveThrough: true
     }
   },
   v4: {
     status: 'frozen',
-    note: '#138: v3 with the play order re-sorted by the standings at the start of each round, the leader first. Same movement, draft and resource code as v3 (nothing copied: only the turn loop differs) and cars may pass each other in the pit lane (#249). The default.',
+    note: '#138: v3 with the play order re-sorted by the standings at the start of each round, the leader first. Same movement, draft and resource code as v3 (nothing copied: only the turn loop differs) and cars may pass each other in the pit lane (#249).',
     rules: {
       computeValidTargets,
       computeSqueezeTargets,
@@ -55,12 +58,13 @@ export const RULES: Record<
       resources: resourceRulesFor,
       leaderFirst: true,
       pitLanePassing: true,
-      laneTradeOff: false
+      laneTradeOff: false,
+      pitDriveThrough: true
     }
   },
-  v5: {
-    status: 'draft',
-    note: '#268: v4 with the lanes as a trade-off: tire wear per cell by lane from the lane lengths (the inside is hard on tires, the outside easy on them for its extra cells) and fuel 1 per cell in every lane. Same code as v4 behind the `laneTradeOff` flag.',
+  v6: {
+    status: 'frozen',
+    note: '#268: v4 with the lanes as a trade-off: tire wear per cell by lane from the lane lengths (the inside is hard on tires, the outside easy on them for its extra cells) and fuel 1 per cell in every lane; and no move through the pit lane (#329). Same code as v4 behind the `laneTradeOff` and `pitDriveThrough` flags. Tried as the draft v5. The default.',
     rules: {
       computeValidTargets,
       computeSqueezeTargets,
@@ -68,7 +72,8 @@ export const RULES: Record<
       resources: resourceRulesFor,
       leaderFirst: true,
       pitLanePassing: true,
-      laneTradeOff: true
+      laneTradeOff: true,
+      pitDriveThrough: false
     }
   }
 };

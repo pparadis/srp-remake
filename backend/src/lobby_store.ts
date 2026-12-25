@@ -131,7 +131,7 @@ function newRaceSeed(): number {
 }
 
 // The rules every race on this server plays: the engine's default, or RULES_VERSION (tests, trying a draft version).
-function raceRulesVersion(): RulesVersion {
+export function raceRulesVersion(): RulesVersion {
   const pinned = process.env.RULES_VERSION;
   return isRulesVersion(pinned) ? pinned : DEFAULT_RULES_VERSION;
 }

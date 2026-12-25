@@ -60,7 +60,6 @@ import {
 } from './rendering/camera_view';
 import { registerCameraGestures } from './input/register_camera_gestures';
 import { carColor } from '../systems/spawn_system';
-import { movePath } from '../systems/move_path';
 import { registerRaceSceneInputHandlers } from './input/register_race_scene_input_handlers';
 import { registerSandboxInputHandlers } from './input/register_sandbox_input_handlers';
 import { hudGutters, isCompactHud } from '../../ui/layout';
@@ -742,7 +741,7 @@ export class RaceScene extends Phaser.Scene {
     if (onCell && fromId) {
       const blocked = new Set<string>();
       for (const [otherId, cellId] of this.tokenCell) if (otherId !== carId) blocked.add(cellId);
-      ids = movePath(this.session.ctx.trackIndex, fromId, toCellId, blocked);
+      ids = this.session.pathOf(fromId, toCellId, blocked);
     }
     const points =
       ids.length >= 2

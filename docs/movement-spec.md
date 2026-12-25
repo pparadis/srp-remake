@@ -47,7 +47,7 @@ diagonal change paid by its surcharge. Zone numbers differ per lane, so a sidewa
 
 - Each valid target includes computed tire and fuel costs based on:
   - Distance traveled.
-  - Lane factors (lane 1 is higher tire/lower fuel, lane 3 is lower tire/higher fuel).
+  - Lane factors (lane 1 wears the tire most and lane 3 least; fuel is the same per cell in every lane).
   - Car setup: Low wing x1.6 tire / x1.05 fuel, High x0.8 / x0.9 (see `docs/strategy-and-feel.md`).
     The tire pressures cost nothing since v3 (#163: 32 was always the best, so the choice had no trade-off), and the
     setup menu has no pressure row.
@@ -58,7 +58,7 @@ diagonal change paid by its surcharge. Zone numbers differ per lane, so a sidewa
 
 ### Resources on rules v3 (#148)
 
-A race plays one rules version (`RaceState.rulesVersion`, default **v4**, v3 before; v3 stays selectable in solo; v1 and v2 were retired in #254).
+A race plays one rules version (`RaceState.rulesVersion`, default **v6**; v3 and v4 stay selectable in solo; v1 and v2 were retired in #254, and v5 was the draft of v6, #311).
 v3 changes only the resource rules (`src/game/systems/resource_system.ts`, the one copy of the math); next[], routes,
 prices, squeeze and the tow are those of the retired v2. The numbers are in `constants.ts`; the sizes below follow the race length.
 
@@ -91,12 +91,13 @@ prices, squeeze and the tow are those of the retired v2. The numbers are in `con
   `max(car.fuel, fuelLoad)`: it does not shorten the stop, and a small load tops up less.
 - **Defaults.** A human who never opens Setup (and the AFK autopilot) gets medium tires, Medium wing and
   `recommendedFuel(race)`, the fuel a race of 8s needs rounded up to 5. The bots pick their setup with `bestSetup`.
-- **Frozen.** v3 is replayed by `src/game/rules/golden/v3.json` (tag `rules-v3`), v4 by `golden/v4.json` (tag `rules-v4`).
+- **Frozen.** v3 is replayed by `src/game/rules/golden/v3.json` (tag `rules-v3`), v4 by `golden/v4.json` (tag `rules-v4`), v6 by
+  `golden/v6.json` (tag `rules-v6`).
 
-### Lanes as a trade-off on rules v5 (#268, draft)
+### Lanes as a trade-off on rules v6 (#268)
 
 On v3 and v4 the lane factors are fixed (tire 1.05 / 1.00 / 0.98, fuel 0.98 / 1.00 / 1.03), so lane 3 costs more of
-both for nothing: it is 4 cells a lap longer on `oval16_3lanes` and 76% of the landings are in lane 1. **v5**
+both for nothing: it is 4 cells a lap longer on `oval16_3lanes` and 76% of the landings are in lane 1. **v6**
 (`laneTradeOff` in `MovementRules`, `src/game/systems/lane_trade_off.ts`) makes the inside hard on tires and the
 outside easy on them, from the lane lengths of the track (`TrackIndex.laneLength`):
 
@@ -132,8 +133,8 @@ by the time the car behind plays. The cost is that a leader never has a car to c
 may still be limited at its destination (a racing thing). The server is the authority: it sends `turnOrder` in the
 race state and the client takes it from there (a server that does not send it plays the seed's grid order). The HUD
 (`toPlay` in the snapshot) says "you play next / in N" in the banner and dims the standings rows of the cars that have
-already played this round. v4 is the default and frozen, with a golden file (the movement, draft and
-resource code is v3's, so only the turn loop differs, plus pit lane passing, #249).
+already played this round. v6 keeps this order. v4 is frozen, with a golden file (the movement, draft and resource
+code is v3's, so only the turn loop differs, plus pit lane passing, #249).
 
 ## Lane Change Rules
 
@@ -208,9 +209,11 @@ Example: car on `Z06_L0_00`, another on `Z07_L1_00`. No normal target. `Z08_L1_0
 
 - You may only enter pit via a `PIT_ENTRY` cell, and only from lane 1.
 - Pit entry is only allowed at distance 1 (no multi-zone jumps into pit).
+- The pit entry ends the move (v6, #329): a route on the track never runs along the pit lane and back onto lane 1. On v3
+  and v4 it could, past a car on lane 1 (`pitDriveThrough` in `MovementRules`, kept so their races replay).
 - Once in pit lane, movement is constrained by the pit chain and `maxSteps = 1` **except**:
   - If you are adjacent to a `PIT_BOX`, you may target **any** `PIT_BOX` ahead (future‑proof for longer pit lanes).
-- **Pit lane passing (v4, #249):** a car in the pit lane passes the cars in front of it, so one stopped car cannot
+- **Pit lane passing (from v4, #249):** a car in the pit lane passes the cars in front of it, so one stopped car cannot
   freeze the queue (and the entry) behind it. It may take the **first free pit-lane cell ahead**, however many cars
   stand between, and the jump to a box applies when the next cell is a box, free or taken. Such a move costs 1 move
   point like any pit-lane move and wears by the cells walked. The entry from lane 1 is unchanged.
@@ -227,7 +230,7 @@ In the pit lane, drawn from the engine: one step, the jump to a box from next to
 
 ![Pit lane: one step; any box ahead from next to a box; the exit onto lane 1](img/pit-lane.svg)
 
-On v4, passing in the pit lane (#249), drawn from the engine:
+From v4 on, passing in the pit lane (#249), drawn from the engine:
 
 ![Pit lane passing: a free box past a taken one; the first free cell past the cars in front](img/pit-lane-passing.svg)
 

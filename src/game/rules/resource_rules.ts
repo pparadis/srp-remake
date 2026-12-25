@@ -9,7 +9,7 @@ type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
 export interface RaceScale {
   raceLaps: number;
   spineLen: number;
-  /** v5 (#268): the wear of each main lane per lane-1 cell of progress; absent before v5. */
+  /** v6 (#268): the wear of each main lane per lane-1 cell of progress; absent before v6. */
   laneWear?: LaneWear | null;
 }
 
@@ -39,7 +39,7 @@ export interface ResourceRules {
   pitService(car: Wearing, setup: CarSetup | null): void;
   /** What the setup UI offers; `psi` (tire pressure rows) is off on every live version, #163. */
   features: { medium: boolean; fuelLoad: boolean; psi: boolean };
-  /** v5 (#268): what each main lane wears per cell of progress (the bots' plan and the stint readout); null before v5. */
+  /** v6 (#268): what each main lane wears per cell of progress (the bots' plan and the stint readout); null before v6. */
   laneWear: LaneWear | null;
 }
 

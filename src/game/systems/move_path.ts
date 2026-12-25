@@ -13,20 +13,31 @@ const PRICED_MAX_STEPS = 12;
  * the pit lane; a sideways step is a cell walked, which is how a go-round rejoins its lane). The engine does not
  * record a route, so a pit or squeeze move can still differ from what it was charged, never from where it ended.
  * `blocked` is the cells holding cars (the start cell is ignored; a target is never one). With no such walk it returns `[from, to]` (a straight
- * line), so a caller always has something to draw.
+ * line), so a caller always has something to draw. `pitDriveThrough` is the race's rule (#329, `MovementRules`).
  */
 export function movePath(
   trackIndex: TrackIndex,
   fromCellId: string,
   toCellId: string,
-  blocked: ReadonlySet<string> = new Set()
+  blocked: ReadonlySet<string> = new Set(),
+  pitDriveThrough = false
 ): string[] {
   const { cellMap } = trackIndex;
   if (fromCellId === toCellId) return [fromCellId];
   if (!cellMap.has(fromCellId) || !cellMap.has(toCellId)) return [fromCellId, toCellId];
+  // A target in the pit lane may be several turns away (a skipped server state): its way there runs along the pit lane.
+  const throughPit = pitDriveThrough || cellMap.get(toCellId)?.laneIndex === PIT_LANE;
   // the route the engine prices, when its search reaches the target (not pit lane or squeeze moves)
-  const priced = routeCells(trackIndex, fromCellId, toCellId, new Set(blocked), PRICED_MAX_STEPS);
+  const priced = routeCells(
+    trackIndex,
+    fromCellId,
+    toCellId,
+    new Set(blocked),
+    PRICED_MAX_STEPS,
+    throughPit
+  );
   if (priced) return priced;
+  const pitEndsRoute = !throughPit && cellMap.get(fromCellId)?.laneIndex !== PIT_LANE;
 
   const steps = new Map<string, number>([[fromCellId, 0]]);
   const changes = new Map<string, number>([[fromCellId, 0]]);
@@ -36,6 +47,7 @@ export function movePath(
     const id = must(queue[head], 'queued cell id');
     if (id === toCellId) break;
     const cell = must(cellMap.get(id), 'queued cell');
+    if (pitEndsRoute && cell.laneIndex === PIT_LANE) continue;
     for (const nextId of cell.next) {
       const next = cellMap.get(nextId);
       if (!next || blocked.has(nextId)) continue;

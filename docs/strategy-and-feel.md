@@ -7,7 +7,7 @@
   compound's plus the wing: `cycleBudget(setup)`).
   The wear math is `wearPerCell` in `bot_plan.ts`, which uses `setupFactors` from `movement_system.ts`: there is
   one copy of it, shared by the engine costs, the bots, the HUD and the pit modal.
-  On v5 (#268) the estimate also returns `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
+  On v6 (#268) the estimate also returns `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (the outside burns more fuel by its
   length). `formatStint` shows the pair, "≈ 4.9 laps inside, 4.9 outside (~19 moves)", in the car card, the pit modal
   and the setup panel. On the default fuel load the tank, not the tire, is what ends the outside stint: the pair says

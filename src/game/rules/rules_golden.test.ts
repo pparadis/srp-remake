@@ -5,6 +5,7 @@ import type { TrackData } from '../types/track';
 import { replay, type Golden } from './golden';
 import v3 from './golden/v3.json';
 import v4 from './golden/v4.json';
+import v6 from './golden/v6.json';
 import { isRulesVersion, replayBlock } from './ids';
 import { DEFAULT_RULES_VERSION, RULES, RULES_VERSIONS, type RulesVersion } from './versions';
 
@@ -13,15 +14,16 @@ import { DEFAULT_RULES_VERSION, RULES, RULES_VERSIONS, type RulesVersion } from 
 // its own code or through shared code (constants, track, pit, wear): change it back, or make the change a new version.
 const GOLDEN: Partial<Record<RulesVersion, Golden>> = {
   v3: v3 as unknown as Golden,
-  v4: v4 as unknown as Golden
+  v4: v4 as unknown as Golden,
+  v6: v6 as unknown as Golden
 };
 const ctx = createRaceContext(track as unknown as TrackData);
 const frozen = RULES_VERSIONS.filter((v) => RULES[v].status === 'frozen');
 
 describe('rules versions', () => {
-  it('v4 is the default; v3 and v4 are frozen and v5 is a draft (#268)', () => {
-    expect(DEFAULT_RULES_VERSION).toBe('v4');
-    expect(RULES_VERSIONS.map((v) => RULES[v].status)).toEqual(['frozen', 'frozen', 'draft']);
+  it('v6 is the default, and every version is frozen (#311)', () => {
+    expect(DEFAULT_RULES_VERSION).toBe('v6');
+    expect(frozen).toEqual(['v3', 'v4', 'v6']);
   });
 
   it('every frozen version has a golden file for this track', () => {
@@ -62,8 +64,8 @@ describe('v3', () => {
 });
 
 describe('retired versions', () => {
-  it('are not versions, and their races cannot be replayed (#254)', () => {
-    for (const v of ['v1', 'v2']) {
+  it('are not versions, and their races cannot be replayed (#254); nor can those of the draft v5 (#311)', () => {
+    for (const v of ['v1', 'v2', 'v5']) {
       expect(isRulesVersion(v)).toBe(false);
       expect(replayBlock(v)).toContain('retired');
     }

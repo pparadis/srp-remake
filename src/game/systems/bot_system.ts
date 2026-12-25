@@ -305,11 +305,11 @@ export function evaluateNormalTargets(
   const toFeeder = plan && from && !inPitLane ? cellsToFeeder(from, plan) : null;
   const weights =
     plan && from && !inPitLane ? resourceWeights(car, from, plan) : { tire: 1, fuel: 1 };
-  // A due stop replaces the tires: saving them then only holds a v5 car outside, past the pit entry (#289).
+  // A due stop replaces the tires: saving them then only holds a v6 car outside, past the pit entry (#289).
   if (stopDue && resources.laneWear) weights.tire = 1;
   let overshootPenalty: number = NORMAL.overshootFeederPenalty;
   if (stopDue && resources.laneWear && plan && from && toFeeder !== null) {
-    // v5: a miss also costs the cells crawled on empty before the entry comes round again, ten points each.
+    // v6: a miss also costs the cells crawled on empty before the entry comes round again, ten points each.
     const { untilEmpty } = projectShortfall(car, from, plan);
     overshootPenalty += Math.max(0, toFeeder + plan.spineLen - untilEmpty) * 10;
   }

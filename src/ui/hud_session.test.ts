@@ -65,7 +65,9 @@ describe('race session -> HUD', () => {
     expect(tid('hud-compound').textContent).toMatch(/^(SOFT|MED|HARD)$/);
     expect(tid('hud-advice').hidden).toBe(true);
     expect(tid('hud-warning').hidden).toBe(true);
-    expect(tid('hud-stint').textContent).toMatch(/^≈ \d\.\d laps \(~\d+ moves\)$/);
+    expect(tid('hud-stint').textContent).toMatch(
+      /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)$/
+    );
 
     playMyTurn(session);
     render(session);
@@ -121,8 +123,8 @@ describe('race session -> HUD', () => {
     expect(tip.style.left).toBe('300px');
   });
 
-  describe('rules v5: the lanes as a trade-off (#268)', () => {
-    const soloOn = (rulesVersion: 'v4' | 'v5') => {
+  describe('rules v6: the lanes as a trade-off (#268)', () => {
+    const soloOn = (rulesVersion: 'v4' | 'v6') => {
       const session = new RaceSession(TRACK, {
         totalCars: 1,
         humanCars: 1,
@@ -140,7 +142,7 @@ describe('race session -> HUD', () => {
       )![0];
 
     it('the tooltip says the inside lane is hard on tires, and nothing for the middle lane', () => {
-      const session = soloOn('v5');
+      const session = soloOn('v6');
       render(session, { cellId: targetIn(session, 1) });
       expect(tid('hud-tooltip').textContent).toContain('Inside lane: hard on tires (x1.05)');
       render(session, { cellId: targetIn(session, 2) });
@@ -148,7 +150,7 @@ describe('race session -> HUD', () => {
     });
 
     it('the stint line gives the pair, inside and outside', () => {
-      render(soloOn('v5'));
+      render(soloOn('v6'));
       expect(tid('hud-stint').textContent).toMatch(
         /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)$/
       );

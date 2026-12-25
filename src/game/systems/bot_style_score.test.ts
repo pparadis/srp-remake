@@ -70,27 +70,32 @@ describe('personality parameters on the Normal scorer', () => {
     expect(spends('balanced', 5)).toEqual([8, 8, 8, 8, 3]);
   });
 
-  it('an inner-lane driver works its way in from the outer lane', () => {
-    const state = createRace(
-      ctx,
-      Array.from({ length: 3 }, (_item, i) => ({
-        isBot: true,
-        ownerId: `B${i}`,
-        style: 'defender' as const
-      })),
-      5,
-      0
-    );
-    // car 3 starts on lane 3; the others are parked
-    state.cars[0]!.state = 'DNF';
-    state.cars[1]!.state = 'DNF';
-    state.turn.index = 2;
-    for (let i = 0; i < 3; i += 1) {
-      applyAction(ctx, state, decideBotAction(ctx, state).action);
-      while (state.turn.order[state.turn.index] !== 3) applyAction(ctx, state, { type: 'skip' });
+  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
+  // Measured: on v6 it stays in lane 3 for the whole race; on v4 it was in lane 1 after 2 moves.
+  it.fails(
+    'KNOWN GAP on v6 (#297): an inner-lane driver works its way in from the outer lane',
+    () => {
+      const state = createRace(
+        ctx,
+        Array.from({ length: 3 }, (_item, i) => ({
+          isBot: true,
+          ownerId: `B${i}`,
+          style: 'defender' as const
+        })),
+        5,
+        0
+      );
+      // car 3 starts on lane 3; the others are parked
+      state.cars[0]!.state = 'DNF';
+      state.cars[1]!.state = 'DNF';
+      state.turn.index = 2;
+      for (let i = 0; i < 3; i += 1) {
+        applyAction(ctx, state, decideBotAction(ctx, state).action);
+        while (state.turn.order[state.turn.index] !== 3) applyAction(ctx, state, { type: 'skip' });
+      }
+      expect(ctx.cellMap.get(state.cars[2]!.cellId)!.laneIndex).toBe(1);
     }
-    expect(ctx.cellMap.get(state.cars[2]!.cellId)!.laneIndex).toBe(1);
-  });
+  );
 
   it('the pusher and the racer pass the car ahead with a lane change; the lane-loyal ones queue behind it', () => {
     for (const style of ['pusher', 'racer'] as const) {

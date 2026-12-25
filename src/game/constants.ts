@@ -118,11 +118,11 @@ export const MOVE_FACTOR = {
 /** Move-point spend that produces the `normal` wear tier (see `MOVE_FACTOR`). */
 export const NORMAL_MOVE_POINTS = 8;
 /**
- * v5 lane trade-off (#268): tire wear factor for the inner main lane (> 1 = more wear than the reference lane).
+ * v6 lane trade-off (#268): tire wear factor for the inner main lane (> 1 = more wear than the reference lane).
  * Each outer lane gets `LANE_PAYBACK` of its extra lap-distance back as a wear reduction per cell.
  */
 export const LANE_TIRE_INNER = 1.05;
-/** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (v5, `lane_trade_off.ts`). */
+/** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (v6, `lane_trade_off.ts`). */
 export const LANE_PAYBACK = 0.8;
 /** Fuel load above which the cycle budget is penalised by one cell (simulates the grip cost of a heavy tank). */
 export const HEAVY_FUEL = 70;

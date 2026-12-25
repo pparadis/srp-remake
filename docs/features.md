@@ -8,7 +8,7 @@ default rules version has no history line.
 To add a rule: add its entry (id, one sentence, link to its doc section, issue), put `[id]` in the title of the tests
 that guard it, and add it to the history line of the rules version that brings it.
 
-"(v5 only)" and the like mark a feature that is not in every version still playable (v3, v4, v5).
+"(v6 only)" and the like mark a feature that is not in every version still playable (v3, v4, v6).
 
 ## Movement
 
@@ -27,18 +27,18 @@ that guard it, and add it to the history line of the rules version that brings i
 
 ## Pit lane
 
-- `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell. [Pit rules](movement-spec.md#pit-rules), none found
+- `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell, and the entry ends the move (on v3 and v4 a route could run through the pit lane). [Pit rules](movement-spec.md#pit-rules), #329
 - `pit-lane`: In the pit lane a car moves one cell at a time or jumps from next to a box to a box ahead, and leaves onto lane 1. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-stop`: A stop on a pit box fits fresh tires, refuels, may change the setup and costs the car its next turn. [Pit rules](movement-spec.md#pit-rules), none found
 - `no-second-stop`: After a stop, pit boxes are not offered again until the car has left the pit lane. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-exit-skip`: After a stop, a car in a pit box may jump to the pit lane cell just past the last box. [Pit rules](movement-spec.md#pit-rules), none found
-- `pit-lane-passing` (v4, v5 only): A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
+- `pit-lane-passing` (v4, v6 only): A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
 
 ## Race
 
 - `lap-counting`: Crossing the start line in any lane, the pit lane included, completes a lap, and the first car to the race distance wins. [Laps](movement-spec.md#laps), none found
 - `seeded-grid`: The race seed decides every car's grid slot (except championship race 3, whose grid is reversed from the standings), and the pole sitter plays first. [Seed, personalities and the grid](bot-system.md#seed-personalities-and-the-grid), none found
-- `leader-first` (v4, v5 only): Each round the cars play in standing order, the leader first. [Play order](movement-spec.md#play-order-on-rules-v4-138), #138
+- `leader-first` (v4, v6 only): Each round the cars play in standing order, the leader first. [Play order](movement-spec.md#play-order-on-rules-v4-138), #138
 
 ## Car and resources
 
@@ -50,7 +50,7 @@ that guard it, and add it to the history line of the rules version that brings i
 - `worn-out`: A car with a tire or the tank empty moves at most 4 points. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
 - `wing`: The wing level trades one budget point for more or less tire and fuel wear. [Downforce](strategy-and-feel.md#downforce-wing), #48
 - `lane-factors` (v3, v4 only): The inner lane wears more tire and less fuel, the outer lane the reverse. [Costs](movement-spec.md#costs), none found
-- `lane-trade-off` (v5 only): Tire wear per cell falls with the lane's length and fuel is the same in every lane. [Lanes as a trade-off](movement-spec.md#lanes-as-a-trade-off-on-rules-v5-268-draft), #268
+- `lane-trade-off` (v6 only): Tire wear per cell falls with the lane's length and fuel is the same in every lane. [Lanes as a trade-off](movement-spec.md#lanes-as-a-trade-off-on-rules-v6-268), #268
 
 ## History
 
@@ -59,5 +59,6 @@ One line per rules id: what it brought. A tag holds the code of that version.
 - `v1` (2026-10-16, retired): every rule of its time, with distances read from `forwardIndex`. #118, tag `rules-v1`
 - `v2` (2026-10-18, retired): distances by lap position, `route-search` with no cap on cars passed. #114, #102, tag `rules-v2`
 - `v3` (2026-10-22): `compounds`, `fuel-load`, `heavy-tank`, `wear-by-move-size`; tire pressures ignored. #148, #163, tag `rules-v3`
-- `v4` (2026-10-31, default): `leader-first`, `pit-lane-passing`. #138, #249, tag `rules-v4`
-- `v5` (2026-11-24, draft): `lane-trade-off` replaces `lane-factors`. #268, no tag yet
+- `v4` (2026-10-31): `leader-first`, `pit-lane-passing`. #138, #249, tag `rules-v4`
+- `v5` (2026-11-24, retired): the draft of `v6`; its races keep their result and no longer replay. #268, no tag
+- `v6` (2026-12-25, default): `lane-trade-off` replaces `lane-factors`; `pit-entry` ends the move. #268, #329, #311, tag `rules-v6`

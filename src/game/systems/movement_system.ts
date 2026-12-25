@@ -44,8 +44,10 @@ interface MovementOptions {
   // v4 (#249): in the pit lane a car passes the cars in front: it may take the next free pit-lane cell, and the jump to
   // a box applies when the next cell is a box, free or not.
   pitLanePassing?: boolean;
-  // v5 (#268): the tire factor of the target lane comes from the track's lane lengths, and fuel is 1 in every lane.
+  // v6 (#268): the tire factor of the target lane comes from the track's lane lengths, and fuel is 1 in every lane.
   laneTradeOff?: boolean;
+  // v3 and v4 (#329): a move from the track may run through the whole pit lane; else the pit entry ends it.
+  pitDriveThrough?: boolean;
 }
 
 interface MovementCostRates {
@@ -77,7 +79,7 @@ export function setupFactors(setup: CarSetup): {
   return { aeroTire, aeroFuel };
 }
 
-// Per-lane wear multipliers: the inner lane is hard on tires, the outer one on fuel. With `laneTrack` (v5, #268) the
+// Per-lane wear multipliers: the inner lane is hard on tires, the outer one on fuel. With `laneTrack` (v6, #268) the
 // tire factor comes from the lane lengths and fuel is 1 in every lane (see lane_trade_off.ts).
 export function laneWearFactors(
   laneIndex: number,
@@ -92,7 +94,7 @@ export function laneWearFactors(
 }
 
 // v3 (#148): the wear of `distance` cells walked in a move that spends `movePoints`; the move size scales it (a 9 burns
-// more per cell than an 8, a 7 less) and the cost is kept to 0.1. `laneTrack` is set on v5 (laneTradeOff).
+// more per cell than an 8, a 7 less) and the cost is kept to 0.1. `laneTrack` is set on v6 (laneTradeOff).
 function computeCosts(
   distance: number,
   movePoints: number,
@@ -129,6 +131,7 @@ interface Route {
 interface RouteNode {
   id: string;
   index: number;
+  pitLane: boolean;
   edges: RouteEdge[];
 }
 interface RouteEdge {
@@ -145,7 +148,12 @@ function routeGraphOf(trackIndex: TrackIndex): RouteGraph {
   let graph = routeGraphs.get(trackIndex);
   if (graph) return graph;
   const { cellMap, track } = trackIndex;
-  const nodes = track.cells.map((c, index): RouteNode => ({ id: c.id, index, edges: [] }));
+  const nodes = track.cells.map((c, index): RouteNode => ({
+    id: c.id,
+    index,
+    pitLane: c.laneIndex === PIT_LANE,
+    edges: []
+  }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   for (const node of nodes) {
     const from = must(cellMap.get(node.id), 'cell of a route node');
@@ -175,17 +183,19 @@ const MAX_DIAGONALS = 12; // state slots per cell: more diagonal changes than th
 // Same traversal rules as the plain search (occupied cells block, pit entry only from lane 1, pit lane only from the
 // pit lane). Results come in order of first discovery. Price: every lane change costs +1 move point on top of the cells walked. A sideways change (less
 // than DIAGONAL_MIN_GAIN of lap position) is paid by the extra cell it walks; each diagonal one adds +1 (one change +1,
-// out and back +2).
+// out and back +2). A route from the track that enters the pit lane ends there, unless `pitDriveThrough` (#329).
 function searchRoutes(
   trackIndex: TrackIndex,
   startCell: TrackCell,
   occupied: Set<string>,
   maxSteps: number,
+  pitDriveThrough: boolean,
   // Opt-in (the hot path skips it): the state each state came from, and the state of each cell's cheapest route.
   trace?: { parent: Int32Array; best: Int32Array }
 ): Map<string, Route & { minSteps: number }> {
   const g = routeGraphOf(trackIndex);
   const start = must(g.byId.get(startCell.id), 'start cell in the route graph');
+  const pitEndsRoute = !pitDriveThrough && !start.pitLane;
   const blocked = new Uint8Array(g.nodes.length);
   for (const id of occupied) {
     const node = g.byId.get(id);
@@ -198,6 +208,7 @@ function searchRoutes(
   for (let steps = 1; steps <= maxSteps && frontier.length > 0; steps += 1) {
     const nextFrontier: typeof frontier = [];
     for (const { node, diagonals, laneChanges } of frontier) {
+      if (pitEndsRoute && node.pitLane) continue;
       for (const { to, changesLane, diagonal } of node.edges) {
         if (blocked[to.index]) continue;
         const nextDiagonals = diagonal ? diagonals + 1 : diagonals;
@@ -237,7 +248,8 @@ export function routeCells(
   startCellId: string,
   targetCellId: string,
   occupied: Set<string>,
-  maxSteps: number
+  maxSteps: number,
+  pitDriveThrough = false
 ): string[] | null {
   const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
@@ -249,7 +261,7 @@ export function routeCells(
     parent: new Int32Array(g.nodes.length * MAX_DIAGONALS),
     best: new Int32Array(g.nodes.length).fill(-1)
   };
-  searchRoutes(trackIndex, startCell, occupied, maxSteps, trace);
+  searchRoutes(trackIndex, startCell, occupied, maxSteps, pitDriveThrough, trace);
   let key = must(trace.best[target.index], 'best state');
   if (key < 0) return null;
   const cells: string[] = [];
@@ -275,7 +287,13 @@ export function computeValidTargets(
   const startIsPitLane = startCell.laneIndex === PIT_LANE;
   const effectiveMaxSteps = startIsPitLane ? 1 : maxSteps;
 
-  const routes = searchRoutes(trackIndex, startCell, occupied, effectiveMaxSteps);
+  const routes = searchRoutes(
+    trackIndex,
+    startCell,
+    occupied,
+    effectiveMaxSteps,
+    options.pitDriveThrough === true
+  );
   // Fewest steps per cell (pit-lane rules below add to it), in discovery order.
   const dist = new Map<string, number>([[startCellId, 0]]);
   for (const [id, route] of routes) dist.set(id, route.minSteps);

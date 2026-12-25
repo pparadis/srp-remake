@@ -150,6 +150,13 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     start: 'Z20_L1_00',
     cars: ['Z22_L1_00', 'Z23_L2_00', 'Z24_L3_00'],
     move: 'Z21_L1_00'
+  },
+  // v6 only (#329): v3 and v4 offer this move, along the whole pit lane; their files were made without this sample.
+  {
+    name: 'no move through the pit lane past a car (#329)',
+    start: 'Z27_L1_00',
+    cars: ['Z06_L1_00'],
+    move: 'Z07_L1_00'
   }
 ];
 
