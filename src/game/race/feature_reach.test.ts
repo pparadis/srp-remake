@@ -8,7 +8,7 @@ import { resourcesOf } from '../rules/versions';
 import { buildPlanContext, projectShortfall } from '../systems/bot_plan';
 import type { TrackData } from '../types/track';
 import { lapAhead, rankPosition } from '../systems/track_index';
-import { runBench } from './bot_bench';
+import { playBenchRace, runBench } from './bot_bench';
 import {
   applyAction,
   computeTargets,
@@ -415,6 +415,29 @@ describe.each([
     );
     expect(taken / tallies.length, 'stops per car').toBeGreaterThanOrEqual(0.9);
     expect(pct(missed, taken + missed), 'due passes missed, %').toBeLessThanOrEqual(25);
+  }, 60_000);
+
+  // In traffic a car waits a cell or two short of a taken entry instead of driving a lap on empty.
+  it('8 Normal cars seldom drive past the entry in traffic', () => {
+    const tallies = Array.from({ length: 12 }, (_slot, i) => i + 1).flatMap((seed) =>
+      playBenchRace(
+        raceCtx,
+        Array.from({ length: 8 }, () => 'normal' as const),
+        16,
+        seed,
+        undefined,
+        undefined,
+        'v5'
+      ).finishers.map((f) => f.tally)
+    );
+    const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0) / tallies.length;
+    const dry = pct(tallies.filter((t) => t.emptyTank + t.emptyTires > 0).length, tallies.length);
+    console.log(
+      `${name}: v5, 16 laps, 8 Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(0)}% ran dry`
+    );
+    // Measured 0.51 and 27% (oval), 0.35 and 21% (big oval); 0.81 and 48%, 0.54 and 39% with a miss at a flat price.
+    expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.65);
+    expect(dry, 'cars that ran dry, %').toBeLessThanOrEqual(33);
   }, 60_000);
 });
 

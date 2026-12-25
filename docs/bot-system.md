@@ -127,7 +127,12 @@ pass `"autopilot"` explicitly.
   may need another lap), each lane inward earns `innerLaneBonus`, and a move that ends with fewer cells to the
   feeder than lanes to cross counts as missing it. Hard's position value counts the stop still to come, plus the cells it
   would crawl before the entry; without that it saved tires for the flag in a race with a stop and lost to Normal on the big
-  oval. Measured over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
+  oval. In traffic the feeder is often taken, and a flat price for missing it (6 cells) made a car a cell or two short
+  drive on: on v5 a miss also costs 10 points for each cell the car would crawl on empty before the entry comes round
+  again. Measured with 8 Normal cars, 9 lengths from 5 to 20 laps, 48 seeds, before and after: passes missed per car 0.49 to
+  0.35 on `oval16_3lanes`, 0.65 to 0.42 on `oval32_3lanes`; cars that ran dry 31% to 22% and 39% to 21%; turns to finish
+  56.5 to 56.6 and 101.8 to 101.4. A wider stop window was tried and dropped: it helps at 12 laps and hurts at 20.
+  Measured before that, over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
   0.08 on `oval16_3lanes`, 0.63 to 0.08 on `oval32_3lanes`; every Hard and Normal car now stops. What is left is
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop, on any rules.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound and wing level from `bestSetup(cells)` in
