@@ -1,11 +1,15 @@
 // `npm run deps:check` (#315): is every direct dependency installed as locked, on its latest version and without advisory,
 // and is Node on the latest LTS major?
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-// Not a direct dependency: it comes with typescript-eslint, which is the only reason for the range check.
-import semver from 'semver';
+
+// `semver` comes with typescript-eslint, the only reason for the range check. Required when used, so that without
+// node_modules the script still says to run `npm ci`.
+const require = createRequire(import.meta.url);
 
 /** Updates held back on purpose. A newer version inside the package.json range is still reported. */
 const EXCEPTIONS = {
@@ -26,7 +30,7 @@ export function sortOutdated(dir, json, peerRange) {
   for (const [name, { current, wanted, latest }] of Object.entries(report)) {
     const line = `${name} ${current} -> ${latest}`;
     const reason = EXCEPTIONS[dir]?.[name];
-    if (reason && peerRange && semver.satisfies(latest, peerRange)) {
+    if (reason && peerRange && require('semver').satisfies(latest, peerRange)) {
       behind.push(
         `${line} (typescript-eslint now accepts it: remove 6.0 and the EXPERIMENTAL_backend setting, #306)`
       );
@@ -91,8 +95,10 @@ async function checkRuntimes() {
   const problems = [];
   console.log('\n== Node');
   try {
+    const nvmrc = placesIn(['.nvmrc'], /^v?(\d+)/g);
+    if (nvmrc.length === 0) throw new Error('.nvmrc names no major version');
     const places = [
-      ...placesIn(['.nvmrc'], /^v?(\d+)/g),
+      ...nvmrc,
       ...placesIn(workflows(), /node-version: *['"]?(\d+)/g),
       ...placesIn(['backend/Dockerfile'], /^FROM .*\bnode:(\d+)/gm)
     ];
@@ -115,43 +121,47 @@ async function checkRuntimes() {
   return problems;
 }
 
-function npm(dir, ...args) {
-  return spawnSync('npm', args, { cwd: dir, encoding: 'utf8' });
+/**
+ * With an empty cache and online: npm otherwise answers from its cache when offline or when the registry cannot be
+ * reached, and that reads as "nothing behind".
+ */
+function npm(cache, dir, ...args) {
+  const fresh = [`--cache=${cache}`, '--offline=false', '--logs-max=0'];
+  return spawnSync('npm', [...args, ...fresh], { cwd: dir, encoding: 'utf8' });
 }
 
-/** `npm ls` only checks the package.json ranges, so the installed versions are compared with the lock file too. */
-function isStale(dir) {
+/** `npm ls` only checks the package.json ranges, so every installed version is compared with the lock file too. */
+function isStale(cache, dir) {
   const read = (file) => JSON.parse(readFileSync(join(dir, file), 'utf8'));
-  const { dependencies, devDependencies } = read('package.json');
-  const lock = read('package-lock.json').packages;
-  const differs = Object.keys({ ...dependencies, ...devDependencies }).some((name) => {
-    const path = `node_modules/${name}/package.json`;
-    return (
-      !existsSync(join(dir, path)) || read(path).version !== lock[`node_modules/${name}`]?.version
-    );
+  const differs = Object.entries(read('package-lock.json').packages).some(([path, locked]) => {
+    if (!path) return false;
+    const file = `${path}/package.json`;
+    // Optional packages of other platforms are not installed.
+    return existsSync(join(dir, file)) ? read(file).version !== locked.version : !locked.optional;
   });
-  return differs || npm(dir, 'ls', '--depth=0').status !== 0;
+  return differs || npm(cache, dir, 'ls', '--depth=0').status !== 0;
 }
 
 async function main() {
-  const view = npm('.', 'view', 'typescript-eslint', 'peerDependencies.typescript');
+  const cache = mkdtempSync(join(tmpdir(), 'deps-check-'));
+  const view = npm(cache, '.', 'view', 'typescript-eslint', 'peerDependencies.typescript');
   const peerRange = view.status === 0 ? view.stdout.trim() : '';
   if (!peerRange) {
     console.log('could not read typescript-eslint from the registry: exceptions kept');
   }
-  const problems = [];
+  const problems = peerRange ? [] : ['TypeScript exception not checked'];
   for (const [dir, label] of [
     ['.', 'root'],
     ['backend', 'backend']
   ]) {
     console.log(`\n== ${label}: outdated`);
-    if (isStale(dir)) {
+    if (isStale(cache, dir)) {
       const fix = dir === '.' ? 'npm ci' : `npm --prefix ${dir} ci`;
       console.log(`node_modules does not match the lock file: run \`${fix}\``);
       problems.push(`${label} not checked (stale node_modules)`);
     } else {
       try {
-        const outdated = npm(dir, 'outdated', '--json').stdout;
+        const outdated = npm(cache, dir, 'outdated', '--json').stdout;
         const { behind, excepted } = sortOutdated(dir, outdated, peerRange);
         for (const line of behind) console.log(line);
         for (const line of excepted) console.log(`known exception: ${line}`);
@@ -163,10 +173,11 @@ async function main() {
       }
     }
     console.log(`== ${label}: audit`);
-    const audit = npm(dir, 'audit');
+    const audit = npm(cache, dir, 'audit');
     console.log((audit.stdout + audit.stderr).trim());
     if (audit.status !== 0) problems.push(`${label} audit failed (see above)`);
   }
+  rmSync(cache, { recursive: true, force: true });
   problems.push(...(await checkRuntimes()));
   const summary = problems.join('; ') || 'npm packages and Node up to date (Postgres follows Neon)';
   console.log(`\ndeps:check: ${summary}`);
