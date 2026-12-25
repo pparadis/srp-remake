@@ -916,6 +916,22 @@ describe('lanes as a trade-off (v5, #268) [lane-trade-off]', () => {
     expect(ctx.cellMap.get(car.cellId)!.laneIndex).toBe(0);
   });
 
+  it('a bot due a stop waits short of a taken entry when the next lap would be on empty', () => {
+    const cars = [1, 2].map((i) => ({ isBot: true, ownerId: `BOT${i}` }));
+    const state = createRace(ctx, cars, 12, 0, 'v5');
+    const car = getActiveCar(state);
+    const entry = 'Z27_L1_00'; // the lane-1 cell a stop starts from
+    Object.assign(car, { cellId: 'Z24_L1_00', lapCount: 5, tire: 15, fuel: 25 });
+    Object.assign(
+      state.cars.find((c) => c !== car)!,
+      { cellId: entry, lapCount: 5 }
+    );
+    expect(applyAction(ctx, state, decideBotAction(ctx, state, 'normal').action).ok).toBe(true);
+    const at = ctx.cellMap.get(car.cellId)!.forwardIndex;
+    expect(at).toBeGreaterThan(ctx.cellMap.get('Z24_L1_00')!.forwardIndex);
+    expect(at).toBeLessThan(ctx.cellMap.get(entry)!.forwardIndex);
+  });
+
   it('a bot due a stop does not end beside the last lane-1 cell before the entry', () => {
     const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1' }], 12, 0, 'v5');
     const car = getActiveCar(state);
