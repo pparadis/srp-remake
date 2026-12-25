@@ -114,6 +114,8 @@ declare global {
         raceLaps: number;
         winnerCarId: number | null;
         canControl: boolean;
+        /** The grid setup panel is about to open by itself (a tick after the turn starts) and would cut a drag short. */
+        setupPending: boolean;
         activeOwnerId: string;
       };
     };
@@ -431,6 +433,7 @@ export class RaceScene extends Phaser.Scene {
           raceLaps: this.session.raceLaps,
           winnerCarId: this.session.winnerCarId,
           canControl: this.canLocalControlActiveCar() && !this.raceFinished,
+          setupPending: this.gridSetupPending(),
           activeOwnerId: this.activeCar.ownerId
         }),
         view: () => ({
@@ -1499,12 +1502,17 @@ export class RaceScene extends Phaser.Scene {
   // Rules v3: the setup is a real decision (compound, fuel), so the panel opens by itself on the player's first turn,
   // once per car, prefilled; Cancel keeps the dealt setup and the Setup button stays.
   private offerGridSetup() {
-    if (!this.pitModal) return;
-    if (!this.session.setupFeatures().fuelLoad || !this.session.canSetup()) return;
-    const carId = this.activeCar.carId;
-    if (this.offeredSetup.has(carId) || this.modalActive()) return;
-    this.offeredSetup.add(carId);
+    if (!this.pitModal || !this.gridSetupPending() || this.modalActive()) return;
+    this.offeredSetup.add(this.activeCar.carId);
     this.openGridSetup();
+  }
+
+  private gridSetupPending(): boolean {
+    return (
+      this.session.setupFeatures().fuelLoad &&
+      this.session.canSetup() &&
+      !this.offeredSetup.has(this.activeCar.carId)
+    );
   }
 
   private async copyDebugSnapshot() {

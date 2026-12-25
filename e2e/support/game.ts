@@ -233,11 +233,13 @@ async function grabbable(page: Page, carId: number, at: { x: number; y: number }
 export async function playMyTurn(page: Page) {
   await waitForMyTurn(page);
   // After a reload the tokens slide from the grid to their cells; dragging from the cell before the token has
-  // arrived presses on empty track and starts no drag.
+  // arrived presses on empty track and starts no drag. The grid setup panel opens a tick after the first turn starts:
+  // a drag begun before it is cut short.
   await page.waitForFunction(
     () => {
       const srp = window.__srp;
       if (!srp || srp.status().winnerCarId !== null) return true;
+      if (srp.status().setupPending) return false;
       const state = srp.state();
       const car = state.cars.find((c) => c.carId === state.activeCarId);
       const cell = car && srp.cellScreenPos(car.cellId);

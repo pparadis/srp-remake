@@ -82,6 +82,13 @@ test('grid setup on a phone in landscape: the menu is inside the screen and noth
   expect(box.x + box.width).toBeLessThanOrEqual(874);
   // two columns on a wide screen: it fits the 348 px height without scrolling
   expect(box.height).toBeLessThanOrEqual(348);
+  // the stint lines give two numbers on v6: they and the buttons stay inside the card, in portrait too
+  for (const width of [390, 874]) {
+    await page.setViewportSize({ width, height: 348 });
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px wide`).toBe(
+      0
+    );
+  }
   for (const id of ['setup-compound-soft', 'setup-confirm']) {
     const button = page.getByTestId(id);
     await button.scrollIntoViewIfNeeded();

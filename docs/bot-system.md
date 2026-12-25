@@ -374,8 +374,9 @@ on rules v3". (The retired v1 and v2 kept the old behaviour; their benchmarks ar
   because Racer avoids queueing behind a car and so gives up the tow's saving. The test bound is 0.9 on v3 and v4, and the
   win-rate cap 35% (30.5% measured on v4 once v2 was gone, #254).
 - **Known gaps on v6** (#311, to tune in #297; each is an `it.fails` test named `KNOWN GAP`, which goes red when it closes),
-  on `oval16_3lanes`, v4 in brackets. A lone car is never fastest on hard tires from 3 to 20 laps: at 8 laps 32.00 turns
-  against 31.75 on medium (32.00 against 32.25); with 4 cars hard wins at 8. The scripted strategist wins 1 of 48 5-lap
+  on `oval16_3lanes`, v4 in brackets. A lone car is not fastest on hard tires at any length up to 14 laps: at 8 laps 32.00
+  turns against 31.75 on medium (32.00 against 32.25). From 3 to 20 laps hard wins only at 15 (63.29 against 65.00; on v4 at 8 and
+  15); with 4 cars hard wins at 8. The scripted strategist wins 1 of 48 5-lap
   races and finishes 3.19 on average (5 of 48, 2.92). From last on the grid it is second in 10 of 13 3-lap races (0 of 13);
   pole still always wins. The Defender alone on the track never leaves lane 3 (in lane 1 after 2 moves); in a field it
   plays 53% of its moves inside and 25% outside (98% and 0%).

@@ -163,7 +163,7 @@ describe('setup sweep', () => {
 
   // `fails`: green while the check below does not hold, red as soon as it does again (then remove `fails`).
   it.fails('KNOWN GAP on v6 (#297): has every compound fastest at some race length', () => {
-    // measured on v6: hard never is, from 3 to 20 laps (closest at 8: 32.00 turns, medium 31.75)
+    // measured on v6: hard never is at these lengths (closest at 8: 32.00 turns, medium 31.75), only at 15 laps
     expect(gate.everyCompoundWinsSomewhere, gate.winners.join(', ')).toBe(true);
   });
 
