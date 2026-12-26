@@ -67,14 +67,14 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   Copying a cell id on press only happens with the F overlay on. `e2e/mobile.spec.ts` covers it. Add to Home Screen:
   `public/manifest.webmanifest` (fullscreen, landscape, relative URLs so the Pages base works) and the iOS tags in
   `index.html`; icons in `public/icons/` are rendered from `icon.svg` by `npm run gen:icons`. No service worker.
-- Car setup (#48, #148): `CarSetup.wing` is `low | medium | high` (`WING_EFFECTS` in `constants.ts`); on v3 also
+- Car setup (#48, #148): `CarSetup.wing` is `low | medium | high` (`WING_EFFECTS` in `constants.ts`), with
   `compound` `hard | medium | soft` (`COMPOUND_TABLE`: cap, cycle budget, tire life) and `fuelLoad` (a multiple of 5, 40 to
-  100; missing = 100). The cycle budget, cap and wear of a car are `resourcesOf(state, trackIndex)`'s (v3: the compound's
+  100; missing = 100). The cycle budget, cap and wear of a car are `resourcesOf(state, trackIndex)`'s (the compound's
   budget plus the wing, minus 1 while the tank holds over `HEAVY_FUEL`; wear sized to the race length, by move points 7 /
   8 / 9, rounded to 0.1), never `MOVE_CYCLE.budget` for a car. The `setup` action (grid setup, before the first move, not
   a turn) sets it and `car.fuel = fuelLoad`; a stop refuels to `max(fuel, fuelLoad)`. Bots set up in `createRace` with
-  `bestSetup`; the human's panel opens by itself on its first turn on v3. A change to the numbers must keep
-  `npx tsx tools/bot_bench.ts --setups` (and `--rules v3`) passing the gate (`docs/bot-system.md`).
+  `bestSetup`; the human's panel opens by itself on its first turn. A change to the numbers must keep
+  `npx tsx tools/bot_bench.ts --setups` passing the gate (`docs/bot-system.md`).
 - Race feed (#92): `src/game/systems/race_feed.ts` (`feedLines(ctx, before, after, name)`, pure) turns the difference between
   two race states into `{ text, kind, carId }` lines (move, pass, lap, pit, warn, finish, info). Solo calls it after each
   action (`RaceSession.addFeed`, with a clone of the state before) and online after each server state, so both say the same.

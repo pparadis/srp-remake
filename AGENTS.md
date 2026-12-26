@@ -8,7 +8,7 @@ Project guide for Codex and other automation.
 - Race engine in `src/game/race/race_engine.ts` (no Phaser): validates and applies a turn, bots, pit penalties,
   laps and winner. Single-player (`RaceScene`) and the multiplayer server (`backend/`) both run it, so a rule
   change goes in `src/game/systems/*` or the engine, with tests, and applies to both.
-- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, actions }` (`grid`: a season's reversed grid), and
+- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, actions }` (`grid`: a season's reversed grid; `rulesVersion`: the rules id it was played under, see "Changing a rule"), and
   `replayRace` rebuilds every state from it (the engine is deterministic). The solo session (`raceLog()`, null online
   and after a sandbox edit) and the server (`ServerRace.log`, never in the public lobby) log each action `applyAction`
   accepts. A new way to change a race must be a logged action, or the replay tests (`race_log.test.ts`, the session
@@ -101,45 +101,36 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 - `docs/features.md` is the catalogue of race rules (#311): one id per feature, carried as `[id]` in the titles of the
   tests that guard it (`git grep '\[drafting\]'`), and `tools/features.test.ts` fails when the two disagree. A new rule
-  gets an entry there, a tagged test and a place on its rules version's history line.
-- Rules versions (#118): a race plays one movement-rules version (`RaceState.rulesVersion`, set by `createRace`, default
-  `v6` since #311; before that v4). The registry is `src/game/rules/versions.ts`: what differs between versions (target search, squeeze,
-  draft test, and the tire, fuel and move-size rules via `rulesOf(state).resources` or `resourcesOf(state, trackIndex)`)
-  goes through `rulesOf(state)`, never a direct import of `computeValidTargets` / `draftAhead` in engine code, nor of
-  `cycleBudget` / `MOVE_RATES` / `MOVE_BUDGET` for a car. Every frozen version (v3, v4, v6) is replayed by `rules_golden.test.ts` from `src/game/rules/golden/<version>.json` (made by
-  `tools/rules_golden.ts`) and fails if a version's targets, prices or the car after the recorded move change, whether
-  through its own code or shared code (constants, track, pit, wear). `v1` and `v2` were retired (#254): not selectable, no code; the git tags `rules-v1`, `rules-v2` and `retired-v1-v2` hold their code, golden files, docs and diagrams. A race of theirs already in the history (or saved in a browser) keeps its stats and cannot be replayed (`replayBlock` in `ids.ts`: the recap and board replay say why, the history row is not clickable); the same goes for `v5`, the draft of v6 (#311). `v3` (#148, tag `rules-v3`), `v4` and `v6`
-  (the default) share the live code in `src/game/systems/` (`movement_system.ts`, `draft_system.ts`, `track_index.ts`,
-  `resource_system.ts`): the movement rules below are those of all three unless they say otherwise (v3 changed the resources of the older rules: three compounds, a
-  fuel load, wear by move size, see `docs/movement-spec.md`). **To change the rules, make a v7**: put the difference behind a
-  flag of `MovementRules` that is off for the older versions (as `laneTradeOff` is; their golden files guard it), add `v7` to
-  `src/game/rules/ids.ts` and `versions.ts` (a `draft` while it is tried), and generate its golden file when you
-  freeze it (`npx tsx tools/rules_golden.ts src/game/rules/golden/v7.json v7`; tag `rules-v7`). Compare versions on the
-  same races: `npx tsx tools/rules_compare.ts [--rules v4,v6]` (the bots' ordering, overtakes, race length, how often
-  tows, slingshots, squeezes and lane changes come up, lane use). A test that is written for one version's numbers
-  passes it to `createRace` (`createRace(ctx, seats, laps, seed, 'v3')`) instead of relying on the default; the rule
-  diagrams in `tools/diagrams/` (car 1 on soft tires, cap 9, set in `positionOf`), the e2e specs and the probes name no
-  version, so they follow the default; `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
-  `v4` (#138, #249, frozen with a golden file; tag `rules-v4`) is v3 plus a play order re-sorted by the standings every round (leader first,
-  `leaderFirst` in `versions.ts`, `nextTurn` in `race_engine.ts`) and pit lane passing (#249, `pitLanePassing`: a car in
-  the pit lane takes the first free cell ahead and may jump to a box past a taken one, so a jam cannot block the
-  entry); it copies no rule code, and the server sends `turnOrder`. See `docs/movement-spec.md`.
-  `v6` (#311, the default, frozen with a golden file; tag `rules-v6`) is v4 plus two flags. `pitDriveThrough` off (#329): the pit
-  entry ends a move, so no route from the track runs through the pit lane (draw a path with `RaceSession.pathOf`, which
-  knows the race's rules). `laneTradeOff` on (#268): tire wear per cell by lane
-  from the track's lane lengths (`src/game/systems/lane_trade_off.ts`, `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the
-  inside hard on tires, the outside easy for its extra cells) and fuel 1 per cell in every lane. It is a flag in the live
-  movement code (`MovementOptions.laneTradeOff`, `laneWearFactors(lane, trackIndex)`), not a copy in `rules/v4/`:
-  the v3 and v4 golden files guard that the flag-off code is unchanged. `ResourceRules.laneWear` carries the table to the
-  bots (`wearPerCell` plans the middle lane's tire; `LANE_SPAN_TRADE_OFF` shrinks their flat lane term) and the HUD
-  (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). Its known racing
-  gaps are the `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`), left for #297.
-  Online, a page sends the rules it knows (`rules` on create and join) and the server answers 426 "reload the page" when it
-  lacks the server's (`requirePageRules` in `backend/src/server.ts`): an older page cannot draw a race on newer rules.
-  In solo the version is chosen in the Quick race card (`lobbyRules`, hidden online: online plays the default or the
-  server's `RULES_VERSION`; `?rules=v3` only seeds that select (an unknown or retired value is the default), and the sandbox link carries it). The names live in `src/game/rules/ids.ts` (the
-  page loads it eagerly), the rules in `versions.ts` (lazy, with the game). "Copy debug" records `rulesVersion`, and a
-  sandbox "Load position" from other rules is refused.
+  gets an entry there, a tagged test and a line in its history.
+- **Changing a rule** (#311). The game has one set of rules, the live code in `src/game/systems/` (`movement_system.ts`,
+  `draft_system.ts`, `track_index.ts`, `resource_system.ts`, `lane_trade_off.ts`) and the engine. No code keeps an older
+  behaviour, and players never choose or see one. In one PR:
+  1. Edit the live code and its tests.
+  2. Set `RULES_ID` in `src/game/rules/rules_id.ts` to the date the change goes live (add a letter for a second one that day). It is an internal mark on stored
+     races, never shown to a player, and code may only ask "the same as mine or not".
+  3. Regenerate the golden file: `npx tsx tools/rules_golden.ts`. It holds positions with their targets and prices, and whole
+     races (turn order, setup and pit actions, the finish); `rules_golden.test.ts` replays them, and the tool refuses to
+     change a recorded entry while the id is the same. A golden test that fails after a refactor found a rule you
+     changed by accident.
+  4. Update the feature's entry and its history line in `docs/features.md`, the doc section it links to and the diagrams.
+  5. Compare with `main`: `tools/bot_bench.ts` and the numbers `feature_reach.test.ts` prints, run on both.
+- What a new rules id does (`rules_id.ts`): races stored under any other id (in the history or a browser) keep their result, but
+  have no recap or replay (`replayBlock`), and nothing stored is rewritten. A running championship carries on under the
+  new rules with its points. A page and a server with different ids do not play together: the server answers 426 to create,
+  join and upload (`requirePageRules` in `backend/src/server.ts`; a browser that names no id is an old page), and the page
+  reads `rulesId` from `GET /health` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
+  preview with other rules is played solo only. The stored field and column are still called
+  `rulesVersion` / `rules_version`, so the old rows can be read.
+- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, fuel load, wear by move size,
+  race length), never from a constant. The rule diagrams in `tools/diagrams/` put car 1 on soft tires, cap 9
+  (`positionOf`); `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
+- Play order (#138): re-sorted by the standings every round, leader first (`nextTurn` in `race_engine.ts`); the server
+  sends `turnOrder`.
+- Lanes as a trade-off (#268): tire wear per cell by lane from the track's lane lengths (`lane_trade_off.ts`,
+  `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the inside hard on tires, the outside easy for its extra cells) and fuel 1
+  per cell in every lane. `ResourceRules.laneWear` carries the table to the bots (`wearPerCell` plans the middle lane's tire)
+  and the HUD (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). The known racing gaps are the
+  `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`), left for #297.
 - Movement is BFS on `next[]`. Movement rules compare cells by lap position (`lapAhead` in `track_index.ts`), never by
   `forwardIndex`, which repeats on the outer lanes' bends (#114). Laps use `forwardIndex`.
 - No sideways lane changes: a lane-change target must be `DIAGONAL_MIN_GAIN` (0.5) ahead by lap position AND in a later
@@ -162,8 +153,10 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - Squeeze: only when a car has no normal target, `computeTargets` offers targets that pass cars (free target cell, main lanes, +2 move points per car passed); also from the `PIT_EXIT` cell onto lane 1 (max 3 cells); see `docs/movement-spec.md`.
 - Pit lane rules:
   - Entry only via `PIT_ENTRY` from lane 1 (inner race lane).
-  - Pit entry allowed only at distance 1 (no multi-zone jump).
+  - Pit entry allowed only at distance 1 (no multi-zone jump), and it ends the move (#329): no route from the track runs
+    through the pit lane.
   - Movement in pit lane is limited to 1 step, except if adjacent to a `PIT_BOX` you may target any `PIT_BOX` ahead.
+  - A car in the pit lane takes the first free cell ahead, past the cars in front of it (#249).
   - Pit exit can connect to lane 1 (lane adjacency is not enforced for pit exit).
 
 ## Lap Counting
@@ -230,8 +223,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - A rule with an effect the player can see needs a reachability check, not only a test on a position you build:
   `src/game/race/feature_reach.test.ts` plays seeded bot-only races (nobody placing cars) and asserts how often each
   rule comes up, in wide bands, and prints the numbers. A new such rule gets a line there. Drafting passed every
-  constructed-position test while it fired on 0 of 498 real turns (#98). Tests check the current rules; comparisons
-  between versions are run by hand with `tools/rules_compare.ts`.
+  constructed-position test while it fired on 0 of 498 real turns (#98).
 - A new e2e test must justify that it needs a real browser (a journey across pages or sockets, real pointer input, or
   pixels); everything else goes in a unit, session, page-controller or contract test.
 - One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 npx playwright test e2e/track.spec.ts --workers=2`
@@ -288,7 +280,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - File names are snake_case (`race_engine.ts`, `race_scene.ts`, `race_engine.test.ts`), even a class's file (#75);
   `tools/file_names.test.ts` fails on a capital letter in a tracked `.ts` name. The `.mjs` scripts in `tools/` and the
   hyphenated e2e specs keep their names.
-- No `!` and no object-literal `as` in `src/` and `backend/src/` (#77; tests, `tools/` and the frozen `src/game/rules/v1/`
+- No `!` and no object-literal `as` in `src/` and `backend/src/` (#77; tests and `tools/`
   are exempt). A lookup that cannot miss goes through `must(value, 'what')` (`src/game/must.ts`), which throws a clear
   error: DOM parts, `map.get(id)` of an id just read, `array[i]` under `noUncheckedIndexedAccess`. Keep `what` a
   constant in a hot loop (the route search runs for every bot decision). A JSON import is typed by `parseTrack`
