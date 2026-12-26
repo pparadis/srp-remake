@@ -121,7 +121,8 @@ for nothing and 76% of the landings were in lane 1.
 
 The first round plays in grid order (`turnOrderOf`, pole sitter first). The order is re-sorted
 at the start of every round, when `turn.index` wraps to 0 (`nextTurn` in `race_engine.ts`): `lapCount`, then
-`rankPosition`, leader first; a tie keeps the previous order. It happens only there, so the order is fixed inside a
+`rankPosition`, leader first; level cars keep the order they had in the round that ends. The live standings and the final
+results use the same sort (`sortCarsByProgress`), so level cars are listed alike in all three (#339). It happens only there, so the order is fixed inside a
 round, a car that overtakes keeps its slot until the next round, and a car serving a pit penalty still passes its
 turn. The point is the boxed-in car (#137): a car ahead plays before the car behind it, so it has moved out of the way
 by the time the car behind plays. The cost is that a leader never has a car to chase that has yet to move, and a car

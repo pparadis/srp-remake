@@ -177,7 +177,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   for pole, "Lap 0 / 5" plus a hint behind the line, "Finished" after the last crossing. Never show a negative lap.
 - Standings rank by `lapCount`, then further along the lap by lap position (`rankPosition` in `track_index.ts`: unrounded,
   so two cells of one lane never tie, #114); the HUD gap is that difference in whole cells from the line, `+NL` only
-  from a full lap. Pit cells have their own `forwardIndex` scale, so ranking and gaps use the lane-1 cell of the same
+  from a full lap. Level cars keep the round's play order, in the live table, the next round and the results alike
+  (`sortCarsByProgress`, #339). Pit cells have their own `forwardIndex` scale, so ranking and gaps use the lane-1 cell of the same
   zone: the pit entry counts as 27 (before the line), `PIT_LINE` as 0. The bots keep `progressOf` (`forwardIndex`).
 
 ## Bots

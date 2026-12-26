@@ -276,6 +276,18 @@ describe('RaceSession: solo', () => {
     expect(Math.round(lead.progress - chaser.progress)).toBe(1);
   });
 
+  it('level cars keep their places in the standings as the turn passes (#339)', () => {
+    const session = solo({ botCars: 1 });
+    const [me, bot] = session.cars as [Car, Car];
+    Object.assign(me, { cellId: 'Z05_L1_00', lapCount: 1 });
+    Object.assign(bot, { cellId: 'Z05_L2_00', lapCount: 1 });
+    const { turn } = session.race;
+    for (const index of [0, 1]) {
+      turn.index = index;
+      expect(hud(session).cars.map((c) => c.carId)).toEqual(turn.order);
+    }
+  });
+
   it('logs and keeps the state when the engine rejects an action', () => {
     const session = solo();
     const cells = session.cars.map((c) => c.cellId);

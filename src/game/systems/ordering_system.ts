@@ -10,8 +10,8 @@ interface CarSortKey {
 }
 
 interface SortCarsOptions {
+  /** The play order of the round (`turn.order`), which breaks ties. */
   turnOrder?: number[];
-  turnIndex?: number;
   // With the track index, cars rank by lap position (no ties inside a lane, #114); without it by forwardIndex.
   trackIndex?: TrackIndex;
 }
@@ -38,40 +38,30 @@ export function computeCarSortKey(
   return { lapCount, progressIndex, carId: car.carId };
 }
 
+/**
+ * The cars in race order, leader first: the one order of the live standings, the next round's play order and the final
+ * results (#339). Level cars (same lap, same place along it) keep their order in `turnOrder`, which is fixed inside a
+ * round, so they do not swap places as turns pass; without one, the lower car number is first.
+ */
 export function sortCarsByProgress(
   cars: Car[],
   cellMap: Map<string, TrackCell>,
   options: SortCarsOptions = {}
 ): Car[] {
-  const turnOrderRank = new Map<number, number>();
-  const turnOrder = options.turnOrder ?? [];
-  if (turnOrder.length > 0) {
-    const start =
-      (((options.turnIndex ?? 0) % turnOrder.length) + turnOrder.length) % turnOrder.length;
-    for (let i = 0; i < turnOrder.length; i += 1) {
-      const carId = turnOrder[(start + i) % turnOrder.length];
-      if (carId != null) turnOrderRank.set(carId, i);
-    }
-  }
-  return [...cars].sort((a, b) => {
-    const aKey = computeCarSortKey(a, cellMap, undefined, options.trackIndex);
-    const bKey = computeCarSortKey(b, cellMap, undefined, options.trackIndex);
-    if (aKey.lapCount !== bKey.lapCount) return bKey.lapCount - aKey.lapCount;
-
-    // Same lap: further along the lap is ahead. Cars behind the line (lapCount -1) rank below the
-    // front row, and a car that just crossed the line (fwd 0) is behind one further into its lap.
-    if (aKey.progressIndex !== bKey.progressIndex) return bKey.progressIndex - aKey.progressIndex;
-
-    const aTurnRank = turnOrderRank.get(aKey.carId);
-    const bTurnRank = turnOrderRank.get(bKey.carId);
-    if (aTurnRank != null && bTurnRank != null && aTurnRank !== bTurnRank) {
-      return aTurnRank - bTurnRank;
-    }
-    if (aTurnRank != null && bTurnRank == null) return -1;
-    if (aTurnRank == null && bTurnRank != null) return 1;
-
-    return aKey.carId - bKey.carId;
-  });
+  const turnRank = new Map((options.turnOrder ?? []).map((carId, i) => [carId, i]));
+  const rankOf = (carId: number) => turnRank.get(carId) ?? turnRank.size;
+  return cars
+    .map((car) => ({ car, key: computeCarSortKey(car, cellMap, undefined, options.trackIndex) }))
+    .sort(
+      ({ key: a }, { key: b }) =>
+        // Same lap: further along the lap is ahead. Cars behind the line (lapCount -1) rank below the front row, and a
+        // car that just crossed the line (fwd 0) is behind one further into its lap.
+        b.lapCount - a.lapCount ||
+        b.progressIndex - a.progressIndex ||
+        rankOf(a.carId) - rankOf(b.carId) ||
+        a.carId - b.carId
+    )
+    .map(({ car }) => car);
 }
 
 export function buildProgressMap(track: TrackData, spineLane = 1): Map<string, number> {
