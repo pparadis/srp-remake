@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
-import { DEFAULT_RULES_VERSION } from '../rules/ids';
 import { personalityOf, SEEDED_STYLES, type PersonalityKey } from '../systems/bot_style';
 import type { TrackData } from '../types/track';
 import { playBenchRace, runBench, statsBy } from './bot_bench';
@@ -12,54 +11,49 @@ const ctx = createRaceContext(track as unknown as TrackData);
 // the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
 // The spread bound is 0.9: a tow saves fuel and tire, and Racer (queue 10) avoids queueing behind a car, so it gives that
 // saving up and finishes last. Pulling it in (queue 4) also strengthens Normal and breaks Hard < Normal (#148).
-describe.each([DEFAULT_RULES_VERSION])(
-  'personalities do not dominate on rules %s',
-  (rulesVersion) => {
-    // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
-    // so every personality also starts from every grid slot.
-    const styles = [...SEEDED_STYLES];
-    const result = runBench(ctx, {
-      lineup: styles.map(() => 'normal' as const),
-      laps: [3, 4, 5, 6, 8, 10, 12],
-      seeds: [1, 2, 3, 4, 5, 6],
-      styles,
-      rulesVersion
-    });
-    const byStyle = statsBy(result.results, (f) => f.style);
-    const finishes = styles.map((style) => byStyle.get(style)!.avgFinish);
+describe('personalities do not dominate', () => {
+  // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
+  // so every personality also starts from every grid slot.
+  const styles = [...SEEDED_STYLES];
+  const result = runBench(ctx, {
+    lineup: styles.map(() => 'normal' as const),
+    laps: [3, 4, 5, 6, 8, 10, 12],
+    seeds: [1, 2, 3, 4, 5, 6],
+    styles
+  });
+  const byStyle = statsBy(result.results, (f) => f.style);
+  const finishes = styles.map((style) => byStyle.get(style)!.avgFinish);
 
-    it('plays 210 races with every personality in every one', () => {
-      expect(result.races).toBe(210);
-      for (const style of styles) expect(byStyle.get(style)!.races).toBe(210);
-    });
+  it('plays 210 races with every personality in every one', () => {
+    expect(result.races).toBe(210);
+    for (const style of styles) expect(byStyle.get(style)!.races).toBe(210);
+  });
 
-    // Measured spread between the best and the worst personality: about 0.2 places (1st to 5th is 4). The
-    // bound is twice that: it ignores tuning noise but fails if one style becomes a clear winner or loser.
-    it('keeps the average finish of the best and worst personality within the bound', () => {
-      expect(Math.max(...finishes) - Math.min(...finishes)).toBeLessThan(0.9);
-    });
+  // Measured spread between the best and the worst personality: about 0.2 places (1st to 5th is 4). The
+  // bound is twice that: it ignores tuning noise but fails if one style becomes a clear winner or loser.
+  it('keeps the average finish of the best and worst personality within the bound', () => {
+    expect(Math.max(...finishes) - Math.min(...finishes)).toBeLessThan(0.9);
+  });
 
-    // With the grid shuffled a fair share is 20 % (measured 17-31 %); the cap leaves a few points over the best.
-    it('lets no personality win more than 35 % of the 5-car races', () => {
-      for (const style of styles) expect(byStyle.get(style)!.winRate).toBeLessThan(0.35);
-    });
+  // With the grid shuffled a fair share is 20 % (measured 17-31 %); the cap leaves a few points over the best.
+  it('lets no personality win more than 35 % of the 5-car races', () => {
+    for (const style of styles) expect(byStyle.get(style)!.winRate).toBeLessThan(0.35);
+  });
 
-    // Run with the others above, not in the `it`: the bench would count against the 5 s test timeout (#160).
-    const four: PersonalityKey[] = ['pusher', 'steady', 'racer', 'defender'];
-    const fourCar = runBench(ctx, {
-      lineup: four.map(() => 'normal' as const),
-      laps: [3, 5, 8, 12],
-      seeds: [1, 2, 3, 4, 5, 6],
-      styles: four,
-      rulesVersion
-    });
+  // Run with the others above, not in the `it`: the bench would count against the 5 s test timeout (#160).
+  const four: PersonalityKey[] = ['pusher', 'steady', 'racer', 'defender'];
+  const fourCar = runBench(ctx, {
+    lineup: four.map(() => 'normal' as const),
+    laps: [3, 5, 8, 12],
+    seeds: [1, 2, 3, 4, 5, 6],
+    styles: four
+  });
 
-    it('also holds in 4-car races with the same line-up of four styles', () => {
-      const stats = statsBy(fourCar.results, (f) => f.style);
-      for (const style of four) expect(stats.get(style)!.winRate).toBeLessThan(0.4);
-    });
-  }
-);
+  it('also holds in 4-car races with the same line-up of four styles', () => {
+    const stats = statsBy(fourCar.results, (f) => f.style);
+    for (const style of four) expect(stats.get(style)!.winRate).toBeLessThan(0.4);
+  });
+});
 
 describe('the scripted strategist is no longer a guaranteed win', () => {
   // Human baseline of the user's report: always the inner lane, 9-8-8-8-7. It is car 1, but the seed
@@ -82,12 +76,12 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
   });
 
   // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP on v6 (#297): wins some of the 5-lap races', () => {
-    expect(winRate).toBeGreaterThan(0.05); // measured 2 % on v6, 10 % on v4; the retired v2 baseline won about a quarter
+  it.fails('KNOWN GAP (#297): wins some of the 5-lap races', () => {
+    expect(winRate).toBeGreaterThan(0.05); // measured 2 %; 10 % before the lanes cost tire (#268)
   });
 
-  it.fails('KNOWN GAP on v6 (#297): finishes better than third on average over 5 laps', () => {
-    expect(avgPlace).toBeLessThan(3.0); // measured 3.19 on v6, 2.92 on v4
+  it.fails('KNOWN GAP (#297): finishes better than third on average over 5 laps', () => {
+    expect(avgPlace).toBeLessThan(3.0); // measured 3.19; 2.92 before the lanes cost tire
   });
 
   const threeLaps = races(3);
@@ -98,8 +92,8 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
     expect(from(0).every((f) => f.place === 1)).toBe(true);
   });
 
-  it.fails('KNOWN GAP on v6 (#297): from last on the grid it never finishes second', () => {
-    expect(from(3).every((f) => f.place >= 3)).toBe(true); // measured second in 10 of 13 on v6, 0 of 13 on v4
+  it.fails('KNOWN GAP (#297): from last on the grid it never finishes second', () => {
+    expect(from(3).every((f) => f.place >= 3)).toBe(true); // measured second in 10 of 13; 0 of 13 before the lanes cost tire
   });
 });
 

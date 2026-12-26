@@ -1,17 +1,11 @@
 import { COMPOUNDS, type Compound } from '../game/constants';
 import { must } from '../game/must';
-import {
-  fitToFeatures,
-  nudgeFuel,
-  nudgePsi,
-  nudgeWing,
-  type SetupFeatures
-} from '../game/systems/setup_edit';
+import { editableSetup, nudgeFuel, nudgeWing } from '../game/systems/setup_edit';
 import type { StintEstimate } from '../game/systems/strategy';
 import type { Car } from '../game/types/car';
 import { formatStint } from './hud';
 
-// The grid setup menu (compound, pressures, wing, fuel load): DOM, so the text is the page's own and the panel scrolls on
+// The grid setup menu (compound, wing, fuel load): DOM, so the text is the page's own and the panel scrolls on
 // a short screen instead of fighting the HUD for room. No Phaser here, same split as the HUD; the scene calls
 // `open` and gets the edited setup back through `onConfirm`. (The pit stop still uses the canvas `PitModal`.)
 
@@ -21,11 +15,10 @@ export interface SetupPanelOptions {
   stints: (setup: Car['setup']) => Record<Compound, StintEstimate>;
   /** The cycle budget the setup being edited buys. */
   pace: (setup: Car['setup']) => number;
-  features: SetupFeatures;
-  /** The line under the fuel row: what the load being edited buys (rules v3 only). */
+  /** The line under the fuel row: what the load being edited buys. */
   fuelNote: (setup: Car['setup']) => string;
-  /** The setup the bots would pick; the Suggested button shows when given. */
-  suggest?: () => Car['setup'];
+  /** The setup the bots would pick, for the Suggested button. */
+  suggest: () => Car['setup'];
   onConfirm: (setup: Car['setup']) => void;
   onCancel: () => void;
 }
@@ -50,9 +43,8 @@ const TEMPLATE = `
       (c) => `<button type="button" data-testid="setup-compound-${c}">${COMPOUND_LABEL[c]}</button>`
     ).join('')}</span>
   </div>
-  <div class="setup-row" data-testid="setup-psi-row"><span>PSI FL/FR/RL/RR</span><b data-testid="setup-psi"></b>${stepper('psi', 'pressure')}</div>
   <div class="setup-row"><span>Wing</span><b data-testid="setup-wing"></b>${stepper('wing', 'wing')}</div>
-  <div class="setup-row" data-testid="setup-fuel-row"><span>Fuel load</span><b data-testid="setup-fuel"></b>${stepper('fuel', 'fuel load')}</div>
+  <div class="setup-row"><span>Fuel load</span><b data-testid="setup-fuel"></b>${stepper('fuel', 'fuel load')}</div>
   <p class="setup-note" data-testid="setup-fuel-note"></p>
   </div>
   <div class="setup-stints">
@@ -94,11 +86,6 @@ export class SetupPanel {
       this.q(`setup-${id}-plus`).addEventListener('click', () => this.edit(plus));
     };
     step(
-      'psi',
-      (s) => nudgePsi(s, -1),
-      (s) => nudgePsi(s, 1)
-    );
-    step(
       'wing',
       (s) => nudgeWing(s, -1),
       (s) => nudgeWing(s, 1)
@@ -109,9 +96,8 @@ export class SetupPanel {
       (s) => nudgeFuel(s, 1)
     );
     this.q('setup-suggest').addEventListener('click', () => {
-      const suggested = this.options?.suggest?.();
-      if (!suggested || !this.options) return;
-      this.setup = fitToFeatures(suggested, this.options.features);
+      if (!this.options) return;
+      this.setup = editableSetup(this.options.suggest());
       this.render();
     });
     this.q('setup-confirm').addEventListener('click', () => {
@@ -137,13 +123,7 @@ export class SetupPanel {
 
   open(options: SetupPanelOptions): void {
     this.options = options;
-    this.setup = fitToFeatures(options.setup, options.features);
-    this.q('setup-psi-row').hidden = !options.features.psi;
-    this.q('setup-fuel-row').hidden = !options.features.fuelLoad;
-    this.q('setup-fuel-note').hidden = !options.features.fuelLoad;
-    this.q('setup-compound-medium').hidden = !options.features.medium;
-    this.q('setup-stint-medium').hidden = !options.features.medium;
-    this.q('setup-suggest').hidden = options.suggest === undefined;
+    this.setup = editableSetup(options.setup);
     this.root.hidden = false;
     this.render();
     this.q('setup-confirm').focus();
@@ -165,8 +145,6 @@ export class SetupPanel {
   private edit(change: (setup: Car['setup']) => void): void {
     if (!this.setup || !this.options) return;
     change(this.setup);
-    // the fuel row is hidden without a fuel load, and its buttons must not change the setup then
-    if (!this.options.features.fuelLoad) delete this.setup.fuelLoad;
     this.render();
   }
 
@@ -176,14 +154,10 @@ export class SetupPanel {
     for (const c of COMPOUNDS) {
       this.q(`setup-compound-${c}`).classList.toggle('is-chosen', setup.compound === c);
     }
-    const psi = setup.psi;
-    this.q('setup-psi').textContent = `${psi.fl}/${psi.fr}/${psi.rl}/${psi.rr}`;
     // The cycle budget is what the wing and the compound buy in pace; the wear shows in the stint lines below.
     this.q('setup-wing').textContent = `${setup.wing} (pace ${options.pace(setup)})`;
-    if (options.features.fuelLoad) {
-      this.q('setup-fuel').textContent = `${setup.fuelLoad ?? 100}%`;
-      this.q('setup-fuel-note').textContent = options.fuelNote(setup);
-    }
+    this.q('setup-fuel').textContent = `${setup.fuelLoad ?? 100}%`;
+    this.q('setup-fuel-note').textContent = options.fuelNote(setup);
     const stints = options.stints(setup);
     for (const c of COMPOUNDS) {
       const line = this.q(`setup-stint-${c}`);

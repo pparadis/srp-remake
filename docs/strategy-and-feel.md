@@ -2,17 +2,17 @@
 
 ## Strategy helpers (`src/game/systems/strategy.ts`, Phaser-free)
 
-- `stintEstimate(car, spineLen)`: cells, laps and moves until tire or fuel reaches 0 at the car's compound,
+- `stintEstimate(car, spineLen, resources)`: cells and moves until tire or fuel reaches 0 at the car's compound,
   wing (middle lane, no safety margin). One move is taken as 8 cells (`NORMAL_MOVE_POINTS`; the cycle budget is the
   compound's plus the wing: `cycleBudget(setup)`).
   The wear math is `wearPerCell` in `bot_plan.ts`, which uses `setupFactors` from `movement_system.ts`: there is
   one copy of it, shared by the engine costs, the bots, the HUD and the pit modal.
-  On v6 (#268) the estimate also returns `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
+  The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (the outside burns more fuel by its
   length). `formatStint` shows the pair, "≈ 4.9 laps inside, 4.9 outside (~19 moves)", in the car card, the pit modal
   and the setup panel. On the default fuel load the tank, not the tire, is what ends the outside stint: the pair says
   that neither extreme is the answer, a mix is. The target tooltip adds "Inside lane: hard on tires (x1.05)" or
-  "Outside lane: easy on tires (x0.81)" (none for lane 2); v3 and v4 keep the one number and no line.
+  "Outside lane: easy on tires (x0.81)" (none for lane 2).
 - `cellsToPitEntry(cell, plan)`: cells until the car stands on the lane-1 cell next to `PIT_ENTRY` (the only
   place a stop can start).
 - `pitAdvice(car, cell, plan)`: `no-need` (serviced, final lap, or the car can finish as it is), `ok`,
@@ -53,17 +53,17 @@
   or key press (autoplay policy), while muted, and in test builds. The "Sound: on/off" button in the HUD and
   the `M` key toggle it; the choice is kept in `localStorage["srp:muted"]`.
 
-## Car setup (compound, fuel load, wing; rules v3, #148)
+## Car setup (compound, fuel load, wing; #148)
 
 Before the race, solo or online, a car picks a tire compound (hard, medium, soft), a fuel load and a wing level; the
-rules behind them are in `docs/movement-spec.md`, "Resources on rules v3". The Setup panel is the pit modal, the same one
+rules behind them are in `docs/movement-spec.md`, "Resources". The Setup panel is the pit modal, the same one
 a stop uses:
 
-- **Grid setup** opens by itself on the player's first turn on v3, once per car, prefilled with the default
+- **Grid setup** opens by itself on the player's first turn, once per car, prefilled with the default
   (`defaultSetup`: medium, Medium wing, `recommendedFuel`). The Setup button stays. **Suggested** applies the bots' pick
   (`bestSetup`) for this race.
-- **Compound:** a three-way selector, and a stint line for each (cells, laps and moves until tire or fuel runs out at
-  that compound with the tank the load gives, not a full one). Medium is only offered where the rules have it.
+- **Compound:** a three-way selector, and a stint line for each (laps inside, laps outside and moves until tire or fuel runs
+  out at that compound with the tank the load gives, not a full one).
 - **Fuel load:** a -/+ row in steps of 5 with what the load buys: "5.4 laps at 8s · heavy 1.2 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".
 - **Car card:** a `MED` chip next to `SOFT` and `HARD`, the cap of a move, `HEAVY` while the tank is over 70, and "pace
   to the flag: 7/8/9", the largest move size the car can keep to the end (the bots' `sustainablePace`).
@@ -81,8 +81,7 @@ Three levels per car, `CarSetup.wing`: `low`, `medium`, `high` (`WING_EFFECTS` i
 | Medium | 0            | x1        | x1        |
 | High   | -1           | x0.8      | x0.9      |
 
-The cycle budget is the compound's (36, 39, 42) plus the wing, and costs go to 0.1. (Rules v1 and v2, retired in #254, had
-two compounds, a budget of 40 and whole-point costs; see the tag `retired-v1-v2`.)
+The cycle budget is the compound's (36, 39, 42) plus the wing, and costs go to 0.1.
 
 ### Drafting
 

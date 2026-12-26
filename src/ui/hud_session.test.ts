@@ -123,15 +123,14 @@ describe('race session -> HUD', () => {
     expect(tip.style.left).toBe('300px');
   });
 
-  describe('rules v6: the lanes as a trade-off (#268)', () => {
-    const soloOn = (rulesVersion: 'v4' | 'v6') => {
+  describe('the lanes as a trade-off (#268)', () => {
+    const solo = () => {
       const session = new RaceSession(TRACK, {
         totalCars: 1,
         humanCars: 1,
         botCars: 0,
         raceLaps: 5,
-        seed: 0,
-        rulesVersion
+        seed: 0
       });
       session.recomputeTargets();
       return session;
@@ -142,7 +141,7 @@ describe('race session -> HUD', () => {
       )![0];
 
     it('the tooltip says the inside lane is hard on tires, and nothing for the middle lane', () => {
-      const session = soloOn('v6');
+      const session = solo();
       render(session, { cellId: targetIn(session, 1) });
       expect(tid('hud-tooltip').textContent).toContain('Inside lane: hard on tires (x1.05)');
       render(session, { cellId: targetIn(session, 2) });
@@ -150,17 +149,10 @@ describe('race session -> HUD', () => {
     });
 
     it('the stint line gives the pair, inside and outside', () => {
-      render(soloOn('v6'));
+      render(solo());
       expect(tid('hud-stint').textContent).toMatch(
         /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)$/
       );
-    });
-
-    it('v4 keeps one number and no lane line', () => {
-      const session = soloOn('v4');
-      render(session, { cellId: targetIn(session, 1) });
-      expect(tid('hud-tooltip').textContent).not.toMatch(/lane:/);
-      expect(tid('hud-stint').textContent).toMatch(/^≈ \d\.\d laps \(~\d+ moves\)$/);
     });
   });
 

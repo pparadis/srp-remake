@@ -41,13 +41,6 @@ interface MovementOptions {
   drafted?: boolean;
   // ... and has done so for DRAFT_SLINGSHOT_TURNS moves in a row: a lane change skips the +1 surcharge.
   slingshotReady?: boolean;
-  // v4 (#249): in the pit lane a car passes the cars in front: it may take the next free pit-lane cell, and the jump to
-  // a box applies when the next cell is a box, free or not.
-  pitLanePassing?: boolean;
-  // v6 (#268): the tire factor of the target lane comes from the track's lane lengths, and fuel is 1 in every lane.
-  laneTradeOff?: boolean;
-  // v3 and v4 (#329): a move from the track may run through the whole pit lane; else the pit entry ends it.
-  pitDriveThrough?: boolean;
 }
 
 interface MovementCostRates {
@@ -70,7 +63,7 @@ function laneFactor(
 }
 
 // Setup multipliers on per-cell wear (1 = no penalty). Exported so bots can project wear. The tire pressures are not
-// here: v3 ignores them (they only ever cost tire wear around 32, #163); v1 and v2 keep their own copy with the penalty.
+// here: they change nothing (32 was always the best, so the choice had no trade-off, #163).
 export function setupFactors(setup: CarSetup): {
   aeroTire: number;
   aeroFuel: number;
@@ -79,32 +72,24 @@ export function setupFactors(setup: CarSetup): {
   return { aeroTire, aeroFuel };
 }
 
-// Per-lane wear multipliers: the inner lane is hard on tires, the outer one on fuel. With `laneTrack` (v6, #268) the
-// tire factor comes from the lane lengths and fuel is 1 in every lane (see lane_trade_off.ts).
-export function laneWearFactors(
-  laneIndex: number,
-  laneTrack?: TrackIndex
-): { tire: number; fuel: number } {
-  const table = laneTrack && laneTireFactors(laneTrack);
-  if (table) return { tire: laneFactor(laneIndex, table), fuel: 1 };
-  return {
-    tire: laneFactor(laneIndex, { inner: 1.05, middle: 1.0, outer: 0.98 }),
-    fuel: laneFactor(laneIndex, { inner: 0.98, middle: 1.0, outer: 1.03 })
-  };
+// The tire factor of a cell walked in a lane: the inside is hard on tires, the outside easy on them, from the track's
+// lane lengths (#268, lane_trade_off.ts). Fuel is the same in every lane.
+export function laneTireFactor(laneIndex: number, trackIndex: TrackIndex): number {
+  return laneFactor(laneIndex, laneTireFactors(trackIndex));
 }
 
-// v3 (#148): the wear of `distance` cells walked in a move that spends `movePoints`; the move size scales it (a 9 burns
-// more per cell than an 8, a 7 less) and the cost is kept to 0.1. `laneTrack` is set on v6 (laneTradeOff).
+// The wear of `distance` cells walked in a move that spends `movePoints` (#148); the move size scales it (a 9 burns
+// more per cell than an 8, a 7 less) and the cost is kept to 0.1.
 function computeCosts(
+  trackIndex: TrackIndex,
   distance: number,
   movePoints: number,
   laneIndex: number,
   costs: MovementCostContext,
-  drafting = false,
-  laneTrack?: TrackIndex
+  drafting = false
 ): { tireCost: number; fuelCost: number } {
   const { aeroTire, aeroFuel } = setupFactors(costs.setup);
-  const { tire: tireLaneFactor, fuel: fuelLaneFactor } = laneWearFactors(laneIndex, laneTrack);
+  const tireLaneFactor = laneTireFactor(laneIndex, trackIndex);
   const draftTire = drafting ? DRAFT_TIRE_FACTOR : 1;
   const draftFuel = drafting ? DRAFT_FUEL_FACTOR : 1;
   const size = moveFactor(movePoints);
@@ -112,9 +97,7 @@ function computeCosts(
   const tireCost = roundWear(
     distance * costs.tireRate * size.tire * aeroTire * tireLaneFactor * draftTire
   );
-  const fuelCost = roundWear(
-    distance * costs.fuelRate * size.fuel * aeroFuel * fuelLaneFactor * draftFuel
-  );
+  const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);
 
   return { tireCost, fuelCost };
 }
@@ -183,19 +166,20 @@ const MAX_DIAGONALS = 12; // state slots per cell: more diagonal changes than th
 // Same traversal rules as the plain search (occupied cells block, pit entry only from lane 1, pit lane only from the
 // pit lane). Results come in order of first discovery. Price: every lane change costs +1 move point on top of the cells walked. A sideways change (less
 // than DIAGONAL_MIN_GAIN of lap position) is paid by the extra cell it walks; each diagonal one adds +1 (one change +1,
-// out and back +2). A route from the track that enters the pit lane ends there, unless `pitDriveThrough` (#329).
+// out and back +2). A route from the track that enters the pit lane ends there (#329), unless `throughPit`: only the
+// drawing of a move of several turns asks for that (move_path.ts).
 function searchRoutes(
   trackIndex: TrackIndex,
   startCell: TrackCell,
   occupied: Set<string>,
   maxSteps: number,
-  pitDriveThrough: boolean,
   // Opt-in (the hot path skips it): the state each state came from, and the state of each cell's cheapest route.
-  trace?: { parent: Int32Array; best: Int32Array }
+  trace?: { parent: Int32Array; best: Int32Array },
+  throughPit = false
 ): Map<string, Route & { minSteps: number }> {
   const g = routeGraphOf(trackIndex);
   const start = must(g.byId.get(startCell.id), 'start cell in the route graph');
-  const pitEndsRoute = !pitDriveThrough && !start.pitLane;
+  const pitEndsRoute = !throughPit && !start.pitLane;
   const blocked = new Uint8Array(g.nodes.length);
   for (const id of occupied) {
     const node = g.byId.get(id);
@@ -249,7 +233,7 @@ export function routeCells(
   targetCellId: string,
   occupied: Set<string>,
   maxSteps: number,
-  pitDriveThrough = false
+  throughPit = false
 ): string[] | null {
   const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
@@ -261,7 +245,7 @@ export function routeCells(
     parent: new Int32Array(g.nodes.length * MAX_DIAGONALS),
     best: new Int32Array(g.nodes.length).fill(-1)
   };
-  searchRoutes(trackIndex, startCell, occupied, maxSteps, pitDriveThrough, trace);
+  searchRoutes(trackIndex, startCell, occupied, maxSteps, trace, throughPit);
   let key = must(trace.best[target.index], 'best state');
   if (key < 0) return null;
   const cells: string[] = [];
@@ -287,13 +271,7 @@ export function computeValidTargets(
   const startIsPitLane = startCell.laneIndex === PIT_LANE;
   const effectiveMaxSteps = startIsPitLane ? 1 : maxSteps;
 
-  const routes = searchRoutes(
-    trackIndex,
-    startCell,
-    occupied,
-    effectiveMaxSteps,
-    options.pitDriveThrough === true
-  );
+  const routes = searchRoutes(trackIndex, startCell, occupied, effectiveMaxSteps);
   // Fewest steps per cell (pit-lane rules below add to it), in discovery order.
   const dist = new Map<string, number>([[startCellId, 0]]);
   for (const [id, route] of routes) dist.set(id, route.minSteps);
@@ -310,9 +288,10 @@ export function computeValidTargets(
     }
   }
 
-  // The first free pit-lane cell ahead, however many cars stand between (pit lane passing).
+  // Pit lane passing (#249): the first free pit-lane cell ahead, however many cars stand between, and the jump to a box
+  // applies when the next cell is a box, free or not.
   let passTarget: string | null = null;
-  if (startIsPitLane && options.pitLanePassing) {
+  if (startIsPitLane) {
     let current: TrackCell | undefined = startCell;
     let walked = 0;
     for (let first = true; walked <= track.cells.length; first = false) {
@@ -408,12 +387,12 @@ export function computeValidTargets(
     if (options.disallowPitBoxTargets && isPitBox) continue;
 
     const { tireCost, fuelCost } = computeCosts(
+      trackIndex,
       steps,
       moveSpend,
       cell.laneIndex,
       costs,
-      drafted,
-      options.laneTradeOff ? trackIndex : undefined
+      drafted
     );
     const info: TargetInfo = {
       distance: steps,
@@ -441,7 +420,13 @@ export function computeValidTargets(
       if (exitCell) {
         const distance = Math.max(1, exitZone - startCell.zoneIndex);
         const moveSpend = computeMoveSpend(distance, startCell.laneIndex, exitCell.laneIndex);
-        const { tireCost, fuelCost } = computeCosts(distance, moveSpend, exitCell.laneIndex, costs);
+        const { tireCost, fuelCost } = computeCosts(
+          trackIndex,
+          distance,
+          moveSpend,
+          exitCell.laneIndex,
+          costs
+        );
         if (moveSpend <= maxSteps) {
           targets.set(exitCellId, {
             distance,
@@ -465,17 +450,15 @@ export function computeSqueezeTargets(
   startCellId: string,
   occupied: Set<string>,
   maxSteps: number,
-  costs: MovementCostContext,
-  laneTradeOff = false
+  costs: MovementCostContext
 ): Map<string, TargetInfo> {
   const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
   const targets = new Map<string, TargetInfo>();
   if (!startCell) return targets;
-  const laneTrack = laneTradeOff ? trackIndex : undefined;
   if (startCell.laneIndex === PIT_LANE) {
     return (startCell.tags ?? []).includes('PIT_EXIT')
-      ? computePitExitSqueezeTargets(trackIndex, startCell, occupied, maxSteps, costs, laneTrack)
+      ? computePitExitSqueezeTargets(trackIndex, startCell, occupied, maxSteps, costs)
       : targets;
   }
 
@@ -535,14 +518,7 @@ export function computeSqueezeTargets(
       must(diagonals.get(cellId), 'diagonals of a reached cell') +
       SQUEEZE_SURCHARGE_PER_CAR * passed;
     if (moveSpend > maxSteps) continue;
-    const { tireCost, fuelCost } = computeCosts(
-      d,
-      moveSpend,
-      cell.laneIndex,
-      costs,
-      false,
-      laneTrack
-    );
+    const { tireCost, fuelCost } = computeCosts(trackIndex, d, moveSpend, cell.laneIndex, costs);
     targets.set(cellId, {
       distance: d,
       moveSpend,
@@ -564,8 +540,7 @@ function computePitExitSqueezeTargets(
   startCell: TrackCell,
   occupied: Set<string>,
   maxSteps: number,
-  costs: MovementCostContext,
-  laneTrack?: TrackIndex
+  costs: MovementCostContext
 ): Map<string, TargetInfo> {
   const { cellMap } = trackIndex;
   const targets = new Map<string, TargetInfo>();
@@ -593,14 +568,7 @@ function computePitExitSqueezeTargets(
     const moveSpend =
       computeMoveSpend(d, startCell.laneIndex, cell.laneIndex) + SQUEEZE_SURCHARGE_PER_CAR * passed;
     if (moveSpend > maxSteps) continue;
-    const { tireCost, fuelCost } = computeCosts(
-      d,
-      moveSpend,
-      cell.laneIndex,
-      costs,
-      false,
-      laneTrack
-    );
+    const { tireCost, fuelCost } = computeCosts(trackIndex, d, moveSpend, cell.laneIndex, costs);
     targets.set(cellId, {
       distance: d,
       moveSpend,

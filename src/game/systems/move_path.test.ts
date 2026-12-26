@@ -74,11 +74,10 @@ describe('movePath', () => {
     expect(movePath(idx, 'Z06_L0_00', 'Z07_L1_00')).toEqual(['Z06_L0_00', 'Z07_L1_00']);
   });
 
-  it('draws a move on the track through the pit lane only on the rules that allow it (#329)', () => {
+  it('draws no move on the track through the pit lane (#329)', () => {
     const inPit = (path: string[]) => path.filter((id) => idx.cellMap.get(id)!.laneIndex === 0);
     const past = new Set(['Z06_L1_00']);
     expect(inPit(movePath(idx, 'Z27_L1_00', 'Z07_L1_00', past))).toEqual([]);
-    expect(inPit(movePath(idx, 'Z27_L1_00', 'Z07_L1_00', past, true))).toHaveLength(7);
     // two turns in one server state: the car did drive along the pit lane
     expect(inPit(movePath(idx, 'Z27_L1_00', 'Z02_L0_00'))).toHaveLength(3);
   });

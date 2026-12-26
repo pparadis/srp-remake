@@ -8,8 +8,8 @@ import {
 } from '../constants';
 import { must } from '../must';
 import type { ResourceRules } from '../rules/resource_rules';
-import { DEFAULT_RULES_VERSION, resourcesOf } from '../rules/versions';
 import { createMoveCycle, getRemainingBudget, type MoveCycle } from '../systems/move_budget_system';
+import { resourcesOf } from '../systems/resource_system';
 import type { BotLevel, Car } from '../types/car';
 import { computeTargets, getActiveCar, type RaceContext, type RaceState } from './race_engine';
 
@@ -22,7 +22,7 @@ export interface CarEdit {
   fuel?: number;
   compound?: Compound;
   wing?: WingLevel;
-  /** The setup's fuel load (rules v3): a multiple of 5 from 40 to 100. The tank itself is the `fuel` edit. */
+  /** The setup's fuel load: a multiple of 5 from 40 to 100. The tank itself is the `fuel` edit. */
   fuelLoad?: number;
   /** Move points left in the cycle (0..the car's cycle budget); a turn can spend at most min(9, this). */
   budgetLeft?: number;
@@ -154,19 +154,12 @@ export function restorePosition(
   const snap = snapshot as {
     cars?: SnapshotCar[];
     activeCarId?: number;
-    rulesVersion?: string;
     trackId?: string;
   } | null;
   if (!snap || !Array.isArray(snap.cars)) return 'Not a debug snapshot (no cars).';
   // A snapshot from before tracks could be chosen has no track: its cells decide below.
   if (snap.trackId !== undefined && snap.trackId !== ctx.track.trackId) {
     return `The snapshot is from track ${snap.trackId}, this race is on ${ctx.track.trackId}: pick it under Track.`;
-  }
-  // A snapshot without a version is from before versions existed: it plays the default.
-  const snapRules = snap.rulesVersion ?? DEFAULT_RULES_VERSION;
-  const raceRules = state.rulesVersion ?? DEFAULT_RULES_VERSION;
-  if (snapRules !== raceRules) {
-    return `The snapshot is from rules ${snapRules}, this race plays ${raceRules}: pick them under Rules.`;
   }
   if (snap.cars.length !== state.cars.length) {
     return `The snapshot has ${snap.cars.length} cars, this race has ${state.cars.length}.`;

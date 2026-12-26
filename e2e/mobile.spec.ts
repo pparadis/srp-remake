@@ -367,7 +367,7 @@ test('phone held upright: the lobby settings wrap inside the card, none runs off
   const card = (await tid(page, 'lobby-bots')
     .locator('xpath=ancestor::div[contains(@class,"card")]')
     .boundingBox())!;
-  for (const id of ['lobby-bots', 'lobby-laps', 'lobby-track', 'lobby-bot-level', 'lobby-rules']) {
+  for (const id of ['lobby-bots', 'lobby-laps', 'lobby-track', 'lobby-bot-level']) {
     const box = (await tid(page, id).boundingBox())!;
     expect(box.x + box.width, id).toBeLessThanOrEqual(card.x + card.width);
   }

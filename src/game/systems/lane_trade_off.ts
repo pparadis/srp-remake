@@ -1,4 +1,4 @@
-// v6 (#268): the lanes as a trade-off. The inside is short and hard on tires, the outside is long and easy on them. The
+// The lanes as a trade-off (#268). The inside is short and hard on tires, the outside is long and easy on them. The
 // tire wear per cell comes from the track's lane lengths; fuel is 1.0 per cell in every lane (the outside already burns
 // more by its length). Pure and Phaser-free: the engine, the bots and the HUD all read this one table.
 import {
@@ -8,6 +8,7 @@ import {
   MIDDLE_MAIN_LANE,
   OUTER_MAIN_LANE
 } from '../constants';
+import type { TrackIndex } from './track_index';
 
 /** A figure for each main lane. */
 export interface LaneTable {
@@ -22,13 +23,12 @@ export interface LaneWear {
   fuel: LaneTable;
 }
 
-interface LaneLengths {
-  laneLength?: Map<number, number>;
-}
+type LaneLengths = Pick<TrackIndex, 'laneLength'>;
 
 const tireCache = new WeakMap<Map<number, number>, LaneTable>();
 
-function tireFactors(laneLength: Map<number, number>): LaneTable {
+/** Tire wear multiplier per cell walked in each main lane. */
+export function laneTireFactors({ laneLength }: LaneLengths): LaneTable {
   let table = tireCache.get(laneLength);
   if (table) return table;
   const inner = laneLength.get(INNER_MAIN_LANE) ?? 1;
@@ -46,16 +46,10 @@ function tireFactors(laneLength: Map<number, number>): LaneTable {
   return table;
 }
 
-/** Tire wear multiplier per cell walked in each main lane. Null without lane lengths (no table: v3 and v4 factors). */
-export function laneTireFactors(track: LaneLengths): LaneTable | null {
-  return track.laneLength ? tireFactors(track.laneLength) : null;
-}
-
 /** The same, per lane-1 cell of progress: what the bots' plan and the stint readout count (a lap outside has more cells). */
-export function laneWearPerProgress(track: LaneLengths): LaneWear | null {
+export function laneWearPerProgress(track: LaneLengths): LaneWear {
   const { laneLength } = track;
-  if (!laneLength) return null;
-  const tire = tireFactors(laneLength);
+  const tire = laneTireFactors(track);
   const inner = laneLength.get(INNER_MAIN_LANE) ?? 1;
   const length = (lane: number) => (laneLength.get(lane) ?? inner) / inner;
   return {

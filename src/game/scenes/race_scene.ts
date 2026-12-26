@@ -15,7 +15,6 @@ import {
   REG_POSITION,
   REG_RACE_LAPS,
   REG_SANDBOX,
-  REG_RULES_VERSION,
   REG_SEASON_CARS,
   REG_SEED,
   REG_TOTAL_CARS
@@ -26,7 +25,7 @@ import { play } from '../../ui/sound';
 import { Confetti } from './ui/confetti';
 import { carSprite } from '../systems/spawn_system';
 import type { RaceAction } from '../race/race_engine';
-import { DEFAULT_RULES_VERSION, type RulesVersion } from '../rules/versions';
+import { movePath } from '../systems/move_path';
 import {
   RaceSession,
   SERVER_WAIT_MS,
@@ -159,7 +158,7 @@ export class RaceScene extends Phaser.Scene {
   private confetti: Confetti | null = null;
   // Set by the e2e hook: no celebration may run over a screenshot.
   private animationsFrozen = false;
-  /** Cars whose grid setup panel has opened by itself (rules v3), so Cancel does not bring it back. */
+  /** Cars whose grid setup panel has opened by itself, so Cancel does not bring it back. */
   private readonly offeredSetup = new Set<number>();
   // The cell each car token stands on, or glides to (the board draws from what the session already knows).
   private readonly tokenCell = new Map<number, string>();
@@ -269,8 +268,6 @@ export class RaceScene extends Phaser.Scene {
       raceLaps: this.registry.get(REG_RACE_LAPS),
       botLevel: (this.registry.get(REG_BOT_LEVEL) as BotLevel | undefined) ?? 'normal',
       seed: (this.registry.get(REG_SEED) as number | undefined) ?? 0,
-      rulesVersion:
-        (this.registry.get(REG_RULES_VERSION) as RulesVersion | undefined) ?? DEFAULT_RULES_VERSION,
       ...((this.registry.get(REG_SEASON_CARS) as SeasonCars | null | undefined) ?? {}),
       sandbox: this.registry.get(REG_SANDBOX) === true
     });
@@ -744,7 +741,7 @@ export class RaceScene extends Phaser.Scene {
     if (onCell && fromId) {
       const blocked = new Set<string>();
       for (const [otherId, cellId] of this.tokenCell) if (otherId !== carId) blocked.add(cellId);
-      ids = this.session.pathOf(fromId, toCellId, blocked);
+      ids = movePath(this.session.ctx.trackIndex, fromId, toCellId, blocked);
     }
     const points =
       ids.length >= 2
@@ -1433,14 +1430,12 @@ export class RaceScene extends Phaser.Scene {
   // Before a car's first turn: compound and wing, once and free (the car keeps the turn).
   private openGridSetup() {
     if (!this.session.canSetup() || this.modalActive()) return;
-    const features = this.session.setupFeatures();
     this.setupPanel.open({
       setup: this.activeCar.setup,
       stints: (setup) => this.session.pitStints(setup),
       pace: (setup) => this.session.paceOf(setup),
-      features,
       fuelNote: (setup) => this.session.fuelNote(setup),
-      ...(features.fuelLoad ? { suggest: () => this.session.suggestedSetup() } : {}),
+      suggest: () => this.session.suggestedSetup(),
       onConfirm: (setup) => {
         this.setupPanel.close();
         this.applyLocalAction({ type: 'setup', setup });
@@ -1499,7 +1494,7 @@ export class RaceScene extends Phaser.Scene {
     this.time.delayedCall(0, () => this.offerGridSetup());
   }
 
-  // Rules v3: the setup is a real decision (compound, fuel), so the panel opens by itself on the player's first turn,
+  // The setup is a real decision (compound, fuel), so the panel opens by itself on the player's first turn,
   // once per car, prefilled; Cancel keeps the dealt setup and the Setup button stays.
   private offerGridSetup() {
     if (!this.pitModal || !this.gridSetupPending() || this.modalActive()) return;
@@ -1508,11 +1503,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private gridSetupPending(): boolean {
-    return (
-      this.session.setupFeatures().fuelLoad &&
-      this.session.canSetup() &&
-      !this.offeredSetup.has(this.activeCar.carId)
-    );
+    return this.session.canSetup() && !this.offeredSetup.has(this.activeCar.carId);
   }
 
   private async copyDebugSnapshot() {
@@ -1575,20 +1566,16 @@ export class RaceScene extends Phaser.Scene {
     this.pendingPit = { cell, origin };
     const token = this.getActiveToken();
     if (token) token.disableInteractive();
-    const features = this.session.setupFeatures();
     this.pitModal.open({
       setup: this.activeCar.setup,
       stints: (setup) => this.session.pitStints(setup),
       pace: (setup) => this.session.paceOf(setup),
-      features,
       fuelNote: (setup) => this.session.fuelNote(setup),
-      ...(features.fuelLoad ? { suggest: () => this.session.suggestedSetup() } : {}),
+      suggest: () => this.session.suggestedSetup(),
       bodyLines: [
         `Drop on PIT_BOX: ${cell.id}`,
         `Setup will be applied.`,
-        features.fuelLoad
-          ? `Fresh tires; fuel topped up to the load.`
-          : `Tires and fuel refilled to 100.`,
+        `Fresh tires; fuel topped up to the load.`,
         `Pit penalty: lose 1 turn.`
       ],
       onConfirm: (setup) => {
@@ -1792,10 +1779,7 @@ export class RaceScene extends Phaser.Scene {
       case 'copy-link': {
         const { cars, activeCarId } = this.session.debugSnapshot();
         const pos = encodeURIComponent(btoa(JSON.stringify({ activeCarId, cars })));
-        // the position reproduces only under its own rules: the link carries them (the menu's Rules starts on it)
-        const version = this.session.race.rulesVersion ?? DEFAULT_RULES_VERSION;
-        const rules = version === DEFAULT_RULES_VERSION ? '' : `&rules=${version}`;
-        const url = `${window.location.origin}${import.meta.env.BASE_URL}?sandbox&seed=${this.session.race.seed}${rules}&pos=${pos}`;
+        const url = `${window.location.origin}${import.meta.env.BASE_URL}?sandbox&seed=${this.session.race.seed}&pos=${pos}`;
         void this.copyText(url, 'Copied the sandbox link (open it, then Quick race).');
         break;
       }

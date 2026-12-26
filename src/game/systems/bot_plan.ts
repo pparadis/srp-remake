@@ -9,35 +9,21 @@ import type { LaneTable } from './lane_trade_off';
 import type { Personality } from './bot_style';
 import { trackFwd, type TrackIndex } from './track_index';
 
-// 32 psi everywhere costs nothing extra; compound and wing are the real choice (see bestSetup).
+// The pressures change nothing; compound, wing and fuel load are the real choice (see bestSetup).
 const NEUTRAL_PSI = { fl: 32, fr: 32, rl: 32, rr: 32 } as const;
-// Every compound and wing level a car can run, in the order bestSetup breaks ties (the plain one first).
-export const SETUP_CHOICES: readonly CarSetup[] = (['hard', 'soft'] as const).flatMap((compound) =>
-  (['medium', 'low', 'high'] as const).map((wing) => ({ compound, psi: { ...NEUTRAL_PSI }, wing }))
-);
-// v3 adds the medium compound and the fuel load: every grid load, the lightest first (a tie in moves goes to the
-// lighter car: fuel above 70 costs a point of pace, and a tank nobody empties is only weight).
+// Every grid load, the lightest first (a tie in moves goes to the lighter car: fuel above 70 costs a point of pace, and
+// a tank nobody empties is only weight).
 const FUEL_LOADS = Array.from(
   { length: (100 - FUEL_LOAD_MIN) / FUEL_LOAD_STEP + 1 },
   (_item, i) => FUEL_LOAD_MIN + i * FUEL_LOAD_STEP
 );
-export const SETUP_CHOICES_V3: readonly CarSetup[] = (['medium', 'hard', 'soft'] as const).flatMap(
+// Every setup a bot picks from, in the order bestSetup breaks ties.
+const SETUP_CHOICES: readonly CarSetup[] = (['medium', 'hard', 'soft'] as const).flatMap(
   (compound) =>
     (['medium', 'low', 'high'] as const).flatMap((wing) =>
       FUEL_LOADS.map((fuelLoad) => ({ compound, psi: { ...NEUTRAL_PSI }, wing, fuelLoad }))
     )
 );
-
-// v3's resource model: wear by move size and a fuel load. The bots' pace plan only exists there; v1 and v2 keep the
-// closed-form projection they were tuned on.
-function sized(resources: ResourceRules): boolean {
-  return resources.features.fuelLoad;
-}
-
-/** The setups a bot picks from on this version's rules. */
-export function setupChoicesOf(resources: ResourceRules): readonly CarSetup[] {
-  return sized(resources) ? SETUP_CHOICES_V3 : SETUP_CHOICES;
-}
 
 // A pit stop costs about this many cells of racing: the lost turn plus the slow single-step pit
 // lane (entry, box, exit use several moves that each cover 1-5 cells instead of ~8). The lap is
@@ -101,9 +87,8 @@ export function buildPlanContext(
 }
 
 /**
- * Wear per cell of progress. From v6 (#268) the plan counts the middle lane's tire (a mixed race: the lane-1 cost the
- * v4 plan ignored, less what the outside saves) and fuel at 1 (the tank's margin covers the longer outside laps); a
- * `lane` asks for that lane's own tire and fuel, as the stint readout does.
+ * Wear per cell of progress (#268). The plan counts the middle lane's tire (a mixed race) and fuel at 1 (the tank's
+ * margin covers the longer outside laps); a `lane` asks for that lane's own tire and fuel, as the stint readout does.
  */
 export function wearPerCell(
   setup: CarSetup,
@@ -112,9 +97,8 @@ export function wearPerCell(
 ): { tire: number; fuel: number } {
   const { aeroTire, aeroFuel } = setupFactors(setup);
   const { tireRate, fuelRate } = resources.wearRates(setup);
-  const wear = resources.laneWear;
-  const tireLane = wear ? wear.tire[lane ?? 'middle'] : 1;
-  const fuelLane = wear && lane ? wear.fuel[lane] : 1;
+  const tireLane = resources.laneWear.tire[lane ?? 'middle'];
+  const fuelLane = lane ? resources.laneWear.fuel[lane] : 1;
   return { tire: tireRate * aeroTire * tireLane, fuel: fuelRate * aeroFuel * fuelLane };
 }
 
@@ -150,8 +134,7 @@ function cycleFactor(budget: number, resources: ResourceRules): { tire: number; 
   return factor;
 }
 
-// Per-cell wear averaged over the moves of a cycle at this car's budget: the pace it mostly runs at. The same as
-// wearPerCell where the size of a move changes nothing (v1 and v2).
+// Per-cell wear averaged over the moves of a cycle at this car's budget: the pace it mostly runs at.
 export function expectedWearPerCell(
   car: Wearing,
   resources: ResourceRules,
@@ -175,7 +158,7 @@ export function cellsUntilEmpty(
   return Math.min(tire / wear.tire, fuel / wear.fuel) * safety;
 }
 
-// Wear of the 8 -> 7 steps of a lap is not modelled (nor, before v6, the lane factors); the pace plan keeps this much in hand.
+// Wear of the 8 -> 7 steps of a lap is not modelled; the pace plan keeps this much in hand.
 const PACE_MARGIN = 1.02;
 // Nothing below a 7 wears less per cell, so a car that cannot finish at 7 cannot finish by slowing down more.
 const SLOWEST_SIZE = 7;
@@ -207,14 +190,16 @@ export function sustainableSize(
 // the stop timing is weighed with; this is what a whole race on a setup is projected with.
 const PIT_STOP_MOVES = 8;
 
-// v3: the moves a car takes to cover `cells` by playing the pace plan, cycle by cycle. Each move is the largest size
-// the cycle budget, the cap and sustainableSize allow; a car that cannot reach the flag runs flat out and stops once
-// its next move would empty it (PIT_STOP_MOVES, then the tires are fresh and the tank is topped up to the load).
-function playedMoves(
+/**
+ * The moves a car takes to cover `cells` by playing the pace plan, cycle by cycle. Each move is the largest size the
+ * cycle budget, the cap and sustainableSize allow; a car that cannot reach the flag runs flat out and stops once its next
+ * move would empty it (PIT_STOP_MOVES, then the tires are fresh and the tank is topped up to the load).
+ */
+export function projectedMoves(
   setup: CarSetup,
   cells: number,
   resources: ResourceRules,
-  carFuel: number
+  carFuel = 0
 ): number {
   const car = servicedCar({ tire: 0, fuel: carFuel, setup }, setup, resources);
   const base = wearPerCell(setup, resources);
@@ -257,31 +242,9 @@ function playedMoves(
 // Too close to the flag for a stop to pay: the bots' pit lane costs more than a few cells of crawling.
 const STOP_MIN_CELLS = 14;
 
-// Moves a fresh car on `setup` needs to cover `cells`: it either crawls the part past its tires and tank at the
-// empty-resource speed, or stops (as often as it takes) and loses PIT_STOP_MOVES per stop.
-export function projectedMoves(
-  setup: CarSetup,
-  cells: number,
-  resources: ResourceRules,
-  carFuel = 0
-): number {
-  if (sized(resources)) return playedMoves(setup, cells, resources, carFuel);
-  const pace = Math.min(
-    resources.cycleBudget({ tire: 100, fuel: 100, setup }) / MOVE_CYCLE.moves,
-    resources.moveCap({ tire: 100, fuel: 100, setup })
-  );
-  const untilEmpty = cellsUntilEmpty(100, 100, setup, resources);
-  const crawl =
-    Math.min(cells, untilEmpty) / pace +
-    Math.max(0, cells - untilEmpty) / resources.moveCap({ tire: 0, fuel: 0, setup });
-  const stops = Math.max(0, Math.ceil(cells / untilEmpty) - 1);
-  const stopping = cells / pace + stops * PIT_STOP_MOVES;
-  return Math.min(crawl, stopping);
-}
-
 // The compound and wing level that finish `cells` of racing soonest from fresh tires and a full tank.
 // Short races want soft and Low wing, a stint that just fits wants High wing to skip a stop.
-// The search plays a race per choice (117 in v3) and the Hard bot asks it for every rival of every candidate: answers
+// The search plays a race per choice (117 of them) and the Hard bot asks it for every rival of every candidate: answers
 // are kept per rules object (one per race length) and per whole cell and whole fuel.
 const bestSetups = new WeakMap<ResourceRules, Map<string, CarSetup>>();
 
@@ -298,10 +261,9 @@ export function bestSetup(cells: number, resources: ResourceRules, carFuel = 0):
 }
 
 function searchBestSetup(cells: number, resources: ResourceRules, carFuel: number): CarSetup {
-  const choices = setupChoicesOf(resources);
-  let best = must(choices[0], 'setup choice');
+  let best = must(SETUP_CHOICES[0], 'setup choice');
   let bestMoves = projectedMoves(best, cells, resources, carFuel);
-  for (const choice of choices.slice(1)) {
+  for (const choice of SETUP_CHOICES.slice(1)) {
     const moves = projectedMoves(choice, cells, resources, carFuel);
     if (moves < bestMoves - 1e-9) {
       best = choice;
@@ -398,14 +360,12 @@ export function resourceWeights(
 }
 
 /**
- * The largest move size this car should play now (v3): the one it can keep up to the flag. A car that cannot finish
- * even at 7 and can still stop runs flat out to the stop; one that cannot stop saves what it has. Where the size of
- * a move changes nothing (v1 and v2) it is the car's cap, so nothing is penalised.
+ * The largest move size this car should play now: the one it can keep up to the flag. A car that cannot finish even at 7
+ * and can still stop runs flat out to the stop; one that cannot stop saves what it has.
  */
 export function sustainablePace(car: Car, cell: TrackCell, plan: BotPlanContext): number {
   const { resources } = plan;
   const cap = resources.moveCap(car);
-  if (!sized(resources)) return cap;
   const remaining = plan.raceLaps * plan.spineLen - progressOf(car, cell, plan);
   if (remaining <= 0) return cap;
   const size = sustainableSize(car, remaining, resources, plan.style?.paceReserve ?? 0);

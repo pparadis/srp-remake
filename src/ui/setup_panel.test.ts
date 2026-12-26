@@ -19,13 +19,13 @@ function open(panel: SetupPanel, extra: Partial<SetupPanelOptions> = {}) {
   panel.open({
     setup: SETUP,
     stints: () => ({
-      hard: { cells: 100, laps: 6.1, moves: 25 },
-      medium: { cells: 80, laps: 4.8, moves: 18 },
-      soft: { cells: 70, laps: 4.3, moves: 15 }
+      hard: { cells: 100, moves: 25, lapsInside: 5.7, lapsOutside: 6.4 },
+      medium: { cells: 80, moves: 18, lapsInside: 4.5, lapsOutside: 5.1 },
+      soft: { cells: 70, moves: 15, lapsInside: 4, lapsOutside: 4.6 }
     }),
     pace: (s) => (s.wing === 'low' ? 41 : 38),
-    features: { medium: true, fuelLoad: true, psi: true },
     fuelNote: (s) => `load ${s.fuelLoad}`,
+    suggest: () => SETUP,
     onConfirm,
     onCancel,
     ...extra
@@ -44,11 +44,10 @@ describe('SetupPanel', () => {
     expect(panel.isActive()).toBe(false);
     open(panel);
     expect(panel.isActive()).toBe(true);
-    expect(el('setup-psi').textContent).toBe('22/22/22/22');
     expect(el('setup-wing').textContent).toBe('medium (pace 38)');
     expect(el('setup-fuel').textContent).toBe('95%');
     expect(el('setup-stint-medium').textContent).toContain('> medium');
-    expect(el('setup-stint-medium').textContent).toContain('4.8 laps');
+    expect(el('setup-stint-medium').textContent).toContain('4.5 laps inside');
   });
 
   it('edits a copy and hands it back on Confirm, leaving the original alone', () => {
@@ -56,14 +55,13 @@ describe('SetupPanel', () => {
     click('setup-compound-soft');
     click('setup-wing-minus');
     click('setup-fuel-minus');
-    click('setup-psi-plus');
     expect(el('setup-wing').textContent).toBe('low (pace 41)');
     expect(el('setup-fuel').textContent).toBe('90%');
     click('setup-confirm');
     expect(onConfirm).toHaveBeenCalledWith({
       compound: 'soft',
       fuelLoad: 90,
-      psi: { fl: 23, fr: 23, rl: 23, rr: 23 },
+      psi: { fl: 22, fr: 22, rl: 22, rr: 22 },
       wing: 'low'
     });
     expect(SETUP.wing).toBe('medium');
@@ -78,15 +76,6 @@ describe('SetupPanel', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(onCancel).toHaveBeenCalledTimes(2);
     expect(onConfirm).not.toHaveBeenCalled();
-  });
-
-  it('hides what the rules do not offer: no medium, no fuel row, no Suggested', () => {
-    open(panel, { features: { medium: false, fuelLoad: false, psi: false } });
-    expect(el('setup-psi-row').hidden).toBe(true);
-    expect(el('setup-compound-medium').hidden).toBe(true);
-    expect(el('setup-stint-medium').hidden).toBe(true);
-    expect(el('setup-fuel-row').hidden).toBe(true);
-    expect(el('setup-suggest').hidden).toBe(true);
   });
 
   it('close hides it, and destroy removes it', () => {

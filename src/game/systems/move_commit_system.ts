@@ -48,7 +48,7 @@ export function applyMove(
   if (targetCell.laneIndex !== PIT_LANE) {
     car.pitServiced = false;
   }
-  // Costs are whole numbers in v1 and v2 and tenths in v3: rounding keeps the subtraction free of float dust.
+  // Costs are tenths: rounding keeps the subtraction free of float dust.
   car.tire = clamp01to100(roundWear(car.tire - info.tireCost));
   car.fuel = clamp01to100(roundWear(car.fuel - info.fuelCost));
   recordMove(car.moveCycle, moveSpend);

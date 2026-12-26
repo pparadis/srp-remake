@@ -8,14 +8,14 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { DEFAULT_MAX_LOBBIES, loadConfig, type BackendConfig } from './config.js';
 import { deviceHash, mintDeviceToken, verifyDeviceToken } from './device_token.js';
-import { LobbyError, LobbyStore, raceRulesVersion, toPublicLobby } from './lobby_store.js';
+import { LobbyError, LobbyStore, toPublicLobby } from './lobby_store.js';
 import { createRaceStore, type RaceStore } from './race_store.js';
 import { createRealtime, seatOf, type LobbySocket } from './realtime.js';
 import { getRaceContext } from './tracks.js';
 import { must } from '../../src/game/must';
 import { MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from '../../src/game/race/limits';
 import { replayEnd, type RaceLog } from '../../src/game/race/race_log';
-import { RULES_VERSIONS } from '../../src/game/rules/ids';
+import { OTHER_RULES_MESSAGE, RULES_ID } from '../../src/game/rules/rules_id';
 import { MAX_SEED } from '../../src/game/systems/bot_style';
 import {
   forfeitUnfinished,
@@ -112,23 +112,19 @@ function playerTokenOf(request: BearerRequest, fromBodyOrQuery: string | undefin
   return token;
 }
 
-// The rules versions a page can draw (#311). It holds its own copy of the rules, so one that lacks this server's breaks
-// on the first race state.
-const pageRulesSchema = z.array(z.string().max(16)).max(20).optional();
+const rulesIdSchema = z.string().max(32);
 
-// A page that sends no list was loaded before v6; a browser always sends `Origin` here, a script (which draws nothing)
-// does not. 426 and not 409: on a 409 such a page forgets the championship it was resuming.
-function requirePageRules(origin: string | undefined, rules: string[] | undefined): void {
-  if (rules ? rules.includes(raceRulesVersion()) : origin === undefined) return;
-  throw new LobbyError(
-    426,
-    'the game was updated. Reload the page to play online (if this stays, try again in a few minutes)'
-  );
+// A page draws the race with its own copy of the rules, so it must play this server's (#311). One that names no rules was
+// loaded before pages did; a browser always sends `Origin` here, a script (which draws nothing) does not. 426 and not
+// 409: on a 409 such a page forgets the championship it was resuming.
+function requirePageRules(origin: string | undefined, rulesId: string | undefined): void {
+  if (rulesId === undefined ? origin === undefined : rulesId === RULES_ID) return;
+  throw new LobbyError(426, OTHER_RULES_MESSAGE);
 }
 
 const createLobbySchema = z.object({
   name: playerNameSchema,
-  rules: pageRulesSchema,
+  rulesId: rulesIdSchema.optional(),
   settings: lobbySettingsPatchSchema.optional(),
   // A championship kept by the race store (#273): the lobby carries on from its next race.
   resumeSeasonId: z.string().min(1).max(64).optional()
@@ -136,7 +132,7 @@ const createLobbySchema = z.object({
 
 const joinLobbySchema = z.object({
   name: playerNameSchema.optional(),
-  rules: pageRulesSchema,
+  rulesId: rulesIdSchema.optional(),
   playerToken: optionalPlayerTokenSchema
 });
 
@@ -164,7 +160,6 @@ const forceSkipSchema = z.object({
 });
 
 // Shape only; the race engine enforces the PSI limits and every game rule.
-// `medium` and `fuelLoad` exist from rules v3 on; the engine refuses them on older rules.
 const carSetupSchema = z.object({
   compound: z.enum(['soft', 'medium', 'hard']),
   psi: z.object({ fl: z.number(), fr: z.number(), rl: z.number(), rr: z.number() }),
@@ -206,7 +201,7 @@ const raceLogSchema = z.object({
     .max(11),
   raceLaps: z.number().int().min(1).max(MAX_RACE_LAPS),
   seed: z.number().int().min(0).max(MAX_SEED),
-  rulesVersion: z.enum(RULES_VERSIONS),
+  rulesVersion: rulesIdSchema,
   // A season's reversed grid (#273); createRace refuses one that is not a permutation of the seats.
   grid: z.array(z.number().int().min(0).max(10)).max(11).optional(),
   actions: z.array(turnActionSchema).max(MAX_LOGGED_ACTIONS)
@@ -411,7 +406,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   }
 
   // A stored championship to carry on (#273): checked like anything the database gives back, a race that was running when
-  // the last lobby went counts as a forfeit, and one that is over, or on rules that are gone, is refused.
+  // the last lobby went counts as a forfeit, and one that is over is refused.
   async function loadSeasonToResume(id: string): Promise<Season> {
     let stored: unknown;
     try {
@@ -420,9 +415,6 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
       throw new LobbyError(503, 'Championships are not available right now.');
     }
     const parsed = parseSeason(stored);
-    if (parsed === 'retired') {
-      throw new LobbyError(409, 'That championship used rules that are no longer available.');
-    }
     if (!parsed) throw new LobbyError(404, 'Championship not found.');
     const season = forfeitUnfinished(parsed);
     if (isSeasonFinished(season)) throw new LobbyError(409, 'That championship is over.');
@@ -432,12 +424,13 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   app.get('/health', async () => ({
     ok: true,
     lobbies: lobbyStore.count(),
-    sha: config.GIT_SHA ?? 'unknown'
+    sha: config.GIT_SHA ?? 'unknown',
+    rulesId: RULES_ID
   }));
 
   app.post(`${API_V1_PREFIX}/lobbies`, { config: limit(10) }, async (request, reply) => {
     const body = createLobbySchema.parse(request.body);
-    requirePageRules(request.headers.origin, body.rules);
+    requirePageRules(request.headers.origin, body.rulesId);
     const resume = body.resumeSeasonId ? await loadSeasonToResume(body.resumeSeasonId) : undefined;
     // Two lobbies on one championship would overwrite each other, and a race still running there is not a forfeit. Asked
     // here, with no await before the lobby is made: two requests that both waited for the database cannot both pass.
@@ -506,7 +499,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   app.post(`${API_V1_PREFIX}/lobbies/:lobbyId/join`, { config: limit(30) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
     const body = joinLobbySchema.parse(request.body);
-    requirePageRules(request.headers.origin, body.rules);
+    requirePageRules(request.headers.origin, body.rulesId);
     // A reconnect carries its token, a new player none; too long a token is refused like any other field.
     const { lobby, player, isReconnect } = lobbyStore.joinLobby(
       params.lobbyId,
@@ -547,6 +540,12 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     async (request, reply) => {
       const device = deviceOf(request);
       const body = uploadRaceSchema.parse(request.body);
+      if (body.log.rulesVersion !== RULES_ID) {
+        throw new LobbyError(
+          426,
+          'This race was played under other rules than the current ones, so it cannot be added to the history.'
+        );
+      }
       const ctx = getRaceContext(body.trackId);
       if (!ctx) throw new LobbyError(400, `Unknown track ${body.trackId}.`);
       // zod's optional is `T | undefined`, the engine's seat is `T` or absent

@@ -9,7 +9,7 @@ import {
   decideBotAction
 } from './game/race/race_engine';
 import { logAction, startRaceLog } from './game/race/race_log';
-import { DEFAULT_RULES_VERSION } from './game/rules/ids';
+import { OTHER_RULES_MESSAGE } from './game/rules/rules_id';
 import { newSeason, recordResult } from './game/season';
 import { rememberOnlineSeason } from './ui/season_store';
 import { NO_WEBGL_MESSAGE } from './ui/webgl_support';
@@ -445,7 +445,6 @@ describe('main multiplayer screens', () => {
       expect(byId<HTMLSelectElement>('lobbyBotLevel').value).toBe('normal');
       expect(byId('lobbyBotLevelField').hidden).toBe(true); // botCars is 0
       expect(document.querySelector('[data-testid="lobby-bot-level"]')).not.toBeNull();
-      expect(byId('lobbyRulesField').hidden).toBe(true); // an online race plays the server's rules, v1 is not offered (#118)
     });
 
     it('lets the host pick the bot level and sends it with the other settings', async () => {
@@ -531,7 +530,7 @@ describe('main multiplayer screens', () => {
   describe('resuming an online championship (#273)', () => {
     const remember = () =>
       rememberOnlineSeason(
-        newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'season-1'),
+        newSeason(5, 1, 'normal', 1000, 2, 'season-1'),
         'Race 2 of 4 · Oval, 3 laps'
       );
 
@@ -563,7 +562,19 @@ describe('main multiplayer screens', () => {
       expect(document.body.dataset.screen).toBe('home');
     });
 
-    it('forgets it when the server no longer has it, or it is finished or retired', async () => {
+    it('keeps the card when the server has other rules by now, and says to reload (#311)', async () => {
+      remember();
+      createLobbyMock.mockRejectedValueOnce(
+        new MockBackendApiError(426, { error: OTHER_RULES_MESSAGE })
+      );
+      await import('./main');
+      byId('homeOnlineSeasonBtn').click();
+      await vi.waitFor(() => expect(byId('homeNotice').textContent).toContain('Reload the page'));
+      expect(byId('homeOnlineSeason').hidden).toBe(false);
+      expect(document.body.dataset.screen).toBe('home');
+    });
+
+    it('forgets it when the server no longer has it, or it is finished', async () => {
       remember();
       createLobbyMock.mockRejectedValueOnce(new MockBackendApiError(404, { error: 'not_found' }));
       await import('./main');
@@ -631,7 +642,7 @@ describe('main multiplayer screens', () => {
       const seasonLobby = (lobbyId: string) => {
         const lobby = makeLobby(lobbyId);
         const season = recordResult(
-          newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'season-1'),
+          newSeason(5, 1, 'normal', 1000, 2, 'season-1'),
           0,
           [2, 1, 3],
           null
@@ -736,7 +747,7 @@ describe('main multiplayer screens', () => {
           { isBot: false, ownerId: 'guest-player-id' }
         ];
         const state = createRace(ctx, seats, 5, 0);
-        const log = startRaceLog(seats, 5, 0, DEFAULT_RULES_VERSION);
+        const log = startRaceLog(seats, 5, 0);
         for (let i = 0; i < 8; i += 1) {
           const action = decideBotAction(ctx, state, 'autopilot').action;
           applyAction(ctx, state, action);

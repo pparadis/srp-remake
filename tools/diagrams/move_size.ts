@@ -1,6 +1,6 @@
-// Diagram: the size of a move is a resource decision (docs/movement-spec.md, "Resources (rules v3)"). One soft-tyre car
+// Diagram: the size of a move is a resource decision (docs/movement-spec.md, "Resources"). One soft-tyre car
 // (cap 9) on an empty lane 1 and its 7, 8 and 9 point targets: the fuel and the tire each costs come from
-// `computeTargets` on the default rules, so a change of the factors changes the picture.
+// `computeTargets`, so a change of the factors changes the picture.
 import type { RaceContext } from '../../src/game/race/race_engine';
 import { priceBar, SEGMENT_COLORS } from './price_bar';
 import { offeredFrom, positionOf } from './scenario';

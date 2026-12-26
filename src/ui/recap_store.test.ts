@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
+import { RULES_ID } from '../game/rules/rules_id';
 import type { RaceLog } from '../game/race/race_log';
 import {
   SAVED_RACES_KEY,
@@ -15,7 +15,7 @@ const log: RaceLog = {
   seats: [{ isBot: false, ownerId: 'P1' }],
   raceLaps: 1,
   seed: 0,
-  rulesVersion: DEFAULT_RULES_VERSION,
+  rulesVersion: RULES_ID,
   actions: []
 };
 const race = (id: string): SavedRace => ({

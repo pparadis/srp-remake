@@ -1012,78 +1012,6 @@ describe('computeValidTargets', () => {
     expect(target?.distance).toBe(2);
     expect(target?.moveSpend).toBe(2);
   });
-
-  it('applies lane cost factors for tire and fuel [lane-factors]', () => {
-    const track: TrackData = {
-      trackId: 'cost-test',
-      zones: 2,
-      lanes: 4,
-      cells: [
-        {
-          id: 'A0',
-          zoneIndex: 1,
-          laneIndex: 1,
-          forwardIndex: 0,
-          pos: { x: 0, y: 0 },
-          next: ['B0']
-        },
-        {
-          id: 'A1',
-          zoneIndex: 1,
-          laneIndex: 2,
-          forwardIndex: 0,
-          pos: { x: 0, y: 1 },
-          next: ['B1']
-        },
-        {
-          id: 'A2',
-          zoneIndex: 1,
-          laneIndex: 3,
-          forwardIndex: 0,
-          pos: { x: 0, y: 2 },
-          next: ['B2']
-        },
-        {
-          id: 'B0',
-          zoneIndex: 2,
-          laneIndex: 1,
-          forwardIndex: 1,
-          pos: { x: 1, y: 0 },
-          next: ['A0']
-        },
-        {
-          id: 'B1',
-          zoneIndex: 2,
-          laneIndex: 2,
-          forwardIndex: 1,
-          pos: { x: 1, y: 1 },
-          next: ['A1']
-        },
-        { id: 'B2', zoneIndex: 2, laneIndex: 3, forwardIndex: 1, pos: { x: 1, y: 2 }, next: ['A2'] }
-      ]
-    };
-    const costs = {
-      tireRate: 100,
-      fuelRate: 100,
-      setup: {
-        compound: 'soft' as const,
-        psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
-        wing: 'medium' as const
-      }
-    };
-    const targets0 = computeValidTargets(buildTrackIndex(track), 'A0', new Set(), 1, {}, costs);
-    const targets1 = computeValidTargets(buildTrackIndex(track), 'A1', new Set(), 1, {}, costs);
-    const targets2 = computeValidTargets(buildTrackIndex(track), 'A2', new Set(), 1, {}, costs);
-    const inner = targets0.get('B0');
-    const middle = targets1.get('B1');
-    const outer = targets2.get('B2');
-    expect(Boolean(inner && middle && outer)).toBe(true);
-    if (!inner || !middle || !outer) return;
-    expect(inner.tireCost).toBeGreaterThan(middle.tireCost);
-    expect(middle.tireCost).toBeGreaterThan(outer.tireCost);
-    expect(inner.fuelCost).toBeLessThan(middle.fuelCost);
-    expect(middle.fuelCost).toBeLessThan(outer.fuelCost);
-  });
 });
 
 describe('computeSqueezeTargets (boxed in) [squeeze]', () => {
@@ -1273,25 +1201,25 @@ describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
   it('wears less on a move that starts in the tow: fuel x0.8, tire x0.9', () => {
     const plain = targets('Z05_L1_00', []).get('Z06_L1_00')!;
     const drafted = targets('Z05_L1_00', [], { drafted: true }).get('Z06_L1_00')!;
-    // 20 a cell, lane 1 (tires x1.05, fuel x0.98), a 1-point move (tires x0.9, fuel x0.85), kept to 0.1
-    expect(plain).toMatchObject({ tireCost: 18.9, fuelCost: 16.7 });
+    // 20 a cell, lane 1 (tires x1.05), a 1-point move (tires x0.9, fuel x0.85), kept to 0.1
+    expect(plain).toMatchObject({ tireCost: 18.9, fuelCost: 17 });
     expect(plain.drafted).toBeUndefined();
-    expect(drafted).toMatchObject({ tireCost: 17, fuelCost: 13.3, drafted: true });
+    expect(drafted).toMatchObject({ tireCost: 17, fuelCost: 13.6, drafted: true });
   });
 
   it('does not look at the cars now: a car right behind another is not discounted unless it ended its move there', () => {
     expect(targets('Z05_L1_00', ['Z07_L1_00']).get('Z06_L1_00')).toMatchObject({
       tireCost: 18.9,
-      fuelCost: 16.7
+      fuelCost: 17
     });
     expect(targets('Z05_L1_00', ['Z20_L3_00'], { drafted: true }).get('Z06_L1_00')).toMatchObject({
       tireCost: 17,
-      fuelCost: 13.3,
+      fuelCost: 13.6,
       drafted: true
     });
   });
 
-  it('prices wear by the move points spent: a 9 burns more per cell than an 8, a 7 less (v3)', () => {
+  it('prices wear by the move points spent: a 9 burns more per cell than an 8, a 7 less', () => {
     const perCell = (cell: string) => {
       const t = targets('Z05_L1_00', []).get(cell)!;
       return { size: t.moveSpend, fuel: t.fuelCost / t.distance, tire: t.tireCost / t.distance };
@@ -1419,19 +1347,14 @@ describe('pit lane passing (#249) [pit-lane-passing]', () => {
   const index = buildTrackIndex(oval32);
   // The jam of #249: car 4 in box Z02, car 8 on the line Z01, car 2 on the entry Z56.
   const jam = new Set(['Z56_L0_00', 'Z01_L0_00', 'Z02_L0_00']);
-  const from = (cell: string, passing: boolean, max = 4) =>
-    computeValidTargets(index, cell, jam, max, { pitLanePassing: passing }, pitCosts);
-
-  it('is stuck without passing', () => {
-    expect(from('Z01_L0_00', false).size).toBe(0);
-  });
+  const from = (cell: string) => computeValidTargets(index, cell, jam, 4, {}, pitCosts);
 
   it('jumps past an occupied box to a free one', () => {
-    expect([...from('Z01_L0_00', true).keys()]).toEqual(['Z03_L0_00']);
+    expect([...from('Z01_L0_00').keys()]).toEqual(['Z03_L0_00']);
   });
 
   it('takes the first free cell past the cars in front: the walk wears, the pit lane costs 1', () => {
-    const targets = from('Z56_L0_00', true);
+    const targets = from('Z56_L0_00');
     expect([...targets.keys()]).toEqual(['Z03_L0_00']);
     expect(targets.get('Z03_L0_00')).toMatchObject({ distance: 3, moveSpend: 1 });
   });

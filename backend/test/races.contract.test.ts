@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
 import track from '../../public/tracks/oval16_3lanes.json';
 import {
@@ -25,7 +24,7 @@ function soloLog(laps = 2, seed = 4): RaceLog {
     { isBot: true, ownerId: 'BOT1', botLevel: 'normal' }
   ];
   const state = createRace(ctx, seats, laps, seed);
-  const log = startRaceLog(seats, laps, seed, DEFAULT_RULES_VERSION);
+  const log = startRaceLog(seats, laps, seed);
   while (state.winnerCarId === null) {
     const car = state.cars[state.turn.order[state.turn.index]! - 1]!;
     const action = decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action;
@@ -60,12 +59,16 @@ async function start(
   return { app, raceStore, upload, mint };
 }
 
-test('a race on retired rules (v2) is refused, and an old row still lists and downloads (#254)', async (t) => {
+test('a race played under other rules is refused (426), and an old row still lists and downloads (#254, #311)', async (t) => {
   const store = new MemoryRaceStore();
   const { app, upload } = await start(t, store);
-  assert.equal((await upload({ log: { ...soloLog(), rulesVersion: 'v2' } })).statusCode, 400);
-  // a row stored before the retirement: the history still gives it, the page decides it cannot replay it
-  const old = { ...soloLog(), rulesVersion: 'v2' } as unknown as RaceLog;
+  for (const rulesVersion of ['v2', '2020-01-01']) {
+    const refused = await upload({ log: { ...soloLog(), rulesVersion } });
+    assert.equal(refused.statusCode, 426);
+    assert.match((refused.json() as { error: string }).error, /other rules/);
+  }
+  // a row stored before the rules changed: the history still gives it, the page decides it cannot replay it
+  const old: RaceLog = { ...soloLog(), rulesVersion: 'v2' };
   const { id } = await store.insert({
     source: 'online',
     trackId: 'oval16_3lanes',
@@ -129,7 +132,7 @@ test('a log the engine refuses, an unfinished race or an unknown track is turned
     400
   );
   assert.equal((await upload({ trackId: 'nowhere', log })).statusCode, 400);
-  // a log from other rules does not replay on this one
+  // a log from another seed does not replay
   assert.equal((await upload({ log: { ...log, seed: log.seed + 1 } })).statusCode, 400);
 });
 
@@ -137,7 +140,7 @@ test('malformed or oversized uploads are refused before any replay', async (t) =
   const { upload } = await start(t);
   const log = soloLog();
   assert.equal((await upload({})).statusCode, 400);
-  assert.equal((await upload({ log: { ...log, rulesVersion: 'v9' } })).statusCode, 400);
+  assert.equal((await upload({ log: { ...log, rulesVersion: 'x'.repeat(33) } })).statusCode, 400);
   assert.equal((await upload({ log: { ...log, raceLaps: 500 } })).statusCode, 400);
   const many = Array.from({ length: 2001 }, () => ({ type: 'skip' }));
   assert.equal((await upload({ log: { ...log, actions: many } })).statusCode, 400);
@@ -336,8 +339,8 @@ test('a season race (#273): a log with bot styles and a reversed grid is accepte
     { isBot: true, ownerId: 'BOT2', botLevel: 'normal', style: 'steady' }
   ];
   const grid = [2, 1, 0];
-  const state = createRace(ctx, seats, 2, 9, DEFAULT_RULES_VERSION, grid);
-  const log = startRaceLog(seats, 2, 9, DEFAULT_RULES_VERSION, grid);
+  const state = createRace(ctx, seats, 2, 9, grid);
+  const log = startRaceLog(seats, 2, 9, grid);
   while (state.winnerCarId === null) {
     const car = state.cars[state.turn.order[state.turn.index]! - 1]!;
     const action = decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action;

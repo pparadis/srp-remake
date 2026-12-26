@@ -133,14 +133,9 @@ Authoritative match state should include:
   each bot's personality, every car's grid slot (so a human is not always on pole) and the play order (pole sitter
   first). `carId = seatIndex + 1` still; `activeSeatIndex` is the seat of the car to play. The same seed gives the
   same race. See `docs/bot-system.md`.
-- `turnOrder` (#138): the car ids in the order they play this round. The server is the authority: from v4 it is
+- `turnOrder` (#138): the car ids in the order they play this round. The server is the authority: it is
   re-sorted by the standings every round, so the client takes it from the state (a server that predates the field
   plays the seed's grid order, `turnOrderOf`).
-- `rulesVersion` (#148): the movement and resource rules the race plays (`v3`, `v4`, `v6`; a race of the retired `v1`, `v2` or `v5` keeps its row in the history but no longer replays, #254). Every race on a server plays
-  the engine's default, or the `RULES_VERSION` env when it names a version (tests, trying a draft). The client builds its
-  engine state with it, so the race offers the medium compound and the fuel load (`fuelLoad` on the setup) and prices
-  wear by move size. A client that predates the field
-  plays the default.
 - `revision` integer incremented after each accepted action.
 
 ## Network Protocol
@@ -156,12 +151,14 @@ the query of the two `GET`s. The header wins when both are sent. Those fields go
 
 REST:
 
-- `GET /health` (also used by the client to wake a sleeping server).
-- `POST /lobbies` `{ name, rules?, settings? }` creates a lobby (`201`, returns `playerId` + `playerToken`). `rules` is
-  the list of rules versions the page can draw, here and on `/join`: `426` when it lacks the one this server plays, or
-  when a browser sends no list (a page loaded before v6, #311), so a page never enters a race it cannot draw.
+- `GET /health` (also used by the client to wake a sleeping server). `rulesId` in the answer is the rules the server plays:
+  the page reads it before it creates or joins a lobby and stops with "reload the page" when it is not its own (#311).
+- `POST /lobbies` `{ name, rulesId?, settings? }` creates a lobby (`201`, returns `playerId` + `playerToken`). `rulesId` is
+  the rules the page was built with, here and on `/join`: `426` when they are not this server's, or
+  when a browser sends none (a page loaded before the check existed), so a page never enters a race it cannot draw.
+  `POST /races` answers `426` in the same way to a race played under other rules.
 - `GET /lobbies/:lobbyId` reads the lobby (`401` for a bad token, `404` unknown lobby).
-- `POST /lobbies/:lobbyId/join` `{ name?, rules? }` joins; with the bearer token it rejoins as that player.
+- `POST /lobbies/:lobbyId/join` `{ name?, rulesId? }` joins; with the bearer token it rejoins as that player.
 - `PATCH /lobbies/:lobbyId/settings` `{ settings }` (host, while `WAITING`).
 - `POST /lobbies/:lobbyId/start` (host, no body).
 - `POST /lobbies/:lobbyId/reset` (host, play again, no body).

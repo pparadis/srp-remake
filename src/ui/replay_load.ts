@@ -1,6 +1,6 @@
 import { activeSeatIndex, createRaceContext, type RaceState } from '../game/race/race_engine';
 import { replayRace } from '../game/race/race_log';
-import { replayBlock } from '../game/rules/ids';
+import { replayBlock } from '../game/rules/rules_id';
 import { raceRecap, type RaceRecap } from '../game/systems/race_recap';
 import type { PublicLobby, PublicRaceState } from '../net/backend_api';
 import { parseTrack } from '../validation/track_schema';
@@ -28,7 +28,6 @@ function publicRace(states: RaceState[], index: number, saved: SavedRace): Publi
     turnOrder: state.turn.order,
     winnerCarId: state.winnerCarId,
     seed: state.seed,
-    ...(state.rulesVersion ? { rulesVersion: state.rulesVersion } : {}),
     cars: state.cars.map((car) => ({
       ...car,
       seatIndex: car.carId - 1,

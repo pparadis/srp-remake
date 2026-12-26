@@ -1,6 +1,5 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import { mountSeasonPage } from './season_page';
 import { newSeason, recordResult, type Season } from '../game/season';
 
@@ -11,7 +10,7 @@ function page(hasRecap: (id: string) => boolean = () => true) {
   return { root, onOpenRecap, ...mounted };
 }
 
-const open = () => newSeason(7, 3, 'normal', DEFAULT_RULES_VERSION, 1);
+const open = () => newSeason(7, 3, 'normal', 1);
 
 describe('the championship page (#273)', () => {
   it('lists the drivers by points with a column per race', () => {

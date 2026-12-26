@@ -1,4 +1,4 @@
-import type { RulesVersion } from '../rules/ids';
+import { RULES_ID } from '../rules/rules_id';
 import {
   applyAction,
   createRace,
@@ -18,25 +18,25 @@ export interface RaceLog {
   seats: RaceSeat[];
   raceLaps: number;
   seed: number;
-  rulesVersion: RulesVersion;
+  /** The rules id it was played under (`RULES_ID`); a log under any other one is never replayed (`replayBlock`). */
+  rulesVersion: string;
   /** The grid slot of each car when it is not the seed's (a season's reversed grid, #273); absent: the seed's. */
   grid?: number[];
   actions: RaceAction[];
 }
 
-/** Starts the log of a race made with `createRace(ctx, seats, raceLaps, seed, rulesVersion, grid)`. */
+/** Starts the log of a race made with `createRace(ctx, seats, raceLaps, seed, grid)`. */
 export function startRaceLog(
   seats: RaceSeat[],
   raceLaps: number,
   seed: number,
-  rulesVersion: RulesVersion,
   grid?: number[]
 ): RaceLog {
   return {
     seats: structuredClone(seats),
     raceLaps,
     seed,
-    rulesVersion,
+    rulesVersion: RULES_ID,
     ...(grid ? { grid: [...grid] } : {}),
     actions: []
   };
@@ -60,7 +60,7 @@ export interface ReplayStep {
  * it was recorded from.
  */
 export function replaySteps(ctx: RaceContext, log: RaceLog): ReplayStep[] {
-  const state = createRace(ctx, log.seats, log.raceLaps, log.seed, log.rulesVersion, log.grid);
+  const state = createRace(ctx, log.seats, log.raceLaps, log.seed, log.grid);
   let before = structuredClone(state);
   return log.actions.map((action, i) => {
     const result = applyAction(ctx, state, action);
@@ -77,7 +77,7 @@ export function replaySteps(ctx: RaceContext, log: RaceLog): ReplayStep[] {
  * Throws as `replaySteps` does.
  */
 export function replayEnd(ctx: RaceContext, log: RaceLog): RaceState {
-  const state = createRace(ctx, log.seats, log.raceLaps, log.seed, log.rulesVersion, log.grid);
+  const state = createRace(ctx, log.seats, log.raceLaps, log.seed, log.grid);
   log.actions.forEach((action, i) => {
     const result = applyAction(ctx, state, action);
     if (!result.ok) throw refused(i, result.reason);
@@ -91,6 +91,6 @@ function refused(i: number, reason: string): Error {
 
 /** Every state of the race: `states[0]` is the grid, `states[i]` the race after `actions[i - 1]`. */
 export function replayRace(ctx: RaceContext, log: RaceLog): RaceState[] {
-  const grid = createRace(ctx, log.seats, log.raceLaps, log.seed, log.rulesVersion, log.grid);
+  const grid = createRace(ctx, log.seats, log.raceLaps, log.seed, log.grid);
   return [grid, ...replaySteps(ctx, log).map((step) => step.after)];
 }

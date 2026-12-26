@@ -16,8 +16,6 @@ export const REG_BOT_LEVEL = 'botLevel';
 export const REG_TRACK_ID = 'trackId';
 /** URL key: per-race seed for bots and the grid (0 = neutral). */
 export const REG_SEED = 'seed';
-/** URL key: rules version for a solo race (`?rules=v4`; unknown or retired values fall back to the default). */
-export const REG_RULES_VERSION = 'rulesVersion';
 /** URL key: activates the in-race sandbox edit panel. */
 export const REG_SANDBOX = 'sandbox';
 /** URL key: serialised position for the sandbox "Load position" feature. */
@@ -37,15 +35,6 @@ export const MIDDLE_MAIN_LANE = MAIN_LANES[1];
 /** Outer main racing lane. */
 export const OUTER_MAIN_LANE = MAIN_LANES[2];
 
-/**
- * Tire and fuel wear rates per move point spent, by compound.
- * Applied by `resource_system.ts`; version-locked from v3 onward.
- */
-export const MOVE_RATES = {
-  softTire: 0.5,
-  hardTire: 0.35,
-  fuel: 0.45
-} as const;
 /**
  * Move-point budget limits per turn.
  * - `baseMax`: the most move points a single move may spend at any compound/wing setting.
@@ -84,7 +73,7 @@ export const WING_EFFECTS: Record<WingLevel, { pace: number; tire: number; fuel:
 };
 
 /**
- * Target laps per stint used by `resource_system.ts` to size the fuel tank and tire capacity (v3+, #148).
+ * Target laps per stint used by `resource_system.ts` to size the fuel tank and tire capacity (#148).
  * A full tank covers `FUEL_MARGIN × STINT_LAPS` laps worth of cells at the normal pace.
  */
 export const STINT_LAPS = 6;
@@ -118,11 +107,11 @@ export const MOVE_FACTOR = {
 /** Move-point spend that produces the `normal` wear tier (see `MOVE_FACTOR`). */
 export const NORMAL_MOVE_POINTS = 8;
 /**
- * v6 lane trade-off (#268): tire wear factor for the inner main lane (> 1 = more wear than the reference lane).
+ * Lane trade-off (#268): tire wear factor for the inner main lane (> 1 = more wear than the reference lane).
  * Each outer lane gets `LANE_PAYBACK` of its extra lap-distance back as a wear reduction per cell.
  */
 export const LANE_TIRE_INNER = 1.05;
-/** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (v6, `lane_trade_off.ts`). */
+/** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (`lane_trade_off.ts`). */
 export const LANE_PAYBACK = 0.8;
 /** Fuel load above which the cycle budget is penalised by one cell (simulates the grip cost of a heavy tank). */
 export const HEAVY_FUEL = 70;

@@ -46,13 +46,13 @@ export interface HudCar {
   drafting: boolean;
   draftTurns: number;
   /** Racing left on the current tire and fuel at this car's setup (see strategy.ts). */
-  stint: Pick<StintEstimate, 'laps' | 'moves' | 'lapsInside' | 'lapsOutside'>;
+  stint: Pick<StintEstimate, 'moves' | 'lapsInside' | 'lapsOutside'>;
   advice: PitAdvice;
-  /** Rules v3 only (absent before): the most move points one move may spend now, whether the tank is heavy (-1 pace),
-   * and the move size the car can keep to the flag. */
-  cap?: number;
-  heavy?: boolean;
-  pace?: number;
+  /** The most move points one move may spend now, whether the tank is heavy (-1 pace), and the move size the car can
+   * keep to the flag. */
+  cap: number;
+  heavy: boolean;
+  pace: number;
 }
 
 export interface HudHover {
@@ -79,9 +79,9 @@ export interface HudHover {
   /** The active car's tire and fuel (percent) before the move, to show what is left after it. */
   tireBefore: number;
   fuelBefore: number;
-  /** Rules v3 only: fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). */
+  /** Fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). Absent for a stop. */
   fuelPerCell?: number;
-  /** Rules v6 (#268): the target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent). */
+  /** The target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent) (#268). */
   laneTire?: { lane: 'inside' | 'outside'; factor: number };
 }
 
@@ -103,8 +103,8 @@ export interface HudSnapshot {
   hover: HudHover | null;
   /** Tap to move: the target the local player picked, with Move here / Cancel. */
   selection?: HudHover | null;
-  /** Rules v4 (#138): the cars still to play this round, the active one first. Absent when the order never changes. */
-  toPlay?: number[];
+  /** The cars still to play this round, the active one first (the order changes every round, #138). */
+  toPlay: number[];
   /** The active car is boxed in: no main-lane target, only squeeze targets (and maybe the pit entry). */
   boxedIn?: boolean;
   /** With boxedIn: the car is stuck at the pit exit (squeezes out onto lane 1). */
@@ -249,28 +249,24 @@ export function formatCountdown(ms: number): string {
 }
 
 /**
- * "≈ 2.1 laps (~17 moves)": racing left until tire or fuel is empty. On v6 (#268) the laps come as a pair, "≈ 4.8 laps
- * inside, 5.1 outside (~18 moves)": the stint all in the inside lane and all in the outside one.
+ * "≈ 4.8 laps inside, 5.1 outside (~18 moves)": racing left until tire or fuel is empty, the stint all in the inside
+ * lane and all in the outside one (#268).
  */
 export function formatStint(
-  stint: Pick<StintEstimate, 'laps' | 'moves' | 'lapsInside' | 'lapsOutside'>
+  stint: Pick<StintEstimate, 'moves' | 'lapsInside' | 'lapsOutside'>
 ): string {
   if (stint.moves < 0.5) return 'Empty: no stint left';
   const laps = (n: number) => (n < 0.1 ? '<0.1' : n.toFixed(1));
   const moves = `(~${Math.round(stint.moves)} moves)`;
-  if (stint.lapsInside !== undefined && stint.lapsOutside !== undefined) {
-    return `≈ ${laps(stint.lapsInside)} laps inside, ${laps(stint.lapsOutside)} outside ${moves}`;
-  }
-  return `≈ ${laps(stint.laps)} laps ${moves}`;
+  return `≈ ${laps(stint.lapsInside)} laps inside, ${laps(stint.lapsOutside)} outside ${moves}`;
 }
 
-/** Rules v3: "Max 8 a move - HEAVY - pace to the flag 7", or '' before v3. */
+/** "Max 8 a move - HEAVY - pace to the flag 7". */
 export function paceText(car: Pick<HudCar, 'cap' | 'heavy' | 'pace'>): string {
-  if (car.cap === undefined) return '';
   return [
     `Max ${car.cap} a move`,
     car.heavy ? 'HEAVY (-1 pace)' : null,
-    car.pace === undefined ? null : `pace to the flag: ${car.pace}`
+    `pace to the flag: ${car.pace}`
   ]
     .filter(Boolean)
     .join(' · ');
@@ -428,7 +424,7 @@ export function bannerText(s: HudSnapshot): string {
     return s.canControl ? 'Your turn - drag your car' : 'Waiting for the server';
   }
   const who = active.isBot ? `Car ${active.carId} (bot) is playing` : `Waiting for ${active.name}`;
-  const ahead = s.myCarId === null ? -1 : (s.toPlay?.indexOf(s.myCarId) ?? -1);
+  const ahead = s.myCarId === null ? -1 : s.toPlay.indexOf(s.myCarId);
   if (ahead < 1) return who;
   return `${who} - you play ${ahead === 1 ? 'next' : `in ${ahead}`}`;
 }
@@ -461,7 +457,7 @@ function fillStandings(tbody: Element, cars: HudCar[], s: HudSnapshot, rowId: st
       tr.classList.toggle('is-me', car.carId === s.myCarId);
       tr.classList.toggle('is-followed', car.carId === s.follow?.carId);
       tr.classList.toggle('is-active', !s.finished && car.carId === s.activeCarId);
-      tr.classList.toggle('is-played', !s.finished && !!s.toPlay && !s.toPlay.includes(car.carId));
+      tr.classList.toggle('is-played', !s.finished && !s.toPlay.includes(car.carId));
       const chip = document.createElement('span');
       chip.className = 'hud-chip';
       chip.style.background = car.color;

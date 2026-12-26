@@ -3,13 +3,7 @@ import { UI_FONT } from '../../ui_font';
 import type Phaser from 'phaser';
 import type { Car } from '../../types/car';
 import { COMPOUNDS, type Compound } from '../../constants';
-import {
-  fitToFeatures,
-  nudgeFuel,
-  nudgePsi,
-  nudgeWing,
-  type SetupFeatures
-} from '../../systems/setup_edit';
+import { editableSetup, nudgeFuel, nudgeWing } from '../../systems/setup_edit';
 import { formatStint } from '../../../ui/hud';
 import type { StintEstimate } from '../../systems/strategy';
 import { makeButton } from './make_button';
@@ -30,7 +24,6 @@ export type PitModalButton =
   | 'confirm';
 
 interface PitModalTexts {
-  psi: Phaser.GameObjects.Text;
   wing: Phaser.GameObjects.Text;
   fuel: Phaser.GameObjects.Text;
   fuelNote: Phaser.GameObjects.Text;
@@ -44,36 +37,28 @@ interface PitModalOpenOptions {
   stints: (setup: Car['setup']) => PitStints;
   /** The cycle budget the setup being edited buys. */
   pace: (setup: Car['setup']) => number;
-  /** What the rules offer: the medium compound and the fuel load row (rules v3). */
-  features: SetupFeatures;
-  /** The line under the fuel row: what the load being edited buys (rules v3 only). */
+  /** The line under the fuel row: what the load being edited buys. */
   fuelNote: (setup: Car['setup']) => string;
-  /** The setup the bots would pick; the Suggested button shows when given. */
-  suggest?: () => Car['setup'];
+  /** The setup the bots would pick, for the Suggested button. */
+  suggest: () => Car['setup'];
   onConfirm: (setup: Car['setup']) => void;
   onCancel: () => void;
 }
 
-// Rows of the panel, top to bottom (the panel starts at PIT_PANEL.y). Without the fuel row everything below it moves
-// up, and without the medium compound the stint list is one line shorter.
+// Rows of the panel, top to bottom (the panel starts at PIT_PANEL.y).
 const ROW = {
   compound: 336,
-  psi: 362,
-  wing: 404,
-  fuel: 432,
-  fuelNote: 462,
-  stintTitle: 488,
-  stint: 506,
+  wing: 362,
+  fuel: 390,
+  fuelNote: 420,
+  stintTitle: 446,
+  stint: 464,
   stintStep: 18,
-  buttons: 568
+  buttons: 526
 };
-const FUEL_ROWS_HEIGHT = 56;
-/** What the pressure row takes: where the rules ignore pressures (v3, #163) the rows below move up by this. */
-const PSI_ROW_HEIGHT = ROW.wing - ROW.psi;
-const FULL_HEIGHT = 405;
 
 /** The panel, in the modal's own coordinates; the scene centres and scales the modal from it. */
-export const PIT_PANEL = { x: 320, y: 200, width: 460, height: FULL_HEIGHT };
+export const PIT_PANEL = { x: 320, y: 200, width: 460, height: 363 };
 
 const CHOSEN = '#ffe066';
 const BUTTON = '#c7d1db';
@@ -81,8 +66,6 @@ const BUTTON = '#c7d1db';
 export class PitModal {
   private readonly scene: Phaser.Scene;
   private readonly modal: Phaser.GameObjects.Container;
-  private readonly panel: Phaser.GameObjects.Graphics;
-  private readonly modalTitle: Phaser.GameObjects.Text;
   private readonly modalBody: Phaser.GameObjects.Text;
   private readonly modalConfirm: Phaser.GameObjects.Text;
   private readonly modalCancel: Phaser.GameObjects.Text;
@@ -90,30 +73,22 @@ export class PitModal {
   private readonly compoundButtons: Record<Compound, Phaser.GameObjects.Text>;
   private readonly wingButtons: { minus: Phaser.GameObjects.Text; plus: Phaser.GameObjects.Text };
   private readonly fuelButtons: { minus: Phaser.GameObjects.Text; plus: Phaser.GameObjects.Text };
-  private readonly psiButtons: { minus: Phaser.GameObjects.Text; plus: Phaser.GameObjects.Text };
-  /** Everything the fuel row owns, and the stint block and buttons that move with the layout. */
-  private readonly fuelRow: Phaser.GameObjects.Text[];
-  private readonly lower: Array<{ item: Phaser.GameObjects.Text; row: number }>;
-  /** The pressure row, and the wing and fuel items below it with the y they were made at. */
-  private readonly psiRow: Phaser.GameObjects.Text[];
-  private readonly belowPsi: Array<{ item: Phaser.GameObjects.Text; y: number }>;
   private modalSetup: Car['setup'] | null = null;
   private stints: PitModalOpenOptions['stints'] | null = null;
   private pace: PitModalOpenOptions['pace'] | null = null;
   private fuelNote: PitModalOpenOptions['fuelNote'] | null = null;
-  private features: PitModalOpenOptions['features'] = {
-    medium: false,
-    fuelLoad: false,
-    psi: true
-  };
   private readonly modalValueTexts: PitModalTexts;
   private active = false;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
 
-    this.panel = this.scene.add.graphics();
-    this.drawPanel(FULL_HEIGHT);
+    const { x, y, width, height } = PIT_PANEL;
+    const panel = this.scene.add.graphics();
+    panel.fillStyle(0x0f141b, 0.98);
+    panel.fillRoundedRect(x, y, width, height, 10);
+    panel.lineStyle(1, 0x2a3642, 1);
+    panel.strokeRoundedRect(x, y, width, height, 10);
 
     const text = (x: number, y: number, size = '13px', color = '#9fb0bf') =>
       this.scene.add.text(x, y, '', {
@@ -124,7 +99,7 @@ export class PitModal {
       });
     const label = (x: number, y: number, content: string) => text(x, y).setText(content);
 
-    this.modalTitle = text(350, 220, '18px', '#e6edf3').setText('Pit stop');
+    const modalTitle = text(350, 220, '18px', '#e6edf3').setText('Pit stop');
     this.modalBody = text(350, 255, '13px', '#c7d1db').setLineSpacing(4).setWordWrapWidth(400);
 
     const labelX = 350;
@@ -150,14 +125,6 @@ export class PitModal {
       soft: compoundButton('soft', valueX + 112, 'Soft')
     };
 
-    const psiLabel = label(labelX, ROW.psi, 'PSI FL/FR/RL/RR');
-    const psiValue = text(labelX, ROW.psi + 12, '13px', '#e6edf3');
-    const psiMinus = this.createModalButton(controlX, ROW.psi + 8, '-').setScale(0.85);
-    const psiPlus = this.createModalButton(controlX + 40, ROW.psi + 8, '+').setScale(0.85);
-    this.psiButtons = { minus: psiMinus, plus: psiPlus };
-    psiMinus.on('pointerdown', () => this.adjustPsi(-1));
-    psiPlus.on('pointerdown', () => this.adjustPsi(1));
-
     const wingLabel = label(labelX, ROW.wing + 4, 'Wing');
     const wingValue = text(valueX, ROW.wing + 4, '13px', '#e6edf3');
     const wingMinus = this.createModalButton(controlX, ROW.wing, '-').setScale(0.85);
@@ -174,18 +141,19 @@ export class PitModal {
     fuelPlus.on('pointerdown', () => this.adjustFuel(1));
     this.fuelButtons = { minus: fuelMinus, plus: fuelPlus };
     const fuelNote = text(labelX, ROW.fuelNote, '11px').setWordWrapWidth(410);
-    this.fuelRow = [fuelLabel, fuelValue, fuelMinus, fuelPlus, fuelNote];
-    this.psiRow = [psiLabel, psiValue, psiMinus, psiPlus];
-    this.belowPsi = [wingLabel, wingValue, wingMinus, wingPlus, ...this.fuelRow].map((item) => ({
-      item,
-      y: item.y
-    }));
 
     const stintTitle = label(labelX, ROW.stintTitle, 'Stint on fresh tires and fuel');
-    const stintText = () => text(labelX, 0, '13px', '#e6edf3');
-    const stints = { hard: stintText(), medium: stintText(), soft: stintText() };
+    const stintText = (compound: Compound) => {
+      const line = ROW.stint + COMPOUNDS.indexOf(compound) * ROW.stintStep;
+      return text(labelX, line, '13px', '#e6edf3');
+    };
+    const stints = {
+      hard: stintText('hard'),
+      medium: stintText('medium'),
+      soft: stintText('soft')
+    };
 
-    this.modalValueTexts = { psi: psiValue, wing: wingValue, fuel: fuelValue, fuelNote, stints };
+    this.modalValueTexts = { wing: wingValue, fuel: fuelValue, fuelNote, stints };
 
     this.modalConfirm = this.createModalButton(340, ROW.buttons, 'Confirm');
     this.suggestButton = this.createModalButton(470, ROW.buttons, 'Suggested');
@@ -193,35 +161,25 @@ export class PitModal {
     this.suggestButton.on('pointerdown', () => {
       const suggested = this.suggest?.();
       if (!suggested || !this.modalSetup) return;
-      this.modalSetup = fitToFeatures(suggested, this.features);
+      this.modalSetup = editableSetup(suggested);
       this.refreshModalValues();
     });
 
-    this.lower = [
-      { item: stintTitle, row: ROW.stintTitle },
-      { item: stints.hard, row: 0 },
-      { item: stints.medium, row: 0 },
-      { item: stints.soft, row: 0 },
-      { item: this.modalConfirm, row: ROW.buttons },
-      { item: this.suggestButton, row: ROW.buttons },
-      { item: this.modalCancel, row: ROW.buttons }
-    ];
-
     this.modal = this.scene.add.container(0, 0, [
-      this.panel,
-      this.modalTitle,
+      panel,
+      modalTitle,
       this.modalBody,
       compoundLabel,
       ...COMPOUNDS.map((c) => this.compoundButtons[c]),
-      psiLabel,
-      psiValue,
-      psiMinus,
-      psiPlus,
       wingLabel,
       wingValue,
       wingMinus,
       wingPlus,
-      ...this.fuelRow,
+      fuelLabel,
+      fuelValue,
+      fuelMinus,
+      fuelPlus,
+      fuelNote,
       stintTitle,
       stints.hard,
       stints.medium,
@@ -267,14 +225,12 @@ export class PitModal {
   }
 
   open(options: PitModalOpenOptions) {
-    this.features = options.features;
     this.suggest = options.suggest;
-    this.modalSetup = fitToFeatures(options.setup, this.features);
+    this.modalSetup = editableSetup(options.setup);
     this.stints = options.stints;
     this.pace = options.pace;
     this.fuelNote = options.fuelNote;
     this.modalBody.setText(options.bodyLines.join('\n'));
-    this.layout();
     this.refreshModalValues();
     this.modal.setVisible(true);
     this.active = true;
@@ -311,50 +267,6 @@ export class PitModal {
     return makeButton(this.scene, label, { fontSize: '14px' }).setPosition(x, y);
   }
 
-  private drawPanel(height: number) {
-    const { x, y, width } = PIT_PANEL;
-    this.panel.clear();
-    this.panel.fillStyle(0x0f141b, 0.98);
-    this.panel.fillRoundedRect(x, y, width, height, 10);
-    this.panel.lineStyle(1, 0x2a3642, 1);
-    this.panel.strokeRoundedRect(x, y, width, height, 10);
-  }
-
-  // The fuel row and the medium line come and go with the rules; the rows below them follow.
-  private layout() {
-    const { medium, fuelLoad, psi } = this.features;
-    const psiShift = psi ? 0 : -PSI_ROW_HEIGHT;
-    const shift = (fuelLoad ? 0 : -FUEL_ROWS_HEIGHT) + psiShift;
-    for (const item of this.psiRow) item.setVisible(psi);
-    this.showButton(this.psiButtons.minus, psi);
-    this.showButton(this.psiButtons.plus, psi);
-    for (const { item, y } of this.belowPsi) item.setY(y + psiShift);
-    for (const item of this.fuelRow) item.setVisible(fuelLoad);
-    this.showButton(this.fuelButtons.minus, fuelLoad);
-    this.showButton(this.fuelButtons.plus, fuelLoad);
-    this.showButton(this.compoundButtons.medium, medium);
-    this.compoundButtons.soft.setX(this.compoundButtons.medium.x + (medium ? 50 : 0));
-    const lines = COMPOUNDS.filter((c) => medium || c !== 'medium');
-    this.modalValueTexts.stints.medium.setVisible(medium);
-    lines.forEach((compound, i) => {
-      this.modalValueTexts.stints[compound].setY(ROW.stint + shift + i * ROW.stintStep);
-    });
-    const missing = (3 - lines.length) * ROW.stintStep;
-    for (const { item, row } of this.lower) {
-      if (row === 0) continue;
-      item.setY(row + shift - (row === ROW.buttons ? missing : 0));
-    }
-    this.showButton(this.suggestButton, this.suggest !== undefined);
-    this.drawPanel(FULL_HEIGHT + shift - missing);
-  }
-
-  // A hidden button must not be pressable either.
-  private showButton(button: Phaser.GameObjects.Text, visible: boolean) {
-    button.setVisible(visible);
-    if (visible) button.setInteractive({ useHandCursor: true });
-    else button.disableInteractive();
-  }
-
   private refreshModalValues() {
     if (!this.modalSetup) return;
     const setup = this.modalSetup;
@@ -363,15 +275,10 @@ export class PitModal {
         backgroundColor: setup.compound === compound ? CHOSEN : BUTTON
       });
     }
-    this.modalValueTexts.psi.setText(
-      `${setup.psi.fl}/${setup.psi.fr}/${setup.psi.rl}/${setup.psi.rr}`
-    );
     // The cycle budget is what the wing and the compound buy in pace; the wear shows in the stint lines below.
     this.modalValueTexts.wing.setText(`${setup.wing}  (pace ${this.pace?.(setup) ?? ''})`);
-    if (this.features.fuelLoad) {
-      this.modalValueTexts.fuel.setText(`${setup.fuelLoad ?? 100}%`);
-      this.modalValueTexts.fuelNote.setText(this.fuelNote?.(setup) ?? '');
-    }
+    this.modalValueTexts.fuel.setText(`${setup.fuelLoad ?? 100}%`);
+    this.modalValueTexts.fuelNote.setText(this.fuelNote?.(setup) ?? '');
     if (!this.stints) return;
     const stints = this.stints(setup);
     for (const compound of COMPOUNDS) {
@@ -382,12 +289,6 @@ export class PitModal {
     }
   }
 
-  private adjustPsi(delta: number) {
-    if (!this.modalSetup) return;
-    nudgePsi(this.modalSetup, delta);
-    this.refreshModalValues();
-  }
-
   private adjustWing(delta: number) {
     if (!this.modalSetup) return;
     nudgeWing(this.modalSetup, delta);
@@ -395,7 +296,7 @@ export class PitModal {
   }
 
   private adjustFuel(direction: -1 | 1) {
-    if (!this.modalSetup || !this.features.fuelLoad) return;
+    if (!this.modalSetup) return;
     nudgeFuel(this.modalSetup, direction);
     this.refreshModalValues();
   }

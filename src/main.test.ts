@@ -10,7 +10,7 @@ import {
   getActiveCar
 } from './game/race/race_engine';
 import { logAction, startRaceLog } from './game/race/race_log';
-import { DEFAULT_RULES_VERSION } from './game/rules/ids';
+import { RULES_ID } from './game/rules/rules_id';
 import { saveRace } from './ui/recap_store';
 import { NO_WEBGL_MESSAGE } from './ui/webgl_support';
 import type { TrackData } from './game/types/track';
@@ -108,41 +108,6 @@ describe('main (solo flow)', () => {
     expect(window.location.pathname).toBe('/solo');
   });
 
-  it('the quick race menu picks the movement rules, v6 first, and the game gets them (#118)', async () => {
-    startGame.mockImplementation(() => ({
-      destroy: vi.fn(),
-      canvas: document.createElement('canvas')
-    }));
-    await import('./main');
-    byId('homeQuickBtn').click();
-    const rules = byId<HTMLSelectElement>('lobbyRules');
-    expect(byId('lobbyRulesField').hidden).toBe(false);
-    expect(rules.value).toBe('v6');
-    expect([...rules.options].map((o) => o.value)).toEqual(['v6', 'v4', 'v3']);
-    rules.value = 'v3';
-    rules.dispatchEvent(new Event('change'));
-    expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v3'); // kept across the re-render
-    byId('lobbyStartBtn').click();
-    await vi.waitFor(() =>
-      expect(startGame).toHaveBeenCalledWith(
-        byId('app'),
-        expect.objectContaining({ rulesVersion: 'v3' })
-      )
-    );
-  });
-
-  it('?rules=v3 (the sandbox link) starts the menu on v3; an unknown or retired value on the default', async () => {
-    window.history.replaceState({}, '', '/?rules=v3');
-    await import('./main');
-    byId('homeQuickBtn').click();
-    expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v3');
-    vi.resetModules();
-    window.history.replaceState({}, '', '/?rules=v5');
-    await import('./main');
-    byId('homeQuickBtn').click();
-    expect(byId<HTMLSelectElement>('lobbyRules').value).toBe('v6');
-  });
-
   it('a browser without WebGL goes back home with a sentence, and never starts the game', async () => {
     webgl.available = false;
     await import('./main');
@@ -207,7 +172,6 @@ describe('main (solo flow)', () => {
         raceLaps: 2,
         botLevel: 'hard',
         seed: expect.any(Number),
-        rulesVersion: DEFAULT_RULES_VERSION,
         hidpi: true,
         animate: false
       });
@@ -293,7 +257,7 @@ describe('main (solo flow)', () => {
         { isBot: true, ownerId: 'BOT1', botLevel: 'normal' as const }
       ];
       const state = createRace(ctx, seats, 5, 0);
-      const log = startRaceLog(seats, 5, 0, DEFAULT_RULES_VERSION);
+      const log = startRaceLog(seats, 5, 0);
       for (let i = 0; i < 8; i += 1) {
         const action = decideBotAction(
           ctx,
@@ -424,6 +388,17 @@ describe('main (solo flow)', () => {
         expect(byId('resultsShared').textContent).toContain('Shared in the public history');
       });
 
+      it('says to reload when the server has other rules by now (#311)', async () => {
+        stubUpload(() => new Response(JSON.stringify({ error: 'other rules' }), { status: 426 }));
+        await quickRace();
+        byId('lobbyStartBtn').click();
+        await vi.waitFor(() => expect(startGame).toHaveBeenCalled());
+        finish({ log: shortLog(), names: { 1: 'You', 2: 'Car 2' } });
+        await vi.waitFor(() =>
+          expect(byId('resultsShared').textContent).toContain('Reload the page')
+        );
+      });
+
       it('does not upload a race over the action cap, and says why', async () => {
         stubUpload(
           () => new Response(JSON.stringify({ id: 'x', duplicate: false }), { status: 201 })
@@ -507,7 +482,7 @@ describe('main (solo flow)', () => {
         finishedAt: 1_700_000_000_000,
         source: 'solo',
         trackId: 'oval16_3lanes',
-        rulesVersion: DEFAULT_RULES_VERSION,
+        rulesVersion: RULES_ID,
         laps: 5,
         cars: 2,
         winnerCarId: 1
@@ -877,7 +852,7 @@ describe('main (solo flow)', () => {
                 seats: [],
                 raceLaps: 5,
                 seed: 0,
-                rulesVersion: DEFAULT_RULES_VERSION,
+                rulesVersion: RULES_ID,
                 actions: []
               },
               names: { 1: 'You', 2: 'a', 3: 'b', 4: 'c' },
@@ -1048,14 +1023,18 @@ describe('main (solo flow)', () => {
       expect(tid('season-new')).not.toBeNull();
     });
 
-    it('drops a stored championship on retired rules, with a notice on the card', async () => {
-      window.localStorage.setItem(
-        'srp:season',
-        JSON.stringify({ id: 'x', startedAt: 1, rulesVersion: 'v2', botLevel: 'normal' })
-      );
+    it('a championship started before the rules changed keeps its points and its next race (#311)', async () => {
+      await startSeason();
+      finish([2, 1, 3, 4]);
+      const old = JSON.parse(window.localStorage.getItem('srp:season')!) as object;
+      window.localStorage.setItem('srp:season', JSON.stringify({ ...old, rulesVersion: 'v4' }));
+      vi.resetModules();
+      loadBody();
+      window.history.replaceState({}, '', '/');
       await import('./main');
-      expect(tid('season-notice').textContent).toMatch(/no longer available/);
-      expect(window.localStorage.getItem('srp:season')).toBeNull();
+      expect(stored()?.races[0]?.result).toMatchObject({ order: [2, 1, 3, 4] });
+      expect(tid('season-new')).toBeNull();
+      expect(byId('homeSeason').textContent).toContain('Race 2 of 4');
     });
   });
 });

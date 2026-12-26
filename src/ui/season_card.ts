@@ -78,12 +78,11 @@ function button(
 export function renderSeasonCard(
   root: HTMLElement,
   season: Season | null,
-  retired: boolean,
   callbacks: SeasonCardCallbacks
 ): void {
-  const text = (value: string, testid: string, className = 'home-sub') => {
+  const text = (value: string, testid: string) => {
     const p = document.createElement('p');
-    p.className = className;
+    p.className = 'home-sub';
     p.dataset.testid = testid;
     p.textContent = value;
     return p;
@@ -91,15 +90,6 @@ export function renderSeasonCard(
   const title = document.createElement('h2');
   title.textContent = 'Championship';
   const nodes: Node[] = [title];
-  if (retired) {
-    nodes.push(
-      text(
-        'Your championship used rules that are no longer available, so it was removed.',
-        'season-notice',
-        'notice'
-      )
-    );
-  }
   if (!season) {
     nodes.push(
       text(

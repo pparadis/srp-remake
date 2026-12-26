@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RULES_ID } from '../game/rules/rules_id';
 import type { RaceSummary } from '../net/backend_api';
 import { mountHistoryPage, raceDate } from './history_page';
 
@@ -8,7 +9,7 @@ const race = (id: string, over: Partial<RaceSummary> = {}): RaceSummary => ({
   finishedAt: Date.UTC(2026, 9, 24, 19, 10),
   source: 'online',
   trackId: 'oval16_3lanes',
-  rulesVersion: 'v3',
+  rulesVersion: RULES_ID,
   laps: 5,
   cars: 4,
   winnerCarId: 2,
@@ -31,10 +32,7 @@ describe('history page (#170)', () => {
   it('says it is loading, then lists the races newest first as the server gave them', () => {
     page.showLoading();
     expect(tid('history-loading').textContent).toContain('Loading');
-    page.showRaces([
-      race('a'),
-      race('b', { source: 'solo', laps: 1, cars: 2, rulesVersion: 'v3' })
-    ]);
+    page.showRaces([race('a'), race('b', { source: 'solo', laps: 1, cars: 2 })]);
     const rows = all('history-race');
     expect(rows.map((row) => row.dataset.race)).toEqual(['a', 'b']);
     expect(rows[0]!.textContent).toContain('Online');
@@ -44,7 +42,9 @@ describe('history page (#170)', () => {
     expect(rows[1]!.textContent).toContain('Solo');
     expect(rows[1]!.textContent).toContain('1 lap');
     expect(rows[1]!.textContent).not.toContain('1 laps');
-    expect(rows[1]!.textContent).toContain('v3');
+    expect(rows[1]!.textContent).toContain('Open');
+    expect(tid('history-list').textContent).not.toContain(RULES_ID); // an internal id, not for players
+    expect(tid('history-older')).toBeNull();
   });
 
   it('opens a race when its row is selected, and goes back', () => {
@@ -55,11 +55,13 @@ describe('history page (#170)', () => {
     expect(callbacks.onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('lists a race of retired rules with its stats but does not open it, and says why', () => {
+  it('lists a race played under other rules with its result but does not open it, and says why', () => {
     page.showRaces([race('old', { rulesVersion: 'v2' })]);
     const row = all('history-race')[0]!;
-    expect(row.textContent).toContain('v2 (retired)');
-    expect(row.title).toContain('can no longer be replayed');
+    expect(row.textContent).toContain('Car 2 won');
+    expect(row.textContent).toContain('Result only');
+    expect(row.textContent).not.toContain('v2');
+    expect(tid('history-older').textContent).toContain('no recap or replay');
     row.click();
     expect(callbacks.onOpen).not.toHaveBeenCalled();
   });

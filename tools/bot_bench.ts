@@ -5,8 +5,8 @@
 // (inner lane, 9-8-8-8-7, and the greedy variant) against 3 bots of a level from every grid slot.
 // Lineup entries: hard, normal, easy, autopilot, scripted, greedy; `--styles pusher,steady,...` forces
 // a personality per line-up entry (it rotates with the line-up). `--setups [--laps ..] [--seeds N]` sweeps car 1
-// over every compound and wing level at each race length (the balance gate of the wing, issue #48; from rules v3 on
-// also of the compounds, #148). `--rules v3` plays any of these on another rules version (the default's otherwise).
+// over every compound and wing level at each race length (the balance gate of the wing, issue #48, and of the
+// compounds, #148).
 // `--track oval32_3lanes` plays them on another track of public/tracks/ (#175; the lap counts are for the oval).
 import { readFileSync } from 'node:fs';
 import {
@@ -18,7 +18,6 @@ import {
   type BenchPolicy
 } from '../src/game/race/bot_bench';
 import { createRaceContext } from '../src/game/race/race_engine';
-import { isRulesVersion } from '../src/game/rules/ids';
 import type { PersonalityKey } from '../src/game/systems/bot_style';
 import type { TrackData } from '../src/game/types/track';
 
@@ -35,9 +34,6 @@ const ctx = createRaceContext(track);
 const laps = arg('laps', '3,4,5,6').split(',').map(Number);
 const seedCount = Number(arg('seeds', '1'));
 const seeds = Array.from({ length: seedCount }, (_item, i) => i + 1);
-const rulesArg = arg('rules', '');
-if (rulesArg && !isRulesVersion(rulesArg)) throw new Error(`Unknown rules version ${rulesArg}`);
-const rulesVersion = isRulesVersion(rulesArg) ? rulesArg : undefined;
 const started = performance.now();
 function seconds(): string {
   return ((performance.now() - started) / 1000).toFixed(1);
@@ -52,15 +48,7 @@ if (process.argv.includes('--strategist')) {
   for (const variant of ['scripted', 'greedy'] as const) {
     for (const lapCount of laps) {
       const results = seeds.map((seed) =>
-        playBenchRace(
-          ctx,
-          [variant, level, level, level],
-          lapCount,
-          seed,
-          undefined,
-          undefined,
-          rulesVersion
-        )
+        playBenchRace(ctx, [variant, level, level, level], lapCount, seed)
       );
       const me = results.flatMap((r) => r.finishers.filter((f) => f.slot === 0));
       const bySlot = statsBy([{ finishers: me, order: [], decisionMs: {}, overtakes: 0 }], (f) =>
@@ -88,8 +76,7 @@ if (process.argv.includes('--setups')) {
   const rows = setupSweep(ctx, {
     laps: sweepLaps,
     seeds,
-    cars: Number(arg('cars', '4')),
-    ...(rulesVersion ? { rulesVersion } : {})
+    cars: Number(arg('cars', '4'))
   });
   console.log(
     `laps  ${rows[0]!.choices.map((c) => `${c.compound}/${c.wing}`.padStart(11)).join(' ')}   fastest`
@@ -117,8 +104,7 @@ const { races, stats, results, overtakesPerRace } = runBench(ctx, {
   lineup,
   laps,
   seeds,
-  ...(styles ? { styles } : {}),
-  ...(rulesVersion ? { rulesVersion } : {})
+  ...(styles ? { styles } : {})
 });
 console.log(
   `${races} races (${lineup.join(', ')}; laps ${laps.join('/')}; ${seedCount} seeds) in ${seconds()} s`

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES_VERSION } from '../game/rules/ids';
 import type { PublicRaceCar, PublicRaceState } from './backend_api';
 import { turnOrderOf } from '../game/systems/bot_style';
 import { toEngineRace } from './race_sync';
@@ -92,13 +91,6 @@ describe('toEngineRace', () => {
     expect(race.turn.order).toEqual(turnOrderOf(5, 4));
     expect([...race.turn.order].sort()).toEqual([1, 2, 3, 4]);
     expect(race.turn.order[race.turn.index]).toBe(3); // seat 2 = car 3
-  });
-
-  it('carries the rules the server plays, and none from a server that predates the field (#148)', () => {
-    expect(toEngineRace({ ...snapshot, rulesVersion: DEFAULT_RULES_VERSION }).rulesVersion).toBe(
-      DEFAULT_RULES_VERSION
-    );
-    expect(toEngineRace(snapshot).rulesVersion).toBeUndefined();
   });
 
   it('carries the winner', () => {

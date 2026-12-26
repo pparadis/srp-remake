@@ -5,22 +5,16 @@ import { isSeasonFinished, parseSeason, type Season } from '../game/season';
 
 export const SEASON_KEY = 'srp:season';
 
-/** The stored season; null when there is none, it is broken, or it was on a retired rules version (`retired`). */
-export function loadSeason(storage: Storage = window.localStorage): {
-  season: Season | null;
-  retired: boolean;
-} {
+/** The stored season; null when there is none or it is broken. */
+export function loadSeason(storage: Storage = window.localStorage): Season | null {
   try {
     const raw = storage.getItem(SEASON_KEY);
-    if (raw === null) return { season: null, retired: false };
-    const parsed = parseSeason(JSON.parse(raw));
-    if (parsed === null || parsed === 'retired') {
-      clearSeason(storage);
-      return { season: null, retired: parsed === 'retired' };
-    }
-    return { season: parsed, retired: false };
+    if (raw === null) return null;
+    const season = parseSeason(JSON.parse(raw));
+    if (season === null) clearSeason(storage);
+    return season;
   } catch {
-    return { season: null, retired: false };
+    return null;
   }
 }
 

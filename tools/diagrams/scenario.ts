@@ -38,7 +38,7 @@ export function contextOf(track: TrackData): RaceContext {
 }
 
 /**
- * Car 1 on `start` to play, one more car per entry of `cars`, all humans, seed 0, the default rules. Car 1 is on soft tires, whose cap is
+ * Car 1 on `start` to play, one more car per entry of `cars`, all humans, seed 0. Car 1 is on soft tires, whose cap is
  * 9 points a move (the doc's "9-point cap"); hard and medium cap at 8, and a picture that wants them says so in `edit`.
  */
 export function positionOf(

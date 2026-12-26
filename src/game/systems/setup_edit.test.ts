@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CarSetup } from '../types/car';
-import { fitToFeatures, nudgeFuel, nudgePsi, nudgeWing } from './setup_edit';
+import { editableSetup, nudgeFuel, nudgeWing } from './setup_edit';
 
 const base = (): CarSetup => ({
   compound: 'medium',
@@ -21,16 +21,6 @@ describe('setup edits', () => {
     expect(setup.wing).toBe('high');
   });
 
-  it('moves all four pressures together within the limits', () => {
-    const setup = base();
-    nudgePsi(setup, 1);
-    expect(setup.psi).toEqual({ fl: 23, fr: 23, rl: 23, rr: 23 });
-    nudgePsi(setup, 100);
-    expect(setup.psi.fl).toBe(35);
-    nudgePsi(setup, -100);
-    expect(setup.psi.rr).toBe(15);
-  });
-
   it('steps the fuel load by 5 from a full tank, between 40 and 100', () => {
     const setup = base();
     nudgeFuel(setup, 1);
@@ -41,14 +31,12 @@ describe('setup edits', () => {
     expect(setup.fuelLoad).toBe(40);
   });
 
-  it('trades what the rules do not offer for the closest thing, on a copy', () => {
+  it('edits a copy, on a full tank when the setup names no load', () => {
     const original = base();
-    const v2 = fitToFeatures(original, { medium: false, fuelLoad: false, psi: true });
-    expect(v2.compound).toBe('hard');
-    expect(v2.fuelLoad).toBeUndefined();
-    expect(original.compound).toBe('medium');
-    expect(fitToFeatures(original, { medium: true, fuelLoad: true, psi: false }).fuelLoad).toBe(
-      100
-    );
+    const edited = editableSetup(original);
+    expect(edited.fuelLoad).toBe(100);
+    edited.psi.fl = 30;
+    expect(original).toEqual(base());
+    expect(editableSetup({ ...original, fuelLoad: 60 }).fuelLoad).toBe(60);
   });
 });

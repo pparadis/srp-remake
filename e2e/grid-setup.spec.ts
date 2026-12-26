@@ -34,8 +34,6 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   await expect(page.getByTestId('hud-pace')).toContainText('HEAVY');
   // nobody pressed Setup: the panel is already open
   await expect(panel).toBeVisible();
-  // the tire pressures cost nothing (#163): no row for them (visibility is computed from the CSS, `hidden` alone is not enough)
-  await expect(page.getByTestId('setup-psi-row')).toBeHidden();
 
   await press('compound-soft');
   await press('fuel-minus');
@@ -82,7 +80,7 @@ test('grid setup on a phone in landscape: the menu is inside the screen and noth
   expect(box.x + box.width).toBeLessThanOrEqual(874);
   // two columns on a wide screen: it fits the 348 px height without scrolling
   expect(box.height).toBeLessThanOrEqual(348);
-  // the stint lines give two numbers on v6: they and the buttons stay inside the card, in portrait too
+  // the stint lines give two numbers: they and the buttons stay inside the card, in portrait too
   for (const width of [390, 874]) {
     await page.setViewportSize({ width, height: 348 });
     expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px wide`).toBe(

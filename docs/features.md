@@ -3,12 +3,10 @@
 Every rule of a race, one entry each (game modes such as the championship, bot levels, online play and replay are not
 here). The id is what the guarding tests carry in their title: `git grep '\[drafting\]'` finds them.
 `tools/features.test.ts` fails when an id has no tagged test, a tag has no entry here, a doc link is broken, or the
-default rules version has no history line.
+current rules have no history line.
 
 To add a rule: add its entry (id, one sentence, link to its doc section, issue), put `[id]` in the title of the tests
-that guard it, and add it to the history line of the rules version that brings it.
-
-"(v6 only)" and the like mark a feature that is not in every version still playable (v3, v4, v6).
+that guard it, and add a history line. "Changing a rule" in `AGENTS.md` has all the steps.
 
 ## Movement
 
@@ -27,38 +25,38 @@ that guard it, and add it to the history line of the rules version that brings i
 
 ## Pit lane
 
-- `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell, and the entry ends the move (on v3 and v4 a route could run through the pit lane). [Pit rules](movement-spec.md#pit-rules), #329
+- `pit-entry`: The pit lane is entered only from lane 1, from the zone just before the entry cell, and the entry ends the move. [Pit rules](movement-spec.md#pit-rules), #329
 - `pit-lane`: In the pit lane a car moves one cell at a time or jumps from next to a box to a box ahead, and leaves onto lane 1. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-stop`: A stop on a pit box fits fresh tires, refuels, may change the setup and costs the car its next turn. [Pit rules](movement-spec.md#pit-rules), none found
 - `no-second-stop`: After a stop, pit boxes are not offered again until the car has left the pit lane. [Pit rules](movement-spec.md#pit-rules), none found
 - `pit-exit-skip`: After a stop, a car in a pit box may jump to the pit lane cell just past the last box. [Pit rules](movement-spec.md#pit-rules), none found
-- `pit-lane-passing` (v4, v6 only): A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
+- `pit-lane-passing`: A car in the pit lane takes the first free cell past the cars in front of it. [Pit rules](movement-spec.md#pit-rules), #249
 
 ## Race
 
 - `lap-counting`: Crossing the start line in any lane, the pit lane included, completes a lap, and the first car to the race distance wins. [Laps](movement-spec.md#laps), none found
 - `seeded-grid`: The race seed decides every car's grid slot (except championship race 3, whose grid is reversed from the standings), and the pole sitter plays first. [Seed, personalities and the grid](bot-system.md#seed-personalities-and-the-grid), none found
-- `leader-first` (v4, v6 only): Each round the cars play in standing order, the leader first. [Play order](movement-spec.md#play-order-on-rules-v4-138), #138
+- `leader-first`: Each round the cars play in standing order, the leader first. [Play order](movement-spec.md#play-order-138), #138
 
 ## Car and resources
 
-- `grid-setup`: A car may change its setup for free until it has played its first turn. [Car setup](strategy-and-feel.md#car-setup-compound-fuel-load-wing-rules-v3-148), #48
-- `compounds`: Hard, medium and soft tires differ in move cap, budget and life. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
-- `fuel-load`: A car chooses its fuel load, 40 to 100, and a stop refuels up to it. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
-- `heavy-tank`: A car holding more than 70 fuel has one move point less in its budget. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
-- `wear-by-move-size`: A move of 7 points or less wears less fuel and tire per cell than an 8, and a 9 wears more. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
-- `worn-out`: A car with a tire or the tank empty moves at most 4 points. [Resources](movement-spec.md#resources-on-rules-v3-148), #148
+- `grid-setup`: A car may change its setup for free until it has played its first turn. [Car setup](strategy-and-feel.md#car-setup-compound-fuel-load-wing-148), #48
+- `compounds`: Hard, medium and soft tires differ in move cap, budget and life. [Resources](movement-spec.md#resources-148), #148
+- `fuel-load`: A car chooses its fuel load, 40 to 100, and a stop refuels up to it. [Resources](movement-spec.md#resources-148), #148
+- `heavy-tank`: A car holding more than 70 fuel has one move point less in its budget. [Resources](movement-spec.md#resources-148), #148
+- `wear-by-move-size`: A move of 7 points or less wears less fuel and tire per cell than an 8, and a 9 wears more. [Resources](movement-spec.md#resources-148), #148
+- `worn-out`: A car with a tire or the tank empty moves at most 4 points. [Resources](movement-spec.md#resources-148), #148
 - `wing`: The wing level trades one budget point for more or less tire and fuel wear. [Downforce](strategy-and-feel.md#downforce-wing), #48
-- `lane-factors` (v3, v4 only): The inner lane wears more tire and less fuel, the outer lane the reverse. [Costs](movement-spec.md#costs), none found
-- `lane-trade-off` (v6 only): Tire wear per cell falls with the lane's length and fuel is the same in every lane. [Lanes as a trade-off](movement-spec.md#lanes-as-a-trade-off-on-rules-v6-268), #268
+- `lane-trade-off`: Tire wear per cell falls with the lane's length and fuel is the same in every lane. [Lanes as a trade-off](movement-spec.md#lanes-as-a-trade-off-268), #268
 
 ## History
 
-One line per rules id: what it brought. A tag holds the code of that version.
+What changed, and when. Races played before the last line keep their result but have no recap or replay. The name in
+brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
-- `v1` (2026-10-16, retired): every rule of its time, with distances read from `forwardIndex`. #118, tag `rules-v1`
-- `v2` (2026-10-18, retired): distances by lap position, `route-search` with no cap on cars passed. #114, #102, tag `rules-v2`
-- `v3` (2026-10-22): `compounds`, `fuel-load`, `heavy-tank`, `wear-by-move-size`; tire pressures ignored. #148, #163, tag `rules-v3`
-- `v4` (2026-10-31): `leader-first`, `pit-lane-passing`. #138, #249, tag `rules-v4`
-- `v5` (2026-11-24, retired): the draft of `v6`; its races keep their result and no longer replay. #268, no tag
-- `v6` (2026-12-25, default): `lane-trade-off` replaces `lane-factors`; `pit-entry` ends the move. #268, #329, #311, tag `rules-v6`
+- 2026-12-25: `lane-trade-off` replaces the fixed wear per lane, and `pit-entry` ends the move. #268, #329, #311 (races of its PR preview: `v6`)
+- 2026-11-24: a draft of the lane trade-off, played by choice only. #268 (`v5`)
+- 2026-10-31: `leader-first`, `pit-lane-passing`. #138, #249 (`v4`, tag `rules-v4`)
+- 2026-10-22: `compounds`, `fuel-load`, `heavy-tank`, `wear-by-move-size`; tire pressures cost nothing. #148, #163 (`v3`, tag `rules-v3`)
+- 2026-10-18: distances by lap position, `route-search` with no cap on cars passed. #114, #102 (`v2`, tag `rules-v2`)
+- 2026-10-16: the first rules with a name. #118 (`v1`, tag `rules-v1`)

@@ -1,5 +1,5 @@
 import type { RaceSummary } from '../net/backend_api';
-import { replayBlock } from '../game/rules/ids';
+import { replayBlock } from '../game/rules/rules_id';
 
 // The public history of races (#170): a list of the latest finished races from the server, each one opening as a recap.
 // DOM only, no Phaser. `show*` fill it as the request goes: loading, the list, or what went wrong.
@@ -90,8 +90,8 @@ export function mountHistoryPage(
           h('td', {}, race.source === 'online' ? 'Online' : 'Solo'),
           h('td', {}, `${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}`),
           h('td', {}, `${race.cars} cars`),
-          h('td', {}, blocked ? `${race.rulesVersion} (retired)` : race.rulesVersion),
-          h('td', {}, `Car ${race.winnerCarId} won`)
+          h('td', {}, `Car ${race.winnerCarId} won`),
+          h('td', {}, blocked ? 'Result only' : 'Open')
         );
         if (!blocked) row.addEventListener('click', () => callbacks.onOpen(race.id));
         return row;
@@ -106,7 +106,7 @@ export function mountHistoryPage(
             h(
               'tr',
               {},
-              ...['When', 'Played', 'Length', 'Field', 'Rules', 'Result'].map((l) => h('th', {}, l))
+              ...['When', 'Played', 'Length', 'Field', 'Result', 'Recap'].map((l) => h('th', {}, l))
             )
           ),
           h('tbody', {}, ...rows)
@@ -114,7 +114,15 @@ export function mountHistoryPage(
         note(
           `The latest ${races.length}. Select a race for its recap and the board replay.`,
           'history-hint'
-        )
+        ),
+        ...(races.some((race) => replayBlock(race.rulesVersion))
+          ? [
+              note(
+                'Result only: the race was played before the rules changed, so it has no recap or replay any more.',
+                'history-older'
+              )
+            ]
+          : [])
       );
     }
   };

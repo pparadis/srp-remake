@@ -86,7 +86,6 @@ export interface CarRecap {
 
 export interface RaceRecap {
   raceLaps: number;
-  rulesVersion: string;
   winnerCarId: number | null;
   cars: CarRecap[];
   turns: RecapTurn[];
@@ -253,7 +252,6 @@ export function raceRecap(
   });
   return {
     raceLaps: end.raceLaps,
-    rulesVersion: log.rulesVersion,
     winnerCarId: end.winnerCarId,
     cars: [...carsById.values()].sort((a, b) => a.place - b.place),
     turns

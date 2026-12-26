@@ -407,7 +407,7 @@ describe('decideBotAction', () => {
     });
 
     it('drifts to lane 1 towards the entry when a stop is due, and never overshoots it', () => {
-      // Z20_L2 is 7 cells before the entry; with 5 % tire left a long move would wear the tires out (rules v3), so it
+      // Z20_L2 is 7 cells before the entry; with 5 % tire left a long move would wear the tires out, so it
       // takes a shorter one in lane 1.
       const cell = targetCell(setup(12, 4, 'Z20_L2_00'));
       expect(cell.id).toBe('Z25_L1_00');
@@ -839,25 +839,15 @@ describe('drafting turns and the slingshot [drafting] [slingshot]', () => {
 
 describe('the pit entry ends a move from the track (#329) [pit-entry]', () => {
   // A car on the lane-1 cell before the pit entry, and one further along lane 1 that it would pass through the pits.
-  const beforeThePits = (rules?: 'v4') => {
+  it('offers no move through the whole pit lane past a car, and still offers the entry', () => {
     const seats = ['P1', 'P2'].map((ownerId) => ({ isBot: false, ownerId }));
-    const state = createRace(ctx, seats, 5, 0, rules);
+    const state = createRace(ctx, seats, 5);
     Object.assign(state.cars[0]!, { cellId: 'Z27_L1_00', lapCount: 0 });
     Object.assign(state.cars[1]!, { cellId: 'Z06_L1_00', lapCount: 1 });
-    return state;
-  };
-
-  it('offers no move through the whole pit lane past a car, and still offers the entry', () => {
-    const state = beforeThePits();
     const targets = computeTargets(ctx, state, getActiveCar(state));
     expect(targets.has('Z28_L0_00')).toBe(true);
     expect(targets.has('Z07_L1_00')).toBe(false);
     expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z07_L1_00' }).ok).toBe(false);
-  });
-
-  it('v4 keeps it, so its races still replay', () => {
-    const state = beforeThePits('v4');
-    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z07_L1_00' }).ok).toBe(true);
   });
 });
 
@@ -871,8 +861,8 @@ describe('the leader plays first each round (#138) [leader-first]', () => {
   };
 
   // One round: cars 1 and 2 take their shortest move, car 3 (last to play) its longest.
-  function playRound(rules?: 'v3') {
-    const state = createRace(ctx, SEATS, 5, 0, rules);
+  function playRound() {
+    const state = createRace(ctx, SEATS, 5);
     const before = [...state.turn.order];
     for (let i = 0; i < before.length; i += 1) {
       const car = getActiveCar(state);
@@ -896,35 +886,25 @@ describe('the leader plays first each round (#138) [leader-first]', () => {
     const progress = state.turn.order.map((id) => progressOf(state, id));
     expect(progress).toEqual([...progress].sort((a, b) => b - a));
   });
-
-  it('keeps the grid order for a whole race on v3', () => {
-    const { state, before } = playRound('v3');
-    expect(state.turn.order).toEqual(before);
-  });
 });
 
-describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
-  const seats = [{ isBot: false, ownerId: 'P1' }];
-  const targetsOn = (rules: 'v4' | 'v6') => {
-    const state = createRace(ctx, seats, 5, 0, rules);
+describe('lanes as a trade-off (#268) [lane-trade-off]', () => {
+  const offered = () => {
+    const state = createRace(ctx, [{ isBot: false, ownerId: 'P1' }], 5);
     const car = getActiveCar(state);
     return { state, car, targets: computeTargets(ctx, state, car) };
   };
   const inLane = (targets: ReturnType<typeof computeTargets>, lane: number) =>
     [...targets].filter(([id]) => ctx.cellMap.get(id)!.laneIndex === lane);
 
-  it('prices a lane-2 move easier on tire than v4 does, and a lane-1 move the same', () => {
-    const v4 = targetsOn('v4').targets;
-    const v6 = targetsOn('v6').targets;
-    const [id, middle] = inLane(v6, 2)[0]!;
-    expect(middle.tireCost).toBeLessThan(v4.get(id)!.tireCost);
-    for (const [lane1Id, info] of inLane(v6, 1)) {
-      expect(info.tireCost).toBe(v4.get(lane1Id)!.tireCost);
-    }
+  it('wears the tires less in lane 2 than in lane 1 over the same cells', () => {
+    const { targets } = offered();
+    const tire = (lane: number) => inLane(targets, lane).find(([, t]) => t.distance === 5)![1];
+    expect(tire(2).tireCost).toBeLessThan(tire(1).tireCost);
   });
 
   it('burns fuel by length only: the same per cell in every lane', () => {
-    const { targets } = targetsOn('v6');
+    const { targets } = offered();
     const perCell = (lane: number) =>
       inLane(targets, lane)
         .filter(([, t]) => t.distance === 5)
@@ -934,7 +914,7 @@ describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
 
   // #289: the outside is easy on tires, so a car short of them stayed there and drove past the entry.
   it.each(['hard', 'normal'] as const)('a %s bot due a stop comes in from lane 3', (botLevel) => {
-    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1', botLevel }], 12, 0, 'v6');
+    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1', botLevel }], 12);
     const car = getActiveCar(state);
     Object.assign(car, { cellId: 'Z06_L3_00', lapCount: 5, tire: 30, fuel: 25 });
     while (car.lapCount === 5 && !car.pitServiced) {
@@ -945,7 +925,7 @@ describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
 
   it('a bot due a stop waits short of a taken entry when the next lap would be on empty', () => {
     const cars = [1, 2].map((i) => ({ isBot: true, ownerId: `BOT${i}` }));
-    const state = createRace(ctx, cars, 12, 0, 'v6');
+    const state = createRace(ctx, cars, 12);
     const car = getActiveCar(state);
     const entry = 'Z27_L1_00'; // the lane-1 cell a stop starts from
     Object.assign(car, { cellId: 'Z24_L1_00', lapCount: 5, tire: 15, fuel: 25 });
@@ -960,7 +940,7 @@ describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
   });
 
   it('a bot due a stop does not end beside the last lane-1 cell before the entry', () => {
-    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1' }], 12, 0, 'v6');
+    const state = createRace(ctx, [{ isBot: true, ownerId: 'BOT1' }], 12);
     const car = getActiveCar(state);
     Object.assign(car, { cellId: 'Z22_L2_00', lapCount: 5, tire: 25, fuel: 20 });
     const scores = new Map(
@@ -971,7 +951,7 @@ describe('lanes as a trade-off (v6, #268) [lane-trade-off]', () => {
   });
 
   it('applies the price of the target lane to the car', () => {
-    const { state, car, targets } = targetsOn('v6');
+    const { state, car, targets } = offered();
     const [id, info] = inLane(targets, 2)[0]!;
     const tire = car.tire;
     expect(applyAction(ctx, state, { type: 'move', targetCellId: id }).ok).toBe(true);

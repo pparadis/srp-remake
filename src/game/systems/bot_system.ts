@@ -20,7 +20,6 @@ import {
   EASY_NOISE,
   HARD_ADAPT,
   LANE_SPAN,
-  LANE_SPAN_TRADE_OFF,
   PERSONALITIES,
   QUEUE_RANGE
 } from './bot_style';
@@ -247,9 +246,7 @@ function fieldScore(
   const len = plan.spineLen;
   let score = 0;
   score +=
-    ((style.innerLane + extra.innerLane) *
-      (plan.resources.laneWear ? LANE_SPAN_TRADE_OFF : LANE_SPAN) *
-      (OUTER_MAIN_LANE - cell.laneIndex)) /
+    ((style.innerLane + extra.innerLane) * LANE_SPAN * (OUTER_MAIN_LANE - cell.laneIndex)) /
     (OUTER_MAIN_LANE - 1);
   if (cell.laneIndex !== from.laneIndex) score += style.laneChange;
   const overtake = style.overtake + extra.overtake;
@@ -305,17 +302,17 @@ export function evaluateNormalTargets(
   const toFeeder = plan && from && !inPitLane ? cellsToFeeder(from, plan) : null;
   const weights =
     plan && from && !inPitLane ? resourceWeights(car, from, plan) : { tire: 1, fuel: 1 };
-  // A due stop replaces the tires: saving them then only holds a v6 car outside, past the pit entry (#289).
-  if (stopDue && resources.laneWear) weights.tire = 1;
+  // A due stop replaces the tires: saving them then only holds the car outside, past the pit entry (#289).
+  if (stopDue) weights.tire = 1;
   let overshootPenalty: number = NORMAL.overshootFeederPenalty;
-  if (stopDue && resources.laneWear && plan && from && toFeeder !== null) {
-    // v6: a miss also costs the cells crawled on empty before the entry comes round again, ten points each.
+  if (stopDue && plan && from && toFeeder !== null) {
+    // A miss also costs the cells crawled on empty before the entry comes round again, ten points each.
     const { untilEmpty } = projectShortfall(car, from, plan);
     overshootPenalty += Math.max(0, toFeeder + plan.spineLen - untilEmpty) * 10;
   }
   const wear = wearPerCell(car.setup, resources);
   const style = plan?.style ?? PERSONALITIES.balanced;
-  // The largest move size the car can keep to the flag (v3): each point above it costs style.paceWeight.
+  // The largest move size the car can keep to the flag: each point above it costs style.paceWeight.
   const pace = plan && from && !inPitLane ? sustainablePace(car, from, plan) : fullCap;
 
   let selectedCellId: string | null = null;
@@ -359,13 +356,11 @@ export function evaluateNormalTargets(
         else score += stopDue ? NORMAL.pitEntryBonus : -NORMAL.pitEntryAvoid;
       } else if (stopDue && from && cell.laneIndex !== PIT_LANE) {
         // Steer for the one cell a stop can start from: lane 1, landing exactly on it.
-        if (resources.laneWear) {
-          score += NORMAL.innerLaneBonus * (OUTER_MAIN_LANE - cell.laneIndex);
-        } else if (cell.laneIndex === 1) score += NORMAL.innerLaneBonus;
+        score += NORMAL.innerLaneBonus * (OUTER_MAIN_LANE - cell.laneIndex);
         if (toFeeder !== null && toFeeder > 0) {
           const delta = (cell.forwardIndex - from.forwardIndex + plan.spineLen) % plan.spineLen;
           // Coming in takes at least a cell a lane: a car that ends closer than that has missed the feeder (#289).
-          const wayIn = resources.laneWear ? cell.laneIndex - 1 : 0;
+          const wayIn = cell.laneIndex - 1;
           if (delta === toFeeder && cell.laneIndex === 1) score += NORMAL.landOnFeederBonus;
           else if (delta + wayIn > toFeeder) score -= overshootPenalty;
         }
