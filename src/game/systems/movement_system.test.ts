@@ -191,6 +191,30 @@ describe('computeValidTargets', () => {
     expect(targets.has('B2')).toBe(false);
   });
 
+  it('[one-lane-a-move] a long move from an edge lane never ends in the other edge lane', () => {
+    const index = buildTrackIndex(parseTrack(track));
+    const lanesFrom = (cellId: string) =>
+      new Set(
+        Array.from(
+          computeValidTargets(
+            index,
+            cellId,
+            new Set([cellId]),
+            9,
+            {},
+            {
+              tireRate: 0.5,
+              fuelRate: 0.45,
+              setup: { compound: 'soft', psi: { fl: 23, fr: 23, rl: 21, rr: 21 }, wing: 'medium' }
+            }
+          ).keys(),
+          (id) => index.cellMap.get(id)?.laneIndex
+        )
+      );
+    expect(lanesFrom('Z05_L1_00')).toEqual(new Set([1, 2]));
+    expect(lanesFrom('Z05_L3_00')).toEqual(new Set([2, 3]));
+  });
+
   it('allows lane change past same-lane block', () => {
     const track = makeTrack();
     const occupied = new Set(['B2']);

@@ -36,7 +36,7 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 | Style (label)        | wearWeight | shareWeight | innerLane | laneChange | overtake | queue | block | pit gain / window                | Character                                                      |
 | -------------------- | ---------- | ----------- | --------- | ---------- | -------- | ----- | ----- | -------------------------------- | -------------------------------------------------------------- |
 | balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 0     | 0     | 0 / 0                            | the pre-personality Normal bot                                 |
-| Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-6 on medium), risks tire        |
+| Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-7 on medium), risks tire        |
 | Steady               | 1          | 48          | 1         | -3         | 0        | 0     | 0     | 0 / 0                            | even spend, inner lane, few lane changes                       |
 | Racer                | 1          | 2           | 0.7       | +2         | 30       | 10    | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
 | Defender             | 1          | 2           | 1.2       | -8         | 0        | 0     | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
@@ -140,8 +140,8 @@ pass `"autopilot"` explicitly.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
   it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest. On
-  the small oval it picks soft and High wing for most lengths, medium and High at 8, 14 and 15 laps, soft and Medium at 9
-  and 10, and the plain medium pair at 1 and 3. It never picks hard or Low.
+  the small oval, up to 20 laps, it picks soft and High wing for most lengths, medium and High at 8, 14 and 15 laps,
+  soft and Medium at 9 and 10, and the plain medium pair at 1 and 3. It never picks hard or Low.
   Normal and Hard set up on the grid in `createRace` (the setup cannot change after the first move) and service with
   the same choice at a stop; Easy keeps the setup it is dealt (also at a stop). The model is
   a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
