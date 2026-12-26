@@ -917,7 +917,6 @@ export class RaceSession {
     const mine = this.localCar();
     const ordered = sortCarsByProgress(this.cars, this.cellMap, {
       turnOrder: this.race.turn.order,
-      turnIndex: this.race.turn.index,
       trackIndex: this.ctx.trackIndex
     });
     const { hoverCell } = view;

@@ -7,6 +7,7 @@ import { must } from '../must';
 import type { BotLevel, Car, CarSetup } from '../types/car';
 import { feedLines, type FeedLine } from './race_feed';
 import { lapInProgress } from './lap_progress';
+import { sortCarsByProgress } from './ordering_system';
 import { rankPosition } from './track_index';
 
 /** What a car chose at a pit stop, and what it had left when it came in. */
@@ -100,17 +101,17 @@ function progressIn({ trackIndex, cellMap }: RaceContext, car: Car): number {
   );
 }
 
-/** The car ids of a finished race in the recap's places: the winner first (the first across the line), then by distance. */
+/**
+ * The car ids of a finished race in the recap's places: the winner first (the first across the line), then in the order
+ * of the live standings at that moment, level cars included (#339).
+ */
 export function finishOrder(ctx: RaceContext, state: RaceState): number[] {
-  return [...state.cars]
-    .sort((a, b) =>
-      a.carId === state.winnerCarId
-        ? -1
-        : b.carId === state.winnerCarId
-          ? 1
-          : progressIn(ctx, b) - progressIn(ctx, a)
-    )
-    .map((car) => car.carId);
+  const order = sortCarsByProgress(state.cars, ctx.cellMap, {
+    turnOrder: state.turn.order,
+    trackIndex: ctx.trackIndex
+  }).map((car) => car.carId);
+  const winner = state.winnerCarId;
+  return winner === null ? order : [winner, ...order.filter((carId) => carId !== winner)];
 }
 
 export function raceRecap(

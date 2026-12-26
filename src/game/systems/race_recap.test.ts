@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import {
   applyAction,
+  computeTargets,
   createRace,
   createRaceContext,
   decideBotAction,
@@ -11,6 +12,7 @@ import {
 } from '../race/race_engine';
 import { logAction, replayEnd, startRaceLog, type RaceLog } from '../race/race_log';
 import type { TrackData } from '../types/track';
+import { sortCarsByProgress } from './ordering_system';
 import { finishOrder, raceRecap } from './race_recap';
 
 const ctx = createRaceContext(track as unknown as TrackData);
@@ -118,4 +120,35 @@ describe('finishOrder (#273)', () => {
       expect(finishOrder(ctx, end)[0]).toBe(end.winnerCarId);
     }
   });
+
+  // Cars 1 and 2 level on Z05, car 3 ahead: the live table, the next round and the results must list them alike.
+  it.each([
+    { order: [1, 2, 3], expected: [3, 1, 2] },
+    { order: [2, 1, 3], expected: [3, 2, 1] }
+  ])(
+    'level cars: standings, next round and results agree, play order $order (#339) [leader-first]',
+    ({ order, expected }) => {
+      const seats = ['P1', 'P2', 'P3'].map((ownerId) => ({ isBot: false, ownerId }));
+      const state = createRace(ctx, seats, 5);
+      ['Z05_L1_00', 'Z05_L2_00', 'Z08_L1_00'].forEach((cellId, i) =>
+        Object.assign(state.cars[i]!, { cellId, lapCount: 1 })
+      );
+      state.turn.order = [...order];
+      for (let index = 0; index < order.length; index += 1) {
+        state.turn.index = index;
+        const table = sortCarsByProgress(state.cars, ctx.cellMap, {
+          turnOrder: state.turn.order,
+          trackIndex: ctx.trackIndex
+        });
+        expect(table.map((car) => car.carId)).toEqual(expected);
+        expect(finishOrder(ctx, state)).toEqual(expected);
+      }
+      // car 3, the last of the round, plays: the round wraps
+      const targets = computeTargets(ctx, state, getActiveCar(state));
+      const targetCellId = [...targets.keys()].find((id) => id.includes('_L1_'))!;
+      expect(applyAction(ctx, state, { type: 'move', targetCellId }).ok).toBe(true);
+      expect(state.turn).toEqual({ order: expected, index: 0 });
+      expect(finishOrder(ctx, state)).toEqual(expected);
+    }
+  );
 });

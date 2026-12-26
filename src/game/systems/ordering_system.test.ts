@@ -66,7 +66,7 @@ describe('sortCarsByProgress', () => {
     expect(ordered[1]?.carId).toBe(2);
   });
 
-  it('uses player/bot turn order as tie-break when lap and fwd are equal', () => {
+  it('level cars keep the play order of the round, whatever their car number (#339)', () => {
     const cellMap = new Map<string, TrackCell>([
       ['A', makeCell('A', 7)],
       ['B', makeCell('B', 7)],
@@ -74,10 +74,7 @@ describe('sortCarsByProgress', () => {
     ]);
     const cars = [makeCar(1, 'A'), makeCar(2, 'B'), makeCar(3, 'C')];
 
-    const ordered = sortCarsByProgress(cars, cellMap, {
-      turnOrder: [1, 2, 3],
-      turnIndex: 1
-    });
+    const ordered = sortCarsByProgress(cars, cellMap, { turnOrder: [2, 3, 1] });
 
     expect(ordered.map((c) => c.carId)).toEqual([2, 3, 1]);
   });
@@ -89,10 +86,7 @@ describe('sortCarsByProgress', () => {
     ]);
     const cars = [makeCar(1, 'A'), makeCar(2, 'B')];
 
-    const ordered = sortCarsByProgress(cars, cellMap, {
-      turnOrder: [2],
-      turnIndex: 0
-    });
+    const ordered = sortCarsByProgress(cars, cellMap, { turnOrder: [2] });
 
     expect(ordered.map((c) => c.carId)).toEqual([2, 1]);
   });
@@ -103,7 +97,7 @@ describe('sortCarsByProgress', () => {
       ['B', makeCell('B', 7)]
     ]);
     const cars = [makeCar(2, 'A'), makeCar(1, 'B')];
-    const ordered = sortCarsByProgress(cars, cellMap, { turnOrder: [], turnIndex: 0 });
+    const ordered = sortCarsByProgress(cars, cellMap, { turnOrder: [] });
     expect(ordered.map((c) => c.carId)).toEqual([1, 2]);
   });
 
@@ -116,14 +110,14 @@ describe('sortCarsByProgress', () => {
 
   it('ranks the front row ahead of cars behind the line at the start (lapCount -1)', () => {
     const cars = [makeCar(1, 'SF', 0), makeCar(2, 'B26', -1), makeCar(3, 'B27', -1)];
-    const ordered = sortCarsByProgress(cars, grid, { turnOrder: [1, 2, 3], turnIndex: 0 });
+    const ordered = sortCarsByProgress(cars, grid, { turnOrder: [1, 2, 3] });
     expect(ordered.map((c) => c.carId)).toEqual([1, 3, 2]);
   });
 
   it('keeps ranking sensible across the line: a car 5 cells into lap 1 leads one just over the line', () => {
     // car 3 started at 27 and crossed the line (silent, -1 -> 0) to fwd 0; car 1 is 5 cells in.
     const cars = [makeCar(3, 'SF', 0), makeCar(1, 'C05', 0), makeCar(2, 'B26', -1)];
-    const ordered = sortCarsByProgress(cars, grid, { turnOrder: [1, 2, 3], turnIndex: 0 });
+    const ordered = sortCarsByProgress(cars, grid, { turnOrder: [1, 2, 3] });
     expect(ordered.map((c) => c.carId)).toEqual([1, 3, 2]);
   });
 
