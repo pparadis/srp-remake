@@ -16,6 +16,7 @@ import {
   type Season
 } from '../game/season';
 import {
+  OLD_SEASON_KEY,
   SEASON_KEY,
   clearSeason,
   loadOnlineSeason,
@@ -211,8 +212,23 @@ describe('the stored season (#273)', () => {
       [1, 2, 3, 4]
     ]);
     // what an older page stored: the season, plus the name of the rules it started under
-    window.localStorage.setItem(SEASON_KEY, JSON.stringify({ ...started, rulesVersion: 'v3' }));
+    const old = JSON.stringify({ ...started, rulesVersion: 'v3' });
+    window.localStorage.setItem(OLD_SEASON_KEY, old);
     expect(loadSeason()).toMatchObject(started);
+
+    // An older page deletes a season that names no rules, so ours is kept where it does not look.
+    const next = recordResult(started, 2, [1, 2, 3, 4], null);
+    saveSeason(next);
+    expect(window.localStorage.getItem(OLD_SEASON_KEY)).toBe(old);
+    window.localStorage.removeItem(OLD_SEASON_KEY);
+    expect(loadSeason()).toEqual(next);
+  });
+
+  it('an abandoned season does not come back from the older copy', () => {
+    window.localStorage.setItem(OLD_SEASON_KEY, JSON.stringify(season()));
+    saveSeason(season());
+    clearSeason();
+    expect(loadSeason()).toBeNull();
   });
 });
 

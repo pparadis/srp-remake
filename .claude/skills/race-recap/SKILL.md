@@ -28,14 +28,14 @@ names, trackId }` to a seated player once somebody has won (409 before, 401 bad 
 
 - A solo season of the 4 races of `SEASON_CALENDAR` (`src/game/season.ts`, pure, no engine; the browser's copy is `src/ui/season_store.ts`): one human (car 1) against
   the same named bots with a pinned style (`SeasonDriver`), F1 points, a tie to the most wins, then count-back, then the
-  last race. It lives in `localStorage["srp:season"]` (one at a time) and keeps each race's finishing order itself
+  last race. It lives in `localStorage["srp:championship"]` (one at a time; one from before #311 is read from `srp:season`, which is never written) and keeps each race's finishing order itself
   (`result.order`, the recap's places from `RaceSession.recapInfo().order` = `finishOrder`), so the table outlives the
   saved races (only the last 10 are kept); a result links to its recap while that saved race still exists.
   `loadSeason` drops a broken one. One started before a rule change carries on under the new rules, with its points.
 - A season race is built from the season, never from the Quick race card: `getComposition()` in `main.ts` gives its
   track, laps, seed and bots, and `seasonCars()` pins names, styles (`RaceSeat.style`) and the grid on the session
   (`RaceSessionSetup.names/styles/grid`, through the `REG_SEASON_CARS` registry key). The cars and bot level are the
-  Quick race card's when "Start championship" is pressed; the rules are the default. The grid of race 3 is the
+  Quick race card's when "Start championship" is pressed. The grid of race 3 is the
   standings reversed (`seasonGrid`): `createRace(..., grid)` and `RaceLog.grid` take it, `replayRace` and the upload
   accept it (`createRace` refuses a grid that is not one slot per car, so a bad upload is a 400).
 - No restart: Next race marks the race `started`; one that is not finished (back, the tab closed and reopened) is
