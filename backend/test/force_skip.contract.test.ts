@@ -6,7 +6,7 @@ import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
 import { BASE_CONFIG as CONFIG } from './helpers.js';
 
-test('force-skip: 409 when the autopilot turn is refused, not a 200 with nothing played', async (t) => {
+test('[autopilot] force-skip: 409 when the autopilot turn is refused, not a 200 with nothing played', async (t) => {
   class RefusingStore extends LobbyStore {
     override applyTurnAction(): ApplyResult {
       return { ok: false, reason: 'invalid_target' };

@@ -2,7 +2,7 @@
 
 ## Docs
 
-- Movement rules: `docs/movement-spec.md`
+- Race rules, one entry each: `docs/features.md`; how moves are computed: `docs/movement-spec.md`
 - Multiplayer: `docs/multiplayer-spec.md` (see its Status section)
 - Bots (levels, seeded personalities, benchmark): `docs/bot-system.md`, `docs/bot-lookahead-spec.md`
 - Strategy readouts and game feel (stint, pit advice, toasts, sound): `docs/strategy-and-feel.md`

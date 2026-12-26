@@ -3,8 +3,8 @@
 ## Strategy helpers (`src/game/systems/strategy.ts`, Phaser-free)
 
 - `stintEstimate(car, spineLen, resources)`: cells and moves until tire or fuel reaches 0 at the car's compound,
-  wing (middle lane, no safety margin). One move is taken as 8 cells (`NORMAL_MOVE_POINTS`; the cycle budget is the
-  compound's plus the wing: `cycleBudget(setup)`).
+  wing (middle lane, no safety margin). One move is taken as a fifth of
+  the car's cycle budget (`cycleBudget`).
   The wear math is `wearPerCell` in `bot_plan.ts`, which uses `setupFactors` from `movement_system.ts`: there is
   one copy of it, shared by the engine costs, the bots, the HUD and the pit modal.
   The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
@@ -26,8 +26,8 @@
 - Hover tooltip: `Move 7 - tire 63% → 58% - fuel ...`, each part coloured by the level it lands on; a move
   that empties tire or fuel adds a warning. Targets that leave tire or fuel under 20% get a red ring on the
   board (thicker when empty).
-- Pit modal: stint of a fresh soft and hard set at the setup being edited, live. The same panel is the
-  grid setup ("Setup" button next to Skip, until the car's first move).
+- Pit modal: stint of a fresh set of each compound at the setup being edited, live. The grid setup is another panel with
+  the same choices ("Setup" button next to Skip, until the car's first move).
 
 ## Feel
 
@@ -38,15 +38,6 @@
 - The lap toast names the lap you just started ("Lap 2 / 5"), "Final lap" when the last lap starts. The first
   crossing of a car that started behind the line begins lap 1 silently; crossing after the last lap is the finish.
 
-## Laps, for players
-
-- A lap starts when you cross the start/finish line and the race ends when you cross it after the last lap, so
-  every car drives the same distance. The grid is staggered: the front row sits on the line and is in lap 1 at once;
-  cars in the rows behind show "Lap 0 / N" and "Cross the start line to begin lap 1" until their first crossing,
-  which costs them the few cells to the line (a pole sitter really is a little ahead).
-- The start line crosses the pit lane: a lap crossed there counts, as in F1, so a stop only costs the lost turn and the
-  slow one-step pit lane (about 40 cells; the pit advice and the bots plan for that). A pit-lane crossing can end the
-  race like any other.
 - Confetti is a pool of Images of baked colour swatches (`confetti.ts`) and removes itself after about 3.5 s.
   `__srp.freezeAnimations()` also stops it, for screenshots.
 - Sound (`src/ui/sound.ts`) is a WebAudio synth without asset files. It stays silent until the first click
@@ -55,38 +46,25 @@
 
 ## Car setup (compound, fuel load, wing; #148)
 
-Before the race, solo or online, a car picks a tire compound (hard, medium, soft), a fuel load and a wing level; the
-rules behind them are in `docs/movement-spec.md`, "Resources". The Setup panel is the pit modal, the same one
-a stop uses:
+The rules are [`grid-setup`](features.md#grid-setup), [`compounds`](features.md#compounds),
+[`fuel-load`](features.md#fuel-load) and [`wing`](features.md#wing). The grid has a page panel (`SetupPanel`), a stop its
+own panel on the board (`PitModal`); both edit a setup with `setup_edit.ts`:
 
 - **Grid setup** opens by itself on the player's first turn, once per car, prefilled with the default
   (`defaultSetup`: medium, Medium wing, `recommendedFuel`). The Setup button stays. **Suggested** applies the bots' pick
   (`bestSetup`) for this race.
 - **Compound:** a three-way selector, and a stint line for each (laps inside, laps outside and moves until tire or fuel runs
   out at that compound with the tank the load gives, not a full one).
-- **Fuel load:** a -/+ row in steps of 5 with what the load buys: "5.4 laps at 8s · heavy 1.2 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".
+- **Fuel load:** a -/+ row in steps of 5 with what the load buys: "5.2 laps at 8s · heavy 1.4 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".
 - **Car card:** a `MED` chip next to `SOFT` and `HARD`, the cap of a move, `HEAVY` while the tank is over 70, and "pace
   to the flag: 7/8/9", the largest move size the car can keep to the end (the bots' `sustainablePace`).
 - **Target tooltip:** the fuel and tire a move uses and the fuel a cell ("2.70 fuel a cell").
 - **Feed:** a grid setup says "Car N sets up: soft tires, high wing, 95% fuel"; a stop says how far it refuelled.
 - **Sandbox:** the compound picker has medium, and a fuel-load field.
 
-### Downforce (wing)
+### Drafting on screen
 
-Three levels per car, `CarSetup.wing`: `low`, `medium`, `high` (`WING_EFFECTS` in `constants.ts`).
-
-| wing   | cycle budget | tire wear | fuel wear |
-| ------ | ------------ | --------- | --------- |
-| Low    | +1           | x1.6      | x1.05     |
-| Medium | 0            | x1        | x1        |
-| High   | -1           | x0.8      | x0.9      |
-
-The cycle budget is the compound's (36, 39, 42) plus the wing, and costs go to 0.1.
-
-### Drafting
-
-**Drafting** (see `docs/movement-spec.md`, issues #83, #93 and #98): a car is in the tow when its last move ended 1-2
-cells behind a car in its lane. The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; the compact
+The rules are [`drafting`](features.md#drafting) and [`slingshot`](features.md#slingshot) (#83, #93, #98). The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; the compact
 phone bar shows a short chip instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`, 11px so the bar stays one
 line), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
 
@@ -163,6 +141,5 @@ several turns), so the scene animates the difference:
   points, tire and fuel used, pit stops) and the board draws that lap as a faint white line with a dot where each move
   ended. Click or tap it again, or "All cars", to stop. A tap near one of your own targets still picks the target.
 
-The grid setup is the `setup` action (compound, wing and fuel load; free, once, before the car's
-first move; it does not end the turn; `setup_locked` after that). Positions saved with two wing angles load as
+Positions saved with two wing angles load as
 Medium (`normalizeSetup` in `sandbox.ts`).

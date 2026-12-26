@@ -132,7 +132,7 @@ describe('pit-lane start line [lap-counting]', () => {
     expect(runner.lapCount).toBe(2);
   });
 
-  it('the first car to complete raceLaps wins, even when it does it in the pit lane', () => {
+  it('[finish] the first car to complete raceLaps wins, even when it does it in the pit lane', () => {
     const state = race(3, 2);
     const [a, b] = state.cars;
     b!.cellId = 'Z20_L1_00';
@@ -147,7 +147,7 @@ describe('pit-lane start line [lap-counting]', () => {
     });
   });
 
-  it('an on-track crossing that comes first wins; the pit car behind it never gets to cross', () => {
+  it('[finish] an on-track crossing that comes first wins; the pit car behind it never gets to cross', () => {
     const state = race(3, 2);
     const [a, b] = state.cars;
     a!.cellId = 'Z28_L0_00';
