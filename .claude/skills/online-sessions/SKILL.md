@@ -15,14 +15,15 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   (`SEASON_CALENDAR`), the same seats all season. `LobbyStore.beginSeasonRace` makes the `Season` (`newSeason`, humans
   first as cars 1..humanCars, then the bots with pinned names and styles; the id is a `randomUUID`, since it picks the
   season up again), renames the humans from the players and sets the settings' track and laps from the calendar;
-  `buildInitialRace` uses the season race's seed, the season's rules version and, in race 3, the reversed grid.
+  `buildInitialRace` uses the season race's seed and, in race 3, the reversed grid. A season started before a rule change carries on
+  under the new rules.
   `humanCars`, `botCars`, `totalCars`, `botLevel`, the track, the laps and `season` itself are 409 once race 1 has
   started and until the season is over (`SEASON_FIXED`); a player who joins takes a seat and its points. A race that
   is won is scored by `recordSeasonResult` in `announceTurn` before anyone is told, so the final broadcast carries the
   table; a host who is gone mid-race forfeits it (`terminateForHost`). Every change is kept with `keepSeason`
   (`RaceStore.saveSeason`, an upsert into the `seasons` table of `PgRaceStore`, newest `MAX_STORED_SEASONS` kept,
   fire-and-forget like the history, the saves of one season chained so they land in order). `POST /lobbies` with
-  `resumeSeasonId` opens a new lobby on a stored season (404 unknown, 409 over, retired or held by a live lobby, 503
+  `resumeSeasonId` opens a new lobby on a stored season (404 unknown, 409 over or held by a live lobby, 503
   store down; the race that was running counts as a forfeit; the live-lobby check comes right before the lobby is made,
   with no `await` between, and its 409 carries `code: 'season_running'`, the one 409 after which the home card stays).
   The browser keeps only `srp:online-season` (id and a line) for the home card's "Resume in a new lobby". The

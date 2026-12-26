@@ -31,7 +31,7 @@ names, trackId }` to a seated player once somebody has won (409 before, 401 bad 
   last race. It lives in `localStorage["srp:season"]` (one at a time) and keeps each race's finishing order itself
   (`result.order`, the recap's places from `RaceSession.recapInfo().order` = `finishOrder`), so the table outlives the
   saved races (only the last 10 are kept); a result links to its recap while that saved race still exists.
-  `loadSeason` drops a broken one, and one on a retired rules version with a notice on the home card.
+  `loadSeason` drops a broken one. One started before a rule change carries on under the new rules, with its points.
 - A season race is built from the season, never from the Quick race card: `getComposition()` in `main.ts` gives its
   track, laps, seed and bots, and `seasonCars()` pins names, styles (`RaceSeat.style`) and the grid on the session
   (`RaceSessionSetup.names/styles/grid`, through the `REG_SEASON_CARS` registry key). The cars and bot level are the
