@@ -188,7 +188,7 @@ describe('applyAction: pit [pit-stop]', () => {
   });
 });
 
-describe('applyAction: skip', () => {
+describe('applyAction: skip [skip-only-when-stuck]', () => {
   it('refuses a skip while moves are available', () => {
     const state = newRace();
     expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
