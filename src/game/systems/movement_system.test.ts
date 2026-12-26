@@ -170,7 +170,7 @@ describe('computeValidTargets', () => {
     expect(targets.size).toBe(1);
   });
 
-  it('prevents lane changes beyond adjacent lanes', () => {
+  it('[one-lane-a-move] prevents lane changes beyond adjacent lanes', () => {
     const track = makeTrack();
     const targets = computeValidTargets(
       buildTrackIndex(track),

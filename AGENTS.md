@@ -34,7 +34,7 @@ Project guide for Codex and other automation.
   (`start()` / `stop()`; `createApp` calls `stop()` in `preClose`). A new timer or socket behaviour goes there, and its
   test is a direct one in `backend/test/realtime.test.ts` (a `LobbyStore`, fake sockets, `mock.timers`), not a contract test.
 - Track data in `public/tracks/`, generator in `tools/`, track validation in `src/validation/`.
-- Docs in `docs/`: rules and design the code relies on (`movement-spec.md`, `bot-system.md`, ...).
+- Docs in `docs/`: rules and design the code relies on (`features.md` for the race rules, `movement-spec.md`, `bot-system.md`, ...).
 - Rule diagrams in `docs/img/` are generated from the engine (`npm run gen:diagrams`): after a rule change look at the
   changed picture before you commit it.
 - Plans are GitHub issues (label `plan`, plus `in-progress` once started; closed when shipped), not files in the repo.

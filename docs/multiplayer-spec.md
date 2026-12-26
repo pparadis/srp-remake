@@ -90,7 +90,7 @@ type Lobby = {
 - Host is always assigned `seatIndex = 0`.
 - Additional humans are assigned the lowest available seat index at join time.
 - During an active race, seat ownership is stable (no seat reshuffle).
-- Turn order is derived from ascending `seatIndex`.
+- Turn order is the race's own ([`seeded-grid`](features.md#seeded-grid), [`leader-first`](features.md#leader-first)).
 - Spawn/car identity is derived from ascending `seatIndex` (`carId = seatIndex + 1`).
 - Human cars use the owning player seat.
 - Bot seats fill all remaining unoccupied seats in ascending `seatIndex`.
@@ -273,7 +273,7 @@ lobby, including `raceState`), `turn.applied`, `race.ended`, `chat.message` (a `
 6. Lap target: `host-configurable raceLaps`, authoritative on server.
 7. Host disconnect: `end lobby/race after a grace period` (`HOST_GRACE_SECONDS`, default 45) so a reload survives.
 8. Action idempotency: `clientCommandId + server dedupe cache` is required for turn submissions.
-9. Seat model: `deterministic seatIndex-driven spawn + turn order + rematch preservation`.
+9. Seat model: `car ids from seatIndex + rematch preservation`; the race seed decides the grid.
 10. Transport fallback: `SSE deferred`; revisit only if concrete WebSocket compatibility issues appear in production-like environments.
 
 ## Delivery Plan

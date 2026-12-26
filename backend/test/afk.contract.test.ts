@@ -94,7 +94,7 @@ const post = (app: App, lobbyId: string, path: string, payload: unknown) =>
 
 const HUMANS = { totalCars: 2, humanCars: 2, botCars: 0, raceLaps: 3 };
 
-test('turn timer: an AFK seat is auto-played with source timeout and the timer re-arms', async (t) => {
+test('[autopilot] turn timer: an AFK seat is auto-played with source timeout and the timer re-arms', async (t) => {
   // 30 s * 0.02 = 0.6 s
   const { app, lobbyId, hostToken } = await setup(
     t,
@@ -204,7 +204,7 @@ test('turn timer: a grid setup is not a turn, so it does not restart the timer (
   host.ws.close();
 });
 
-test('force-skip: 401 bad token, 403 non-host, 409 not in race / bot active / stale revision, 200 plays an autopilot turn', async (t) => {
+test('[autopilot] force-skip: 401 bad token, 403 non-host, 409 not in race / bot active / stale revision, 200 plays an autopilot turn', async (t) => {
   const { app, lobbyId, hostToken, guestToken } = await setup(
     t,
     {},

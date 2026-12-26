@@ -24,26 +24,27 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 2. **Grid slot of each car**: `gridSlots(seed, n)[i]` is the starting slot (0 = pole) of car `i + 1`, a seeded
    Fisher-Yates; seed 0 keeps car order. The human is no longer always on pole. `spawnCars` puts the car on the cell of
    its slot and sets its lap count from that cell (front row 0, rows behind the line -1).
-3. **Play order**: `turnOrderOf(seed, n)`: the pole sitter plays first, then slot 2, ... Without it car 1 would move
+3. **Play order of the first round**: `turnOrderOf(seed, n)`: the pole sitter plays first, then slot 2, ... (from round
+   two on it follows the standings, [`leader-first`](features.md#leader-first)). Without it car 1 would move
    first every round wherever it starts and win every tie: equal-pace cars finish a race on the same turn, so the first
    mover wins (measured: from slot 2 of the grid the scripted strategist still won 100 % of 5-lap races). `carId`
    stays `seatIndex + 1`; the server's `activeSeatIndex` is the active car's seat (`activeSeatIndex(state)`), and the
-   client rebuilds the order from the seed.
+   page takes the order from the server's `turnOrder`.
 
 ### Personalities (parameter sets in `PERSONALITIES`, applied inside the Normal scorer and the stop plan)
 
 | Style (label)        | wearWeight | shareWeight | innerLane | laneChange | overtake | queue | block | pit gain / window                | Character                                                      |
 | -------------------- | ---------- | ----------- | --------- | ---------- | -------- | ----- | ----- | -------------------------------- | -------------------------------------------------------------- |
 | balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 0     | 0     | 0 / 0                            | the pre-personality Normal bot                                 |
-| Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (9-9-9-9-4), risks tire                  |
-| Steady               | 1          | 48          | 1         | -3         | 0        | 0     | 0     | 0 / 0                            | even spend (8-8-8-8-8), inner lane, few lane changes           |
+| Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-6 on medium), risks tire        |
+| Steady               | 1          | 48          | 1         | -3         | 0        | 0     | 0     | 0 / 0                            | even spend, inner lane, few lane changes                       |
 | Racer                | 1          | 2           | 0.7       | +2         | 30       | 10    | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
 | Defender             | 1          | 2           | 1.2       | -8         | 0        | 0     | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
 | Strategist (pit)     | 1          | 2           | 0.8       | 0          | 0        | 0     | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
-| Adaptive (Hard only) | 1          | 0           | 0.6       | 0          | 0        | 0     | 0     | 0 / 0                            | Hard's own taste, see below                                    |
+| Adaptive (Hard only) | 1          | 0           | 0.9       | 0          | 0        | 0     | 0     | 0 / 0                            | Hard's own taste, see below                                    |
 
 - `wearWeight` multiplies a move's tire+fuel cost; `shareWeight` is the points per point the remaining moves' even
-  share of the 40-point cycle shrinks (a cell of progress is 10 points, so 48 forces an even spend and 0 front-loads).
+  share of the cycle budget shrinks (a cell of progress is 10 points, so 48 forces an even spend and 0 front-loads).
 - `innerLane` is the share of `LANE_SPAN` (12 points) the driver sees between the inner and the outer lane (linear):
   the inner lane has 28 cells a lap against 30 and 32, so every move is worth a little more per lane inward.
   The lanes carry their own tire price (#268), which the score already counts through `resourceWeights`, so this
@@ -108,8 +109,8 @@ pass `"autopilot"` explicitly.
 
 ### Normal: budget, wear and pit plan (`bot_plan.ts`, `evaluateNormalTargets`)
 
-- **Move cycle** (40 points per 5 moves): a spend that leaves budget no later move can use (more than 9 per
-  remaining move) is penalised 10 points per wasted cell, and a spend above the even share of the remaining
+- **Move cycle** (the car's own [budget](features.md#move-budget) for 5 moves): a spend that leaves budget no later move
+  can use (more than the car's cap per remaining move) is penalised 10 points per wasted cell, and a spend above the even share of the remaining
   budget a little (2 points per point of share). Measured: front-loading is already time-optimal (the cycle total
   is fixed, and a finish is a threshold crossed mid-cycle), so the even-share term is only a tie-break; weights of
   6 or more made Normal slower, 0 to 3 are equivalent.
@@ -138,7 +139,9 @@ pass `"autopilot"` explicitly.
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
-  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest.
+  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest. On
+  the small oval it picks soft and High wing for most lengths, medium and High at 8, 14 and 15 laps, soft and Medium at 9
+  and 10, and the plain medium pair at 1 and 3. It never picks hard or Low.
   Normal and Hard set up on the grid in `createRace` (the setup cannot change after the first move) and service with
   the same choice at a stop; Easy keeps the setup it is dealt (also at a stop). The model is
   a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
@@ -179,7 +182,7 @@ order. Hard's edge is that margin.
 
 Bots follow a simple heuristic per turn:
 
-1. Compute valid targets via `computeValidTargets(...)`.
+1. Take the car's targets from `computeTargets` (`race_engine.ts`), the same ones a player gets.
 2. Discard targets disallowed by game state (pit boxes disallowed after service).
 3. Score remaining targets with a heuristic and choose the highest.
 4. If no valid targets, bot **skips**. A boxed-in car gets squeeze targets (extra move points per car passed, see `movement-spec.md`) from `computeTargets`, so it squeezes instead of skipping (also out of a blocked pit exit); scoring is unchanged and already uses `moveSpend`.
@@ -217,9 +220,8 @@ if isPitTrigger:
 
 ## Integration Points
 
-- **Turn flow:** on bot turn, call `computeValidTargets`, pick a target, and call `applyMove` or `recordMove(0)` to skip.
+- **Turn flow:** `decideBotAction` returns an action, and `applyAction` plays it like a player's.
 - **UI:** bot turns should still update `validTargets` and log output, but no drag input.
-- **Mode selection:** add a registry flag for bot mode (e.g. `REG_BOT_MODE`).
 
 ## Testing
 
@@ -326,7 +328,7 @@ pass); there is no separate "tuck in" term yet. `wearPerCell` and `bestSetup` do
 `tools/bot_bench.ts` prints **overtakes per race** (position swaps in the standings) to watch for trains.
 
 Since #98 the tow is judged at the END of a move (see `docs/movement-spec.md`), so bots get it constantly without
-trying: they end about 60% of their moves 1-2 cells behind a car, and a conga line of bots runs with `draftTurns` in
+trying: about 38% of their moves start in the tow over 5 laps (55 to 60% before the lane trade-off, #268), and a conga line of bots runs with `draftTurns` in
 the teens. With `--laps 5,8,12 --seeds 4`:
 
 |                              | start-of-turn rule (it never fired) | end-of-move rule (#98) |
@@ -360,7 +362,7 @@ sweep and the personality numbers in this section were measured before the lane 
   3.0 stops a race.
 - **Setup sweep** (`--setups`, a lone car so a tow or a block does not decide it): every compound was the
   fastest at some race length (no longer so for hard, see the known gaps) and no setup is fastest at every one. With
-  `TIRE_LIFE` 1.4 / 1.0 / 0.95: soft/high wins 3-7 laps, medium/high 8-9 and 13, medium/medium 10-11, hard/high 8 and 14. Medium's tire life was 1.1 first, equal to `FUEL_MARGIN`: tires and fuel ran out together, so hard never won.
+  tire lives of 1.4 / 1.0 / 0.95 (`COMPOUND_TABLE`) it was, before the lane trade-off: soft/high wins 3-7 laps, medium/high 8-9 and 13, medium/medium 10-11, hard/high 8 and 14. Medium's tire life was 1.1 first, equal to `FUEL_MARGIN`: tires and fuel ran out together, so hard never won.
 - **Levels** (4 races x 3 lengths x 8 seeds): Hard < Normal < Easy < Autopilot holds; Hard's edge over Normal is
   small, 0.02-0.08 places (adaptive inner lane 0.9). Do not tune a personality to help one level without
   re-running the ordering: pulling Racer's `queue` in from 10 to 4 improved Racer and with it Normal,
