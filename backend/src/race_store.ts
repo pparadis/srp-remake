@@ -247,6 +247,7 @@ const COLUMNS =
 /** Postgres (Neon). The table is created on first use; the pool is any `pg`-shaped one, so a test can hand in an in-memory one. */
 export class PgRaceStore implements RaceStore {
   private ready: Promise<void> | null = null;
+  private seasonStamp = 0;
 
   /**
    * `pool`: the app's queries (on Neon the pooled URL: a web server's many short requests). `migrationPool`: the schema
@@ -344,11 +345,13 @@ export class PgRaceStore implements RaceStore {
 
   async saveSeason(season: Season): Promise<void> {
     await this.schema();
+    // Stamped here, not with `now()`: two saves in one tick would tie and the trim could drop the newer one (#334).
+    this.seasonStamp = Math.max(Date.now(), this.seasonStamp + 1);
     // One statement, so two saves of one id cannot both find no row and lose the second one
     await this.pool.query(
-      `insert into seasons (id, data) values ($1, $2)
-         on conflict (id) do update set data = excluded.data, updated_at = now()`,
-      [season.id, JSON.stringify(season)]
+      `insert into seasons (id, data, updated_at) values ($1, $2, $3)
+         on conflict (id) do update set data = excluded.data, updated_at = excluded.updated_at`,
+      [season.id, JSON.stringify(season), new Date(this.seasonStamp)]
     );
     await this.pool.query(
       `delete from seasons where id in

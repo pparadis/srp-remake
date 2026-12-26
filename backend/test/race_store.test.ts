@@ -315,6 +315,19 @@ for (const [name, make] of seasonStores) {
 }
 
 for (const [name, make] of seasonStores) {
+  test(`${name}: seasons saved in the same millisecond are still trimmed oldest first`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const store = await make(2);
+    t.after(() => store.close());
+    const season = newSeason(7, 3, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'one');
+    for (const id of ['one', 'two', 'one', 'three']) await store.saveSeason({ ...season, id });
+    assert.equal(await store.loadSeason('two'), null);
+    assert.ok(await store.loadSeason('one'));
+    assert.ok(await store.loadSeason('three'));
+  });
+}
+
+for (const [name, make] of seasonStores) {
   test(`${name}: two saves of a new season at once keep one of them`, async (t) => {
     const store = await make(5);
     t.after(() => store.close());
