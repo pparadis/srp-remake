@@ -6,8 +6,9 @@
 //
 //   npx tsx tools/rules_golden.ts
 //
-// It refuses to write other answers than the recorded ones while RULES_ID is the same: a race played before the change
-// would replay wrongly. After changing a rule on purpose, set RULES_ID to today's date and run it.
+// While RULES_ID is the same it keeps the recorded entries, adds the new ones and refuses when the rules answer a recorded
+// one differently: a race played before the change would replay wrongly. After changing a rule on purpose, set RULES_ID to
+// today's date and run it: everything is recorded afresh.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import oval16 from '../public/tracks/oval16_3lanes.json';
 import oval32 from '../public/tracks/oval32_3lanes.json';
@@ -29,6 +30,7 @@ import {
   changedEntries,
   plain,
   replayGoldenRace,
+  replaySample,
   targetsOf,
   type Golden,
   type GoldenRace,
@@ -252,12 +254,34 @@ const FILE = 'src/game/rules/golden.json';
 const golden = buildGolden();
 if (existsSync(FILE)) {
   const recorded = JSON.parse(readFileSync(FILE, 'utf8')) as Golden;
-  const changed = recorded.rulesId === RULES_ID ? changedEntries(recorded, golden) : [];
-  if (changed.length > 0) {
-    throw new Error(
-      `The rules answer differently in ${changed.length} recorded entries (first: ${changed[0]}), but RULES_ID is still ${RULES_ID}. ` +
-        'If that was not meant, undo it; if it was, set RULES_ID (src/game/rules/rules_id.ts) to the date of the change.'
-    );
+  if (recorded.rulesId === RULES_ID) {
+    // The recorded actions are played again, not decided again: bots that play differently are no change of the rules.
+    const small = createRaceContext(oval16 as unknown as TrackData);
+    const big = createRaceContext(oval32 as unknown as TrackData);
+    const changed = changedEntries(recorded, {
+      ...recorded,
+      samples: recorded.samples.map((s) => ({ ...s, ...replaySample(small, s) })),
+      races: recorded.races.map((r) => {
+        try {
+          return {
+            ...r,
+            ...replayGoldenRace(r.trackId === big.track.trackId ? big : small, r.log)
+          };
+        } catch {
+          return { ...r, turns: [] }; // the rules refuse one of its actions now
+        }
+      })
+    });
+    if (changed.length > 0) {
+      throw new Error(
+        `The rules answer differently in ${changed.length} recorded entries (first: ${changed[0]}), but RULES_ID is still ${RULES_ID}. ` +
+          'If that was not meant, undo it; if it was, set RULES_ID (src/game/rules/rules_id.ts) to the date of the change.'
+      );
+    }
+    const isNew = (entry: { name: string }) =>
+      ![...recorded.samples, ...recorded.races].some((r) => r.name === entry.name);
+    golden.samples = [...recorded.samples, ...golden.samples.filter(isNew)];
+    golden.races = [...recorded.races, ...golden.races.filter(isNew)];
   }
 }
 writeFileSync(FILE, JSON.stringify(golden) + '\n');

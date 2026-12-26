@@ -13,7 +13,7 @@ Project guide for Codex and other automation.
   and after a sandbox edit) and the server (`ServerRace.log`, never in the public lobby) log each action `applyAction`
   accepts. A new way to change a race must be a logged action, or the replay tests (`race_log.test.ts`, the session
   test, `backend/test/race_log.contract.test.ts`) fail.
-- Championship (#273): a solo season of 4 races (`src/game/season.ts`, kept in `srp:season` by `src/ui/season_store.ts`) with F1 points,
+- Championship (#273): a solo season of 4 races (`src/game/season.ts`, kept in `srp:championship` by `src/ui/season_store.ts`) with F1 points,
   named bots with a pinned style, a reversed grid in race 3 (`RaceLog.grid`) and no restart (a quit race is a
   forfeit). A new way to start a race from the season goes through `getComposition()`; see the race-recap skill.
   A lobby can run one too (`settings.season`, `Lobby.season`, rows in `RaceStore` keyed by an unguessable season id,
@@ -111,7 +111,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   3. Regenerate the golden file: `npx tsx tools/rules_golden.ts`. It holds positions with their targets and prices, and whole
      races (turn order, setup and pit actions, the finish); `rules_golden.test.ts` replays them, and the tool refuses to
      change a recorded entry while the id is the same. A golden test that fails after a refactor found a rule you
-     changed by accident.
+     changed by accident. Tuning the bots' moves changes no rule and needs no new id; tuning the setup they start with
+     (`bestSetup`, run by `createRace`) does, since a stored race is replayed from it.
   4. Update the feature's entry and its history line in `docs/features.md`, the doc section it links to and the diagrams.
   5. Compare with `main`: `tools/bot_bench.ts` and the numbers `feature_reach.test.ts` prints, run on both.
 - What a new rules id does (`rules_id.ts`): races stored under any other id (in the history or a browser) keep their result, but
@@ -286,7 +287,6 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   constant in a hot loop (the route search runs for every bot decision). A JSON import is typed by `parseTrack`
   (`src/validation/track_schema.ts`), a Phaser internal by a type guard (`isFrameLimit`, `pinToScreen`), not
   `as unknown as`.
-- Not done yet, tracked separately: JSDoc on every top-level export (#76).
 
 ## Conventions
 
