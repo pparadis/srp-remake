@@ -63,6 +63,12 @@ Words used below:
 - **Round**: every car's turn, once. **Lap position**: how far round the lap a cell is, on one scale for all lanes, so
   that two cars side by side are level.
 - **Tire** and **fuel** go from 100 to 0, in percent.
+- **Target**: a cell the game offers you this turn.
+- **Engine**: the code that applies the rules. **HUD**: the panels and messages on screen. **Server**: the computer that
+  runs an online race.
+- **Golden file**: a saved list of positions and their results, so a change of rule by accident is caught.
+- **Known gap**: a test that records something we want and do not have yet.
+- **Older than the issue list**: the rule was there before we wrote issues, so no record says why.
 
 True for every rule, so not repeated in each entry:
 
@@ -277,8 +283,9 @@ it is all they have. HUD: `TargetInfo.squeezePassed`, amber preview, "squeeze" i
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: price, cars counted, never when a normal move exists,
 next to the pit entry, and no skip while it is offered.
 
-**Gaps and plans.** Very rare: 53 of 78,925 bot turns. `feature_reach.test.ts` prints it but does not check that it
-comes up. #331 plans to let a car push past a blocker at any time, for 7% tire per car.
+**Gaps and plans.** Very rare: 53 of 78,925 bot turns. `feature_reach.test.ts` prints the count but does not check that it
+comes up (#340). A squeeze gives no tow saving, even when the card says you are in the tow. #331 plans to let a car push
+past a blocker at any time, for 7% tire per car.
 
 **When you change it.** Look at the `squeeze` diagram and at the banner and card texts in `hud.ts`. Test a car on the
 cell before the pit entry.
@@ -335,8 +342,8 @@ target. HUD: `RaceSession.canSkip` (`race_session.ts`). The feed says "skips (no
 **Tests.** `rules.contract.test.ts` (the server refuses it) and `race_engine.test.ts` (refused with a move, accepted
 without).
 
-**Gaps and plans.** On the last cell before the pit entry, a blocked car with too few points for a squeeze has the entry
-as its only move. It may not skip, so it must go in, and then stop.
+**Gaps and plans.** A bug, #338: on the last cell before the pit entry, a blocked car with 3 points or fewer left has the
+entry as its only move (the cheapest squeeze costs 4). It may not skip, so it must go in, and then stop.
 
 **When you change it.** Check that every blocked car still has either a target or a legal skip. If not, the race hangs.
 
@@ -374,8 +381,8 @@ look for a tow. HUD: chip, streaks and rings, see
 **Tests.** `draft_system.test.ts` (who counts as ahead), `movement_system.test.ts` (the savings), `race_engine.test.ts`
 (the count), `feature_reach.test.ts` (10 to 95% of moves start in a tow).
 
-**Gaps and plans.** Since [`lane-trade-off`](#lane-trade-off) the field spreads over more lanes and tows are rarer: 38%
-of moves on the small oval, 55% before. #297 looks at it.
+**Gaps and plans.** Since [`lane-trade-off`](#lane-trade-off) the field spreads over more lanes and tows are rarer: in
+5-lap bot races on the small oval, 38% of moves start in a tow, 55% before. #297 looks at it.
 
 **When you change it.** Read the tow share that `feature_reach.test.ts` prints, on both ovals. Look at the `drafting`
 diagram.
@@ -409,8 +416,9 @@ a double one when you could not reach the cell without it.
 **Tests.** `movement_system.test.ts`, `race_engine.test.ts`, `feature_reach.test.ts` (at least one a race on both ovals).
 The diagram is under [`drafting`](#drafting).
 
-**Gaps and plans.** On the small oval a car in the outside lane cannot use it from 23 of the 32 cells, all the straights
-included: there the way in starts with a step to the side. The other lanes and the big oval are fine. In 3-lap bot races it
+**Gaps and plans.** On the small oval the slingshot often has nothing to waive: from 23 of the 32 outside-lane cells, all
+the straights included, and from 2 of the 30 middle-lane cells. There the way to the next lane starts with a step to the
+side, which has no surcharge. The inside lane and the big oval always have one. #297 looks at it. In 3-lap bot races it
 comes up 2.4 times a race on the small oval and 9.4 times on the big one, which is twice as long.
 
 **When you change it.** Try both ovals and all three lanes: they do not have the same kinds of lane change.
@@ -467,7 +475,8 @@ out onto the inside lane.
 - Going onto a box is a stop. From the cell before the boxes, a box is the only thing offered while one is free, so
   coming in means stopping. Only when both boxes are taken do you go past them without a stop.
 - The exit leads to lane 1, for 1 point. If the cell there is taken, see [`pit-exit-squeeze`](#pit-exit-squeeze).
-- Pit moves wear tires and fuel for the cells driven, at the rate of a small move, with no lane factor and no tow.
+- Pit moves wear tires and fuel for the cells driven, at the rate of a small move, with no tow. They have no lane factor,
+  except the move out onto lane 1, which wears tires like any inside-lane move ([`lane-trade-off`](#lane-trade-off)).
 
 ![Pit lane: one step; any box ahead from next to a box; the exit onto lane 1](img/pit-lane.svg)
 
@@ -577,7 +586,8 @@ no pit advice.
 
 - On its first move after the lost turn, a car on a box may go to the cell just past the last box, if it is free.
 - It costs 1 point, and wears for the cells driven: 2 from the first box, 1 from the second.
-- If that cell is taken, [`pit-lane-passing`](#pit-lane-passing) offers the first free one after it.
+- If that cell is taken and the other box is taken too, [`pit-lane-passing`](#pit-lane-passing) offers the first free
+  cell after them. If the other box is empty, a car in the first box has no move: it skips until the way clears.
 
 **Why.** A car in the first box may not enter the second one ([`no-second-stop`](#no-second-stop)), so it would be stuck
 behind an empty box. Older than the issue list.
@@ -589,7 +599,7 @@ behind an empty box. Older than the issue list.
 
 **Tests.** `pit_lap.test.ts`: offered after a stop, not without one.
 
-**Gaps and plans.** #332 replaces it with one move to the pit exit.
+**Gaps and plans.** The stuck case above has no test. #332 replaces this rule with one move to the pit exit.
 
 **When you change it.** Test both boxes, with the other one free and taken.
 
@@ -604,8 +614,11 @@ behind an empty box. Older than the issue list.
 - 1 to 11 cars, any mix of people and bots. Solo is one person and up to 10 bots.
 - 1 to 50 laps. The lobby suggests 5 on the small oval and 3 on the big one, about the same distance.
 - The server allows the same numbers.
+- A race of more than 2000 turns, grid setups included, is raced and finished as usual, but it is not kept in the public
+  history. Long races with many cars pass that: 11 cars over 50 laps take about 2700 turns on the small oval.
 
-**Why.** 50 laps keep a race and its record at a reasonable size (#211). The 11 cars are older than the issue list.
+**Why.** 50 laps and 2000 turns keep a race and its record at a reasonable size (#211). The 11 cars are older than the
+issue list.
 
 **Works with.** [`race-sized-wear`](#race-sized-wear) follows the laps, [`seeded-grid`](#seeded-grid) the cars.
 
@@ -615,9 +628,9 @@ to decide with more cars. HUD: colours repeat after 6 cars.
 
 **Tests.** `race_engine.test.ts`: no more cars than the track has places. `races.contract.test.ts`: no 500-lap race.
 
-**Gaps and plans.** No test checks the limit of 11. #332 makes it one constant and gives every car its own box.
+**Gaps and plans.** No test checks the limit of 11 (#340). #332 makes it one constant and gives every car its own box.
 
-**When you change it.** Change all five files, and the size of a stored race (`MAX_LOGGED_ACTIONS`).
+**When you change it.** Change all five files, and check the size of a stored race (`MAX_LOGGED_ACTIONS`, `limits.ts`).
 
 ### `seeded-grid`
 
@@ -645,8 +658,8 @@ the rows behind the line. The seed also deals the bots' driving styles
 
 **Tests.** `bot_style.test.ts`: every slot once, every car on pole equally often, the pole sitter plays first.
 
-**Gaps and plans.** `bot_personalities.test.ts` has a KNOWN GAP (#297): from last of 4, a simple driver should not finish
-second in a 3-lap race, but does in 10 of 13.
+**Gaps and plans.** A known gap (#297, `bot_personalities.test.ts`): a scripted test driver starting last of 4 should not
+finish second in a 3-lap race, but did in 10 of 13 such races.
 
 **When you change it.** Many tests rely on seed 0. The seed is stored with each race: a new draw changes what the old
 ones replay to.
@@ -737,8 +750,10 @@ they can judge a car level that the table shows ahead.
 
 **Tests.** `ordering_system.test.ts`: laps first, neighbours in the outer lanes, the pit lane.
 
-**Gaps and plans.** Equal cars are ordered in three places with three rules for ties: this table (turn), the round
-(previous order), the result (car number). A tie needs two cars side by side.
+**Gaps and plans.** A bug, #339: two cars exactly side by side are ordered by three different rules. This table lists
+first the one whose turn comes sooner (so the two can swap as turns pass), the next round keeps last round's order, and
+the final results go by car number. So the results can show the two the other way round from the table. It never changes
+the winner.
 
 **When you change it.** `nextTurn` (`race_engine.ts`) and `finishOrder` (`race_recap.ts`) sort for themselves: change all
 three.
@@ -869,7 +884,7 @@ Bots: `bestSetup` (`bot_plan.ts`) plays out every tire, wing and fuel load on pa
 
 **Tests.** `car_resources.test.ts`: caps and budgets.
 
-**Gaps and plans.** KNOWN GAP (#297) in `bot_levels.test.ts`: every compound should be the fastest at some race length for
+**Gaps and plans.** A known gap (#297, `bot_levels.test.ts`): every compound should be the fastest at some race length for
 a car alone, but hard is not, up to 14 laps.
 
 **When you change it.** Run the setup sweep, `npx tsx tools/bot_bench.ts --setups`: no setup may win at every length.
@@ -950,8 +965,8 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 
 **Tests.** `movement_system.test.ts`: low wears more tire than medium, high less.
 
-**Gaps and plans.** Low is hardly ever worth it: `bestSetup` picks it at no race length from 1 to 20 laps, on either
-track. No test covers it.
+**Gaps and plans.** The low wing is not worth it today: the bots' setup search (`bestSetup`) picks it at no race length
+from 1 to 50 laps, on either track. No test covers it. #297 looks at it.
 
 **When you change it.** Run the setup sweep (see [`compounds`](#compounds)): it covers every tire and wing.
 
@@ -1056,12 +1071,13 @@ rarer).
 pits), `feature_reach.test.ts` (lane 3 gets 10 to 30% of the moves, more from cars short of tires).
 
 **Gaps and plans.** To tune in #297: on the small oval the outside saves tires but the fuel runs out first, so a stint
-there is not longer. Two KNOWN GAP tests in `bot_personalities.test.ts` (a driver who stays inside and never stops should
-win some 5-lap races and place better than third) and one in `bot_style_score.test.ts` (a Defender alone on the track
-should work its way inside).
+there is not longer. Known gaps: a scripted test driver should win some 5-lap races and on average place better than third
+(`bot_personalities.test.ts`), and a Defender bot alone on the track should work its way inside
+(`bot_style_score.test.ts`).
 
 **When you change it.** Check both ovals: the factors come from their lengths. Read the lane shares that
-`feature_reach.test.ts` prints, and the tow share too. The known gaps turn red when they close: that is good news.
+`feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing
+once the gap closes. That is good news: make it a normal test.
 
 ### `worn-out`
 
