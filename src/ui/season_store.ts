@@ -3,12 +3,17 @@ import { isSeasonFinished, parseSeason, type Season } from '../game/season';
 // The browser's copy of a championship (#273), with the `Storage` injected as in recap_store.ts. The model itself
 // (src/game/season.ts) has no browser code, since the backend bundles it.
 
-export const SEASON_KEY = 'srp:season';
+export const SEASON_KEY = 'srp:championship';
+/**
+ * Where pages from before #311 keep theirs. Such a page (one opened before the deploy, another PR's preview) deletes a
+ * season that names no rules, so ours are never written here. Read only while SEASON_KEY is empty.
+ */
+export const OLD_SEASON_KEY = 'srp:season';
 
 /** The stored season; null when there is none or it is broken. */
 export function loadSeason(storage: Storage = window.localStorage): Season | null {
   try {
-    const raw = storage.getItem(SEASON_KEY);
+    const raw = storage.getItem(SEASON_KEY) ?? storage.getItem(OLD_SEASON_KEY);
     if (raw === null) return null;
     const season = parseSeason(JSON.parse(raw));
     if (season === null) clearSeason(storage);
@@ -31,6 +36,7 @@ export function saveSeason(season: Season, storage: Storage = window.localStorag
 export function clearSeason(storage: Storage = window.localStorage): void {
   try {
     storage.removeItem(SEASON_KEY);
+    storage.removeItem(OLD_SEASON_KEY);
   } catch {
     // storage unavailable: nothing to clear
   }

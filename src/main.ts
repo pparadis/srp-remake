@@ -228,14 +228,12 @@ const soloSettings: {
   botLevel: 'normal'
 };
 // The championship (#273), kept in localStorage. No solo race is running when the page loads (none is resumed), so a
-// race that was started and not finished is over: it is scored as a forfeit.
+// race that was started and not finished is over: it is scored as a forfeit. Kept with the next change, not here: opening
+// a second page must not decide a race that still runs in the first.
 let season: Season | null = null;
 try {
   season = loadSeason();
-  if (season) {
-    season = forfeitUnfinished(season);
-    saveSeason(season);
-  }
+  if (season) season = forfeitUnfinished(season);
 } catch {
   // storage unavailable: no championship
 }

@@ -826,7 +826,7 @@ describe('main (solo flow)', () => {
 
   describe('the championship (#273)', () => {
     const stored = () =>
-      JSON.parse(window.localStorage.getItem('srp:season') ?? 'null') as {
+      JSON.parse(window.localStorage.getItem('srp:championship') ?? 'null') as {
         races: Array<{
           seed: number;
           started?: boolean;
@@ -982,9 +982,13 @@ describe('main (solo flow)', () => {
     it('a race that is quit is over: a reload scores it as last place and offers the next one', async () => {
       await startSeason();
       await reload();
+      expect(tid('season-status').textContent).toMatch(/^Race 2 of 4 · Big oval, 3 laps/);
+      // not decided in the storage yet: the race may still run in another tab
+      expect(stored()?.races[0]?.result).toBeUndefined();
+      tid('season-next').click();
+      expect(stored()?.races[1]?.started).toBe(true);
       expect(stored()?.races[0]?.result).toMatchObject({ forfeit: true });
       expect(stored()?.races[0]?.result?.order.at(-1)).toBe(1);
-      expect(tid('season-status').textContent).toMatch(/^Race 2 of 4 · Big oval, 3 laps/);
     });
 
     it('leaving the race by Back asks, and a yes scores it as last place', async () => {
@@ -1026,15 +1030,21 @@ describe('main (solo flow)', () => {
     it('a championship started before the rules changed keeps its points and its next race (#311)', async () => {
       await startSeason();
       finish([2, 1, 3, 4]);
-      const old = JSON.parse(window.localStorage.getItem('srp:season')!) as object;
-      window.localStorage.setItem('srp:season', JSON.stringify({ ...old, rulesVersion: 'v4' }));
+      const old = JSON.stringify({ ...stored(), rulesVersion: 'v4' });
+      window.localStorage.removeItem('srp:championship');
+      window.localStorage.setItem('srp:season', old); // where the older page kept it
       vi.resetModules();
       loadBody();
       window.history.replaceState({}, '', '/');
       await import('./main');
-      expect(stored()?.races[0]?.result).toMatchObject({ order: [2, 1, 3, 4] });
       expect(tid('season-new')).toBeNull();
       expect(byId('homeSeason').textContent).toContain('Race 2 of 4');
+      expect(byId('homeSeason').textContent).toContain('18 points');
+      expect(window.localStorage.getItem('srp:season')).toBe(old); // looking changes nothing
+      tid('season-next').click();
+      expect(stored()?.races[0]?.result).toMatchObject({ order: [2, 1, 3, 4] });
+      expect(stored()?.races[1]?.started).toBe(true);
+      expect(window.localStorage.getItem('srp:season')).toBe(old);
     });
   });
 });
