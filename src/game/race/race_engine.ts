@@ -14,7 +14,8 @@ import {
   PERSONALITIES,
   type PersonalityKey
 } from '../systems/bot_style';
-import { rankPosition, trackFwd } from '../systems/track_index';
+import { sortCarsByProgress } from '../systems/ordering_system';
+import { trackFwd } from '../systems/track_index';
 import {
   decideBotActionWithTrace,
   type BotDecisionTrace,
@@ -297,17 +298,14 @@ function findWinner(state: RaceState): Car | null {
 }
 
 // Passes the turn on. When it wraps to a new round the cars are re-sorted by the standings, leader
-// first (#138); a tie keeps the previous order (the sort is stable).
+// first (#138); level cars keep the order of the round that ends (#339).
 function nextTurn(ctx: RaceContext, state: RaceState) {
   advanceTurn(state.turn);
   if (state.turn.index !== 0) return;
-  const progress = (carId: number) => {
-    const car = state.cars.find((c) => c.carId === carId);
-    if (!car) return -Infinity;
-    const cell = must(ctx.cellMap.get(car.cellId), 'cell of a car');
-    return (car.lapCount ?? 0) * ctx.trackIndex.spineLen + rankPosition(ctx.trackIndex, cell);
-  };
-  state.turn.order.sort((a, b) => progress(b) - progress(a));
+  state.turn.order = sortCarsByProgress(state.cars, ctx.cellMap, {
+    turnOrder: state.turn.order,
+    trackIndex: ctx.trackIndex
+  }).map((car) => car.carId);
 }
 
 // Cars serving a pit penalty lose their turn; stop at the first car that can play.
