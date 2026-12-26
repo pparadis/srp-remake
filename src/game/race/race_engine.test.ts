@@ -71,7 +71,7 @@ describe('createRace', () => {
     expect(state.cars.map((c) => c.botLevel)).toEqual(['hard', 'normal', undefined]);
   });
 
-  it('rejects more seats than the track has spawn slots', () => {
+  it('[race-size] rejects more seats than the track has spawn slots', () => {
     const seats = Array.from({ length: 200 }, (_slot, i) => ({ isBot: true, ownerId: `BOT${i}` }));
     expect(() => createRace(ctx, seats, 3)).toThrow(/room for/);
   });
@@ -211,7 +211,7 @@ describe('applyAction: skip', () => {
   });
 });
 
-describe('laps and winning', () => {
+describe('[finish] laps and winning', () => {
   it('counts a lap on forwardIndex wrap, ends the race at raceLaps, then rejects actions', () => {
     const state = newRace(1);
     const car = getActiveCar(state);
@@ -451,7 +451,7 @@ describe('decideBotAction', () => {
   });
 });
 
-describe('decideBotAction autopilot policy', () => {
+describe('[autopilot] decideBotAction autopilot policy', () => {
   const seats = Array.from({ length: 3 }, (_slot, i) => ({ isBot: true, ownerId: `BOT${i + 1}` }));
 
   it('never goes further than Normal, never pits, and is always accepted by the engine', () => {
