@@ -294,7 +294,7 @@ test('reset: only the host may reset, only a naturally finished lobby, and a res
   assert.equal(store.getLobby(dead.lobby.lobbyId)?.status, 'FINISHED');
 });
 
-test('a grid setup changes the car for free, keeps the turn, and is refused after the first move', async (t) => {
+test('[grid-setup] a grid setup changes the car for free, keeps the turn, and is refused after the first move', async (t) => {
   const { app, token, lobbyId, raceState, submit } = await startRace();
   t.after(() => app.close());
   const setup = { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'low' };

@@ -43,7 +43,7 @@ function makeCar(carId: number, cellId: string, lapCount = 0): Car {
   };
 }
 
-describe('sortCarsByProgress', () => {
+describe('[standings] sortCarsByProgress', () => {
   it('orders by forwardIndex descending (further along the lap is ahead) when lapCount is equal', () => {
     const cellMap = new Map<string, TrackCell>([
       ['A', makeCell('A', 10)],
@@ -244,7 +244,7 @@ describe('buildProgressMap', () => {
 
 // Pit cells have their own forwardIndex scale (entry 0, exit 27); ranking maps them to the lane-1 cell
 // of the same zone: entry beside Z28_L1 (just before the line), Z01_L0 beside Z01_L1 (the line).
-describe('sortCarsByProgress with pit-lane cars on the real track', () => {
+describe('[standings] sortCarsByProgress with pit-lane cars on the real track', () => {
   const ctx = createRaceContext(track as unknown as TrackData);
   const order = (...cars: Car[]) => sortCarsByProgress(cars, ctx.cellMap).map((c) => c.carId);
 
@@ -272,7 +272,7 @@ describe('sortCarsByProgress with pit-lane cars on the real track', () => {
   });
 });
 
-describe('sortCarsByProgress by lap position (#114)', () => {
+describe('[standings] sortCarsByProgress by lap position (#114)', () => {
   const ctx = createRaceContext(track as unknown as TrackData);
   const order = (...cars: Car[]) =>
     sortCarsByProgress(cars, ctx.cellMap, { trackIndex: ctx.trackIndex }).map((c) => c.carId);

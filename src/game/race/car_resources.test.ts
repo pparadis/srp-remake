@@ -34,7 +34,7 @@ const biggestMove = (state: RaceState) =>
     )
   );
 
-describe('the car dealt', () => {
+describe('[grid-setup] the car dealt', () => {
   it('gets medium tires, Medium wing and the fuel a race of 8s needs', () => {
     const state = race(5);
     const fuel = recommendedFuel({ raceLaps: 5, spineLen: ctx.trackIndex.spineLen });

@@ -216,7 +216,7 @@ describe.each([
     expect(reach.multiLaneChange, 'go-rounds and zig-zags').toBeGreaterThan(0);
   });
 
-  it('a move may pass two or more cars (#102), and it is not the usual move', () => {
+  it('[route-search] a move may pass two or more cars (#102), and it is not the usual move', () => {
     // Before #102 a lane change stopped at the second car of its lane and a go-around at the second of the start lane.
     expect(reach.passesTwoOrMore, 'moves that pass 2+ cars').toBeGreaterThan(0);
     expect(
@@ -339,7 +339,7 @@ describe('tire and fuel matter in play (#148)', () => {
     expect(five.cars).toBe(32);
   });
 
-  it('a 5-lap race ends with little fuel and tire left', () => {
+  it('[race-sized-wear] a 5-lap race ends with little fuel and tire left', () => {
     expect(median(five.finishFuel), 'median fuel at the flag').toBeLessThanOrEqual(15);
     expect(median(five.finishTire), 'median tire at the flag').toBeLessThanOrEqual(30);
   });
@@ -350,7 +350,7 @@ describe('tire and fuel matter in play (#148)', () => {
     expect(five.softNines, 'soft 9s').toBeGreaterThan(0);
   });
 
-  it('a car runs dry in some races, but in fewer than half of the cars', () => {
+  it('[worn-out] a car runs dry in some races, but in fewer than half of the cars', () => {
     expect(five.crawled, 'cars that crawled').toBeGreaterThan(0);
     expect(five.crawled / five.cars, 'share of cars that crawled').toBeLessThan(0.5);
     expect(twelve.crawled / twelve.cars, 'share, 12 laps').toBeLessThan(0.75);

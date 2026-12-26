@@ -26,7 +26,7 @@ const car = (over: Partial<Pick<Car, 'tire' | 'fuel' | 'setup'>> = {}) => ({
   ...over
 });
 
-describe('capacity and rates', () => {
+describe('[race-sized-wear] capacity and rates', () => {
   it('sizes a tank and a tire set to the race, up to one stint of 6 laps', () => {
     expect(capacityCells(race(1))).toBe(28);
     expect(capacityCells(race(5))).toBe(140);
