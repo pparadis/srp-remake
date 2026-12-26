@@ -164,9 +164,9 @@ export default [
   {
     // No `!` and no object-literal `as` in the app and the server (#77): a lookup that cannot miss goes through
     // `must` (src/game/must.ts), which throws a clear error. Not tests (they assert what they know about a
-    // fixture), not tools/ (dev scripts), not v1 (a frozen copy of the old rules, kept as it was written).
+    // fixture), not tools/ (dev scripts).
     files: ['src/**/*.ts', 'backend/src/**/*.ts'],
-    ignores: ['**/*.test.ts', 'src/game/rules/v1/**'],
+    ignores: ['**/*.test.ts'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/consistent-type-assertions': [

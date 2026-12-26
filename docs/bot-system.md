@@ -136,11 +136,9 @@ pass `"autopilot"` explicitly.
   Measured before that, over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
   0.08 on `oval16_3lanes`, 0.63 to 0.08 on `oval32_3lanes`; every Hard and Normal car now stops. What is left is
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop.
-- **Setup (on the grid and at a stop)**: 32 psi, and the compound and wing level from `bestSetup(cells)` in
-  `bot_plan.ts`: for each of the six pairs it projects the moves to cover the distance still to go (`projectedMoves`:
-  the cycle budget gives the pace, `cellsUntilEmpty` the stint, then either crawl the rest at 4 a move or stop, a stop
-  costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest. In practice: soft and Low wing for a sprint
-  (1 to 4 laps), hard and Low for 5 to 7, High for the stint-length races (8 to 12), Medium or Low beyond.
+- **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
+  `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
+  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest.
   Normal and Hard set up on the grid in `createRace` (the setup cannot change after the first move) and service with
   the same choice at a stop; Easy keeps the setup it is dealt (also at a stop). The model is
   a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
