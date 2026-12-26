@@ -3,7 +3,7 @@ import track from '../../../public/tracks/oval16_3lanes.json';
 import type { TrackData } from '../types/track';
 import type { PublicLobby } from '../../net/backend_api';
 import type { Car } from '../types/car';
-import { resourcesOf } from '../rules/versions';
+import { resourcesOf } from '../systems/resource_system';
 import { stintEstimate } from '../systems/strategy';
 import {
   applyAction,
@@ -21,7 +21,6 @@ import { RaceSession, SERVER_WAIT_MS, type HudView, type RaceSessionSetup } from
 const TRACK = track as unknown as TrackData;
 const AT = { x: 120, y: 340 };
 
-// Plays the default rules unless a test says otherwise.
 function solo(over: Partial<RaceSessionSetup> = {}): RaceSession {
   const botCars = over.botCars ?? 2;
   return new RaceSession(TRACK, {
@@ -34,7 +33,7 @@ function solo(over: Partial<RaceSessionSetup> = {}): RaceSession {
   });
 }
 
-// The resource rules of the session's own race (its version and length decide the tank and the tires).
+// The resource rules of the session's own race (its length decides the tank and the tires).
 const rulesFor = (session: RaceSession) => resourcesOf(session.race, session.ctx.trackIndex);
 
 function view(over: Partial<HudView> = {}): HudView {
@@ -197,26 +196,6 @@ describe('RaceSession: drafting', () => {
   });
 });
 
-describe('RaceSession: rules version (#118)', () => {
-  it('plays the default rules unless told otherwise, and the snapshot says which', () => {
-    const session = new RaceSession(TRACK, {
-      totalCars: 2,
-      humanCars: 1,
-      botCars: 1,
-      raceLaps: 2,
-      seed: 0
-    });
-    expect(session.race.rulesVersion).toBe('v6');
-    expect(session.debugSnapshot().rulesVersion).toBe('v6');
-  });
-
-  it('a solo race on v3 plays v3, and the snapshot says so', () => {
-    const session = solo({ rulesVersion: 'v3' });
-    expect(session.race.rulesVersion).toBe('v3');
-    expect(session.debugSnapshot().rulesVersion).toBe('v3');
-  });
-});
-
 describe('RaceSession: solo', () => {
   it('starts with the human on pole and the bots behind, on turn when the race opens', () => {
     const session = solo({ botCars: 3 });
@@ -320,7 +299,7 @@ describe('RaceSession: solo', () => {
     playMyTurn(session);
     const mine = hud(session).cars.find((c) => c.carId === 1)!;
     expect(mine.stint).toEqual(stintOf());
-    expect(mine.stint.laps).toBeGreaterThan(1);
+    expect(mine.stint.lapsInside).toBeGreaterThan(1);
     expect(mine.advice).toBe('ok');
   });
 
@@ -649,7 +628,6 @@ function lobbyOf(race: RaceState, over: Partial<PublicLobby> = {}): PublicLobby 
       activeSeatIndex: active.carId - 1,
       winnerCarId: race.winnerCarId,
       seed: race.seed,
-      ...(race.rulesVersion ? { rulesVersion: race.rulesVersion } : {}),
       cars: race.cars.map((car) => ({
         ...structuredClone(car),
         seatIndex: car.carId - 1,
@@ -1130,10 +1108,6 @@ describe('RaceSession: following a car (#135)', () => {
 describe('setup panel data', () => {
   const fiveLaps = () => solo({ botCars: 1, raceLaps: 5 });
 
-  it('offers the medium compound and the fuel load, and not the pressures (ignored since v3, #163)', () => {
-    expect(fiveLaps().setupFeatures()).toEqual({ medium: true, fuelLoad: true, psi: false });
-  });
-
   it('estimates a stint for each compound from the tank the load gives, not from a full one', () => {
     const session = fiveLaps();
     const setup = session.activeCar.setup;
@@ -1170,19 +1144,16 @@ describe('setup panel data', () => {
     expect(session.ctx).toBeDefined();
   });
 
-  it('an online race plays the rules the server says, with its own fuel load on the HUD card', () => {
+  it('an online race shows its own fuel load on the HUD card', () => {
     const session = new RaceSession(TRACK, {
       totalCars: 2,
       humanCars: 2,
       botCars: 0,
       raceLaps: 5,
-      seed: 0,
-      rulesVersion: 'v3'
+      seed: 0
     });
     const race = createRace(session.ctx, SEATS, 5, 0);
     expect(session.applyServerState(lobbyOf(race), 'host')).toMatchObject({ applied: true });
-    expect(session.race.rulesVersion).toBe('v6');
-    expect(session.setupFeatures()).toEqual({ medium: true, fuelLoad: true, psi: false });
     expect(session.canSetup()).toBe(true);
     const mine = session
       .hudSnapshot(view())!

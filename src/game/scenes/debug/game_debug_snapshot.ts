@@ -1,6 +1,5 @@
 import { PIT_LANE } from '../../constants';
 import type { ResourceRules } from '../../rules/resource_rules';
-import { DEFAULT_RULES_VERSION } from '../../rules/versions';
 import { getRemainingBudget } from '../../systems/move_budget_system';
 import type { TargetInfo } from '../../systems/movement_system';
 import type { Car } from '../../types/car';
@@ -25,8 +24,6 @@ interface BuildGameDebugSnapshotParams {
   spineLane?: number;
   // Race seed: with it the bots' personalities and the grid can be reproduced (`?seed=N`).
   seed?: number;
-  // The movement rules the race plays on (src/game/rules/versions.ts): a position only reproduces under its own.
-  rulesVersion?: string;
 }
 
 export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
@@ -103,7 +100,6 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     gitSha: buildInfo.gitSha,
     trackId: track.trackId,
     seed: params.seed ?? 0,
-    rulesVersion: params.rulesVersion ?? DEFAULT_RULES_VERSION,
     spineLane,
     spineLength: spineCells.length,
     startFinishIds,

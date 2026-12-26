@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
+import { RULES_ID } from '../../src/game/rules/rules_id.js';
 import test from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import pg from 'pg';
@@ -33,7 +33,7 @@ const SEATS: RaceSeat[] = [
 
 function finishedRace(seed: number, laps = 3): NewRace {
   const state = createRace(ctx, SEATS, laps, seed);
-  const log = startRaceLog(SEATS, laps, seed, DEFAULT_RULES_VERSION);
+  const log = startRaceLog(SEATS, laps, seed);
   while (state.winnerCarId === null) {
     const car = state.cars[state.turn.order[state.turn.index]! - 1]!;
     const action = decideBotAction(ctx, state, car.isBot ? undefined : 'autopilot').action;
@@ -124,7 +124,7 @@ for (const [name, make] of stores) {
     assert.equal(list[0]!.source, 'solo');
     assert.deepEqual(
       { cars: list[1]!.cars, laps: list[1]!.laps, rules: list[1]!.rulesVersion },
-      { cars: 3, laps: 3, rules: DEFAULT_RULES_VERSION }
+      { cars: 3, laps: 3, rules: RULES_ID }
     );
     assert.ok(Math.abs(list[1]!.finishedAt - Date.now()) < 60_000);
     assert.equal((await store.list(1)).length, 1);
@@ -300,7 +300,7 @@ for (const [name, make] of seasonStores) {
   test(`${name}: a season is saved again under its id, and only the newest are kept`, async (t) => {
     const store = await make(2);
     t.after(() => store.close());
-    const season = newSeason(7, 3, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'one');
+    const season = newSeason(7, 3, 'normal', 1000, 2, 'one');
     assert.equal(await store.loadSeason('one'), null);
     await store.saveSeason(season);
     await store.saveSeason(startSeasonRace(season, 0)); // the same id: replaced, not added
@@ -319,7 +319,7 @@ for (const [name, make] of seasonStores) {
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const store = await make(2);
     t.after(() => store.close());
-    const season = newSeason(7, 3, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'one');
+    const season = newSeason(7, 3, 'normal', 1000, 2, 'one');
     for (const id of ['one', 'two', 'one', 'three']) await store.saveSeason({ ...season, id });
     assert.equal(await store.loadSeason('two'), null);
     assert.ok(await store.loadSeason('one'));
@@ -331,7 +331,7 @@ for (const [name, make] of seasonStores) {
   test(`${name}: two saves of a new season at once keep one of them`, async (t) => {
     const store = await make(5);
     t.after(() => store.close());
-    const season = newSeason(7, 3, 'normal', DEFAULT_RULES_VERSION, 1000, 2, 'racing');
+    const season = newSeason(7, 3, 'normal', 1000, 2, 'racing');
     const started = startSeasonRace(season, 0);
     await Promise.all([store.saveSeason(season), store.saveSeason(started)]);
     const kept = await store.loadSeason('racing');

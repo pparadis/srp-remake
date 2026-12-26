@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
-import { resourcesOf } from '../rules/versions';
-import { recommendedFuel } from '../systems/resource_system';
+import { recommendedFuel, resourcesOf } from '../systems/resource_system';
 import type { CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
 import {
@@ -13,7 +12,7 @@ import {
   type RaceState
 } from './race_engine';
 
-// The car's resources (#148, from rules v3): the compounds, the fuel load, wear by move size.
+// The car's resources (#148): the compounds, the fuel load, wear by move size.
 const ctx = createRaceContext(track as unknown as TrackData);
 const HUMANS = [
   { isBot: false, ownerId: 'P1' },

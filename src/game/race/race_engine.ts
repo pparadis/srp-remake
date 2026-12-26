@@ -11,7 +11,6 @@ import {
   turnOrderOf,
   personalityFor,
   personalityOf,
-  ADAPTIVE_V3,
   PERSONALITIES,
   type PersonalityKey
 } from '../systems/bot_style';
@@ -25,8 +24,13 @@ import { decideHardBotAction } from './bot_hard';
 import { applyMove, crossesStartLine } from '../systems/move_commit_system';
 import { getRemainingBudget, recordMove } from '../systems/move_budget_system';
 import { validateMoveAttempt } from '../systems/move_validation_system';
-import type { TargetInfo } from '../systems/movement_system';
-import { DEFAULT_RULES_VERSION, resourcesOf, rulesOf, type RulesVersion } from '../rules/versions';
+import {
+  computeSqueezeTargets,
+  computeValidTargets,
+  type TargetInfo
+} from '../systems/movement_system';
+import { draftAhead } from '../systems/draft_system';
+import { resourcesOf } from '../systems/resource_system';
 import { advancePitPenalty, applyPitStop } from '../systems/pit_system';
 import { spawnCars } from '../systems/spawn_system';
 import { buildTrackIndex, type TrackIndex } from '../systems/track_index';
@@ -67,9 +71,6 @@ export interface RaceState {
   // Per-race integer that decides every bot's personality (and Easy's dice); 0 = the neutral baseline.
   // Created at the boundary (server at race start, solo scene), never inside the engine.
   seed: number;
-  // The movement rules this race plays on (src/game/rules/versions.ts), set by createRace and never changed (#118).
-  // Absent in a state made before versions existed: it plays the default.
-  rulesVersion?: RulesVersion;
 }
 
 /**
@@ -146,14 +147,13 @@ export function isGrid(grid: number[], n: number): boolean {
 }
 
 /**
- * Creates a fresh `RaceState` for the given seats, lap count and rules version.
+ * Creates a fresh `RaceState` for the given seats and lap count.
  *
  * @param ctx   - Track context from `createRaceContext`.
  * @param seats - One entry per car; order determines car ids (1-based).
  * @param raceLaps - Number of laps to run; first car to reach this count wins.
  * @param seed  - Determines bot personalities, grid slot order and play order.
  *                0 is the neutral baseline (`?seed=0` in tests; pin with `BOT_SEED` on the server).
- * @param rulesVersion - Movement rules to apply; defaults to `DEFAULT_RULES_VERSION`.
  * @param grid  - Optional explicit grid permutation (a reversed grid for season race 3).
  *                Must be a permutation of `0 .. seats.length - 1`; `gridSlots(seed)` is used when absent.
  */
@@ -162,7 +162,6 @@ export function createRace(
   seats: RaceSeat[],
   raceLaps: number,
   seed = 0,
-  rulesVersion: RulesVersion = DEFAULT_RULES_VERSION,
   // The grid slot of each car (a permutation of 0..seats - 1), for a race whose grid is not the seed's (a season's
   // reversed grid); `gridSlots(seed)` when absent.
   grid?: number[]
@@ -190,9 +189,9 @@ export function createRace(
     if (seat.isBot) car.botLevel = seat.botLevel ?? 'normal';
     if (seat.isBot && seat.style) car.style = seat.style;
   });
-  // Everyone is dealt the version's default setup; bots then set up for the distance they must cover (Easy keeps the
-  // default it is dealt).
-  const resources = resourcesOf({ rulesVersion, raceLaps }, ctx.trackIndex);
+  // Everyone is dealt the default setup; bots then set up for the distance they must cover (Easy keeps the default it is
+  // dealt).
+  const resources = resourcesOf({ raceLaps }, ctx.trackIndex);
   const plan = buildPlanContext(ctx.trackIndex, raceLaps, resources);
   for (const car of cars) {
     resources.gridSetup(car, resources.defaultSetup(car.setup));
@@ -204,8 +203,7 @@ export function createRace(
     turn: { order: turnOrderOf(seed, cars.length, grid), index: 0 },
     raceLaps,
     winnerCarId: null,
-    seed,
-    rulesVersion
+    seed
   };
 }
 
@@ -235,9 +233,6 @@ export function getActiveCar(state: RaceState): Car {
  * (free main-lane cells reachable by passing occupied ones at `SQUEEZE_SURCHARGE_PER_CAR`
  * extra move points each).  The map is empty only when a boxed-in car has no squeeze
  * option either — in that case the car must `skip`.
- *
- * Uses the version-gated rule set from `rulesOf(state)`; never call
- * `computeValidTargets` directly in engine code.
  */
 export function computeTargets(
   ctx: RaceContext,
@@ -245,14 +240,13 @@ export function computeTargets(
   car: Car
 ): Map<string, TargetInfo> {
   const occupied = new Set(state.cars.map((c) => c.cellId));
-  const rules = rulesOf(state);
   const resources = resourcesOf(state, ctx.trackIndex);
   const maxSteps = Math.min(
     resources.moveCap(car),
     Math.max(0, getRemainingBudget(car.moveCycle, resources.cycleBudget(car)))
   );
   const costs = resources.wearRates(car.setup);
-  const normal = rules.computeValidTargets(
+  const normal = computeValidTargets(
     ctx.trackIndex,
     car.cellId,
     occupied,
@@ -263,10 +257,7 @@ export function computeTargets(
       // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
       // did so is in its tow for this move, whatever the leader has done since.
       drafted: (car.draftTurns ?? 0) >= 1,
-      slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS,
-      pitLanePassing: rules.pitLanePassing,
-      laneTradeOff: rules.laneTradeOff,
-      pitDriveThrough: rules.pitDriveThrough
+      slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS
     },
     costs
   );
@@ -277,14 +268,7 @@ export function computeTargets(
     ? normal.size > 0
     : [...normal.keys()].some((id) => ctx.cellMap.get(id)?.laneIndex !== PIT_LANE);
   if (wayOut) return normal;
-  const squeeze = rules.computeSqueezeTargets(
-    ctx.trackIndex,
-    car.cellId,
-    occupied,
-    maxSteps,
-    costs,
-    rules.laneTradeOff
-  );
+  const squeeze = computeSqueezeTargets(ctx.trackIndex, car.cellId, occupied, maxSteps, costs);
   return new Map([...normal, ...squeeze]);
 }
 
@@ -298,7 +282,7 @@ export function computeTargets(
  */
 export function isDrafting(ctx: RaceContext, state: RaceState, car: Car): boolean {
   return (
-    rulesOf(state).draftAhead(
+    draftAhead(
       ctx.trackIndex,
       car.cellId,
       state.cars.map((c) => c.cellId)
@@ -312,11 +296,11 @@ function findWinner(state: RaceState): Car | null {
   return state.cars.find((car) => hasFinishedRace(car.lapCount, state.raceLaps)) ?? null;
 }
 
-// Passes the turn on. From v4 (#138), when it wraps to a new round the cars are re-sorted by the standings, leader
-// first; a tie keeps the previous order (the sort is stable).
+// Passes the turn on. When it wraps to a new round the cars are re-sorted by the standings, leader
+// first (#138); a tie keeps the previous order (the sort is stable).
 function nextTurn(ctx: RaceContext, state: RaceState) {
   advanceTurn(state.turn);
-  if (state.turn.index !== 0 || !rulesOf(state).leaderFirst) return;
+  if (state.turn.index !== 0) return;
   const progress = (carId: number) => {
     const car = state.cars.find((c) => c.carId === carId);
     if (!car) return -Infinity;
@@ -462,9 +446,7 @@ export function decideBotAction(
     // Humans (and the autopilot standing in for one) have no style; bots draw theirs from the race seed.
     style:
       level === 'hard'
-        ? resources.features.fuelLoad
-          ? ADAPTIVE_V3
-          : PERSONALITIES.adaptive
+        ? PERSONALITIES.adaptive
         : !car.isBot
           ? PERSONALITIES.balanced
           : car.style

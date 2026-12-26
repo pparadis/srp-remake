@@ -52,7 +52,6 @@ import { mountVersion, renderVersion, type ServerVersion } from './ui/version';
 import { showUncaughtErrors, startRenderProbe } from './ui/diagnostics';
 import { NO_WEBGL_MESSAGE, webglSupported } from './ui/webgl_support';
 import { MAX_SEED, normalizeSeed } from './game/systems/bot_style';
-import { DEFAULT_RULES_VERSION, isRulesVersion, type RulesVersion } from './game/rules/ids';
 import { DEFAULT_TRACK_ID, TRACK_CHOICES, isTrackId, trackLaps } from './game/track_ids';
 import {
   BackendApiClient,
@@ -110,8 +109,6 @@ lobbyTrack.replaceChildren(
 );
 const lobbyBotLevel = el<HTMLSelectElement>('lobbyBotLevel');
 const lobbyBotLevelField = el('lobbyBotLevelField');
-const lobbyRules = el<HTMLSelectElement>('lobbyRules');
-const lobbyRulesField = el('lobbyRulesField');
 const lobbyShareField = el('lobbyShareField');
 const lobbyShare = el<HTMLInputElement>('lobbyShare');
 const lobbySeasonField = el('lobbySeasonField');
@@ -196,8 +193,6 @@ const hudForceSkip = hudPart<HTMLButtonElement>('[data-testid="hud-force-skip"]'
 // one. The seed is made here, at the boundary: the engine never rolls dice.
 const seedParam = new URLSearchParams(window.location.search).get('seed');
 const urlSeed = seedParam === null ? null : normalizeSeed(seedParam); // 0 is a valid, pinned seed
-// `?rules=v1` starts the menu's Rules on that version (the sandbox link carries it); the menu is how it is chosen.
-const rulesParam = new URLSearchParams(window.location.search).get('rules');
 function freshSeed(): number {
   return (must(crypto.getRandomValues(new Uint32Array(1))[0], 'random number') % MAX_SEED) + 1;
 }
@@ -225,11 +220,9 @@ const soloSettings: {
   raceLaps: number;
   botLevel: BotLevel;
   seed: number;
-  rulesVersion: RulesVersion;
 } = {
   trackId: DEFAULT_TRACK_ID,
   seed: 0,
-  rulesVersion: isRulesVersion(rulesParam) ? rulesParam : DEFAULT_RULES_VERSION,
   botCars: 3,
   raceLaps: 5,
   botLevel: 'normal'
@@ -237,9 +230,8 @@ const soloSettings: {
 // The championship (#273), kept in localStorage. No solo race is running when the page loads (none is resumed), so a
 // race that was started and not finished is over: it is scored as a forfeit.
 let season: Season | null = null;
-let seasonRetired = false;
 try {
-  ({ season, retired: seasonRetired } = loadSeason());
+  season = loadSeason();
   if (season) {
     season = forfeitUnfinished(season);
     saveSeason(season);
@@ -497,7 +489,6 @@ interface RaceComposition {
   raceLaps: number;
   botLevel: BotLevel;
   seed: number;
-  rulesVersion?: RulesVersion;
   season?: SeasonCars;
   sandbox?: boolean;
   position?: string;
@@ -530,7 +521,6 @@ function getComposition(): RaceComposition {
       raceLaps: race.raceLaps,
       botLevel: season.botLevel,
       seed: race.seed,
-      rulesVersion: season.rulesVersion,
       season: seasonCars(season, seasonRaceIndex)
     };
   }
@@ -542,7 +532,6 @@ function getComposition(): RaceComposition {
     raceLaps: soloSettings.raceLaps,
     botLevel: soloSettings.botLevel,
     seed: soloSettings.seed,
-    rulesVersion: soloSettings.rulesVersion,
     ...(sandbox ? { sandbox, ...(sandboxPosition ? { position: sandboxPosition } : {}) } : {})
   };
 }
@@ -590,13 +579,12 @@ function showScreen(screen: Screen) {
 
 function renderHome() {
   for (const button of homeButtons) button.disabled = backendBusy;
-  renderSeasonCard(homeSeason, season, seasonRetired, {
+  renderSeasonCard(homeSeason, season, {
     onNew: () => navigate({ name: 'solo' }),
     onNext: playNextSeasonRace,
     onStandings: () => navigate({ name: 'season' }),
     onAbandon: () => {
       if (!window.confirm('Abandon this championship? Its standings are lost.')) return;
-      seasonRetired = false;
       setSeason(null);
       renderHome();
     }
@@ -655,17 +643,14 @@ function playNextSeasonRace() {
   navigate({ name: 'soloRace' });
 }
 
-// The cars and the bot level are the Quick race card's; the rules are the default.
+// The cars and the bot level are the Quick race card's.
 function startNewSeason() {
   if (mode !== 'solo' || backendBusy || soloSettings.botCars < 1) return;
   if (!webglSupported()) {
     kickToHome(NO_WEBGL_MESSAGE);
     return;
   }
-  setSeason(
-    newSeason(freshSeed(), soloSettings.botCars, soloSettings.botLevel, DEFAULT_RULES_VERSION)
-  );
-  seasonRetired = false;
+  setSeason(newSeason(freshSeed(), soloSettings.botCars, soloSettings.botLevel));
   playNextSeasonRace();
 }
 
@@ -750,8 +735,11 @@ async function shareSoloRace(trackId: string, log: RaceLog) {
     resultsShared.textContent = stored.duplicate
       ? 'Already in the public history.'
       : 'Shared in the public history, anonymously.';
-  } catch {
-    resultsShared.textContent = 'Could not share this race now.';
+  } catch (error) {
+    resultsShared.textContent =
+      error instanceof BackendApiError && error.status === 426
+        ? 'Not shared: the game was updated. Reload the page to share your next races.'
+        : 'Could not share this race now.';
   }
   if (!results.hidden) resultsShared.hidden = false;
 }
@@ -876,8 +864,7 @@ async function openReplay(id: string, remote: boolean) {
         botCars: 0,
         raceLaps: saved.log.raceLaps,
         botLevel: 'normal',
-        seed: saved.log.seed,
-        rulesVersion: saved.log.rulesVersion
+        seed: saved.log.seed
       }
     });
     replayStart = 0;
@@ -936,12 +923,9 @@ function renderLobby() {
     ? seasonStatus(lobby.season, mySeatCarId(lobby))
     : 'Race 1 of 4 · the table starts when it does';
   el('lobbyStandingsBtn').hidden = !lobby?.season;
-  // Solo only: an online race plays the server's rules, and v1 is not offered there.
-  lobbyRulesField.hidden = online;
   // Solo only: an online race goes to the history by itself (the server keeps it)
   lobbyShareField.hidden = online;
   lobbyShare.checked = shareSolo;
-  lobbyRules.value = soloSettings.rulesVersion;
   // The select stays in the DOM; with no bots there is nothing for it to set.
   lobbyBotLevelField.hidden = Number(lobbyBots.value) === 0;
   const editable = isHost && waiting && !backendBusy;
@@ -949,7 +933,6 @@ function renderLobby() {
   const carsFixed = !editable || runningSeason !== undefined;
   lobbyHumans.disabled = lobbyBots.disabled = lobbyBotLevel.disabled = carsFixed;
   lobbyLaps.disabled = lobbyTrack.disabled = !editable || onlineSeason;
-  lobbyRules.disabled = !editable;
   lobbyTurnTimer.disabled = !editable;
   lobbySeasonToggle.disabled = !editable || runningSeason !== undefined;
   lobbyStartBtn.textContent = onlineSeason
@@ -1504,7 +1487,7 @@ async function resumeOnlineSeason() {
   } catch (error) {
     const status = error instanceof BackendApiError ? error.status : 0;
     if (status === 404 || status === 409) {
-      // Only a lobby that is still open is a reason to keep the card: the others (gone, finished, retired) will not change
+      // Only a lobby that is still open is a reason to keep the card: the others (gone, finished) will not change
       const busy =
         error instanceof BackendApiError &&
         (error.payload as { code?: unknown } | null)?.code === 'season_running';
@@ -1514,7 +1497,7 @@ async function resumeOnlineSeason() {
           ? 'That championship is no longer stored on the server.'
           : busy
             ? 'That championship is already running in an open lobby.'
-            : 'That championship cannot be resumed: it is finished or on rules that are gone.'
+            : 'That championship cannot be resumed: it is finished.'
       );
       renderHome();
     } else {
@@ -1633,7 +1616,6 @@ async function changeSettings() {
     soloSettings.botCars = botCars;
     soloSettings.raceLaps = raceLaps;
     soloSettings.botLevel = botLevel;
-    if (isRulesVersion(lobbyRules.value)) soloSettings.rulesVersion = lobbyRules.value;
     renderLobby();
     return;
   }
@@ -1833,8 +1815,7 @@ for (const input of [
   lobbyLaps,
   lobbyTurnTimer,
   lobbyBotLevel,
-  lobbyTrack,
-  lobbyRules
+  lobbyTrack
 ]) {
   input.addEventListener('change', () => void changeSettings());
 }

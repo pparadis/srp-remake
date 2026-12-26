@@ -1,17 +1,16 @@
-// Golden file of a movement-rules version (#118): what the rules answer on a fixed corpus of race positions, so a
-// frozen version that drifts fails a test. Each sample is a whole RaceState (positions sampled from seeded bot races,
-// plus hand-picked ones on the cells where versions disagree), the targets the active car is offered (with prices),
-// and the move it then played with the car's state after it (draft run, wear, lap). The action is recorded, not
-// re-decided, so a later bot change cannot move the file.
+// Records what the rules answer in src/game/rules/golden.json (#118), so a change that moves them by accident fails a test.
+// A sample is a whole RaceState (positions sampled from seeded bot races, plus hand-picked ones on the cells that broke
+// before), the targets the active car is offered (with prices), and the move it then played with the car's state after
+// it. A race is a whole one, setups, stops and finish included. The actions are recorded, not re-decided, so a later bot
+// change does not touch the file.
 //
-//   npx tsx tools/rules_golden.ts <out.json> <version>
+//   npx tsx tools/rules_golden.ts
 //
-// Freezing a version: generate its file into src/game/rules/golden/, register it in rules_golden.test.ts and set the
-// version's status to "frozen" in src/game/rules/versions.ts. v1 was generated in a checkout of a97293a (the rules
-// before #114, tag rules-v1), from an earlier copy of this file with the same samples.
-import { writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import track from '../public/tracks/oval16_3lanes.json';
+// It refuses to write other answers than the recorded ones while RULES_ID is the same: a race played before the change
+// would replay wrongly. After changing a rule on purpose, set RULES_ID to today's date and run it.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import oval16 from '../public/tracks/oval16_3lanes.json';
+import oval32 from '../public/tracks/oval32_3lanes.json';
 import {
   applyAction,
   computeTargets,
@@ -23,15 +22,22 @@ import {
   type RaceContext,
   type RaceState
 } from '../src/game/race/race_engine';
+import { logAction, startRaceLog } from '../src/game/race/race_log';
 import { editCar, placeCar, setActiveCar, type CarEdit } from '../src/game/race/sandbox';
-import { carAfter, targetsOf, type Golden, type GoldenSample } from '../src/game/rules/golden';
-import { isRulesVersion, type RulesVersion } from '../src/game/rules/versions';
+import {
+  carAfter,
+  changedEntries,
+  plain,
+  replayGoldenRace,
+  targetsOf,
+  type Golden,
+  type GoldenRace,
+  type GoldenSample
+} from '../src/game/rules/golden';
+import { RULES_ID } from '../src/game/rules/rules_id';
 import type { TrackData } from '../src/game/types/track';
 
 const LEVELS = ['hard', 'normal', 'easy'] as const;
-function clone<T>(x: T): T {
-  return JSON.parse(JSON.stringify(x)) as T;
-}
 
 function sample(
   ctx: RaceContext,
@@ -39,16 +45,16 @@ function sample(
   state: RaceState,
   action: RaceAction
 ): GoldenSample {
-  const before = clone(state);
+  const before = plain(state);
   const targets = targetsOf(ctx, state);
   const carId = getActiveCar(state).carId;
-  const played = clone(state);
+  const played = plain(state);
   const r = applyAction(ctx, played, action);
   if (!r.ok) throw new Error(`${name}: ${action.type} refused (${r.reason})`);
   return { name, state: before, targets, action, after: carAfter(played, carId) };
 }
 
-function raceSamples(ctx: RaceContext, version: RulesVersion): GoldenSample[] {
+function raceSamples(ctx: RaceContext): GoldenSample[] {
   const out: GoldenSample[] = [];
   for (const cars of [6, 12, 16]) {
     for (const seed of [1, 2, 3, 4]) {
@@ -60,13 +66,12 @@ function raceSamples(ctx: RaceContext, version: RulesVersion): GoldenSample[] {
           botLevel: LEVELS[i % 3]!
         })),
         5,
-        seed,
-        version
+        seed
       );
       for (let turn = 0; turn < 120 * cars && state.winnerCarId === null; turn += 1) {
         let action = decideBotAction(ctx, state).action;
         if (turn % 23 === 0 && action.type !== 'setup') {
-          const probe = clone(state);
+          const probe = plain(state);
           if (!applyAction(ctx, probe, action).ok) action = { type: 'skip' };
           out.push(sample(ctx, `race cars=${cars} seed=${seed} turn=${turn}`, state, action));
         }
@@ -125,8 +130,6 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     move: 'Z12_L2_00',
     edit: { draftTurns: 2 }
   },
-  // v2 only (#102): a free route past several cars. On v1 these are refused by the caps, so a v1 file made from the
-  // list above has no such entries; the v2 file has them.
   {
     name: 'pack of four in the next lane, passed by the free lane (#102)',
     start: 'Z16_L2_00',
@@ -151,7 +154,6 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     cars: ['Z22_L1_00', 'Z23_L2_00', 'Z24_L3_00'],
     move: 'Z21_L1_00'
   },
-  // v6 only (#329): v3 and v4 offer this move, along the whole pit lane; their files were made without this sample.
   {
     name: 'no move through the pit lane past a car (#329)',
     start: 'Z27_L1_00',
@@ -160,15 +162,13 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
   }
 ];
 
-function handSamples(ctx: RaceContext, version: RulesVersion): GoldenSample[] {
+function handSamples(ctx: RaceContext): GoldenSample[] {
   return HAND.map((h) => {
     const cells = [h.start, ...h.cars];
     const state = createRace(
       ctx,
       cells.map((_cell, i) => ({ isBot: false, ownerId: `P${i + 1}` })),
-      5,
-      0,
-      version
+      5
     );
     cells.forEach((cell, i) => {
       const refused = placeCar(ctx, state, i + 1, cell);
@@ -180,11 +180,11 @@ function handSamples(ctx: RaceContext, version: RulesVersion): GoldenSample[] {
     const offered = computeTargets(ctx, state, getActiveCar(state)).has(h.move);
     const action: RaceAction = offered ? { type: 'move', targetCellId: h.move } : { type: 'skip' };
     if (!offered) {
-      const probe = clone(state);
+      const probe = plain(state);
       if (!applyAction(ctx, probe, action).ok) {
         return {
           name: h.name,
-          state: clone(state),
+          state: plain(state),
           targets: targetsOf(ctx, state),
           action,
           after: null
@@ -195,22 +195,70 @@ function handSamples(ctx: RaceContext, version: RulesVersion): GoldenSample[] {
   });
 }
 
-export function buildGolden(version: RulesVersion, generatedFrom: string): Golden {
-  const data = track as unknown as TrackData;
+// A race to its finish. Car 1 is a player who sets up on the grid (soft tires and little fuel, so it has to stop) and is
+// then played by the bot code.
+function wholeRace(
+  track: unknown,
+  cars: number,
+  raceLaps: number,
+  seed: number,
+  grid?: number[]
+): GoldenRace {
+  const data = track as TrackData;
+  const name = `whole race on ${data.trackId}: ${cars} cars, ${raceLaps} laps, seed ${seed}${grid ? ', given grid' : ''}`;
+  const ctx = createRaceContext(data);
+  const seats = Array.from({ length: cars }, (_seat, i) =>
+    i === 0
+      ? { isBot: false, ownerId: 'P1' }
+      : { isBot: true, ownerId: `B${i}`, botLevel: LEVELS[i % 3]! }
+  );
+  const state = createRace(ctx, seats, raceLaps, seed, grid);
+  const log = startRaceLog(seats, raceLaps, seed, grid);
+  let setUp = false;
+  while (state.winnerCarId === null) {
+    if (log.actions.length > 100 * cars) throw new Error(`${name}: no winner`);
+    const car = getActiveCar(state);
+    let action: RaceAction = decideBotAction(ctx, state).action;
+    if (car.carId === 1 && !setUp) {
+      setUp = true;
+      action = { type: 'setup', setup: { ...car.setup, compound: 'soft', fuelLoad: 40 } };
+    }
+    const result = applyAction(ctx, state, action);
+    if (!result.ok) throw new Error(`${name}: ${action.type} refused (${result.reason})`);
+    logAction(log, action);
+  }
+  for (const type of ['setup', 'pit', 'move'] as const) {
+    if (!log.actions.some((a) => a.type === type)) throw new Error(`${name}: no ${type} action`);
+  }
+  return { name, trackId: data.trackId, log: plain(log), ...replayGoldenRace(ctx, log) };
+}
+
+function buildGolden(): Golden {
+  const data = oval16 as unknown as TrackData;
   const ctx = createRaceContext(data);
   return {
-    version,
-    generatedFrom,
+    rulesId: RULES_ID,
     trackId: data.trackId,
-    samples: [...handSamples(ctx, version), ...raceSamples(ctx, version)]
+    samples: [...handSamples(ctx), ...raceSamples(ctx)],
+    races: [
+      wholeRace(oval16, 6, 8, 1),
+      wholeRace(oval16, 11, 12, 2, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]),
+      wholeRace(oval32, 6, 5, 3)
+    ]
   };
 }
 
-const [out, version] = process.argv.slice(2);
-if (out && version) {
-  if (!isRulesVersion(version)) throw new Error(`Unknown rules version ${version}`);
-  const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim();
-  const golden = buildGolden(version, sha);
-  writeFileSync(out, JSON.stringify(golden) + '\n');
-  console.log(`${golden.samples.length} samples from ${sha} -> ${out}`);
+const FILE = 'src/game/rules/golden.json';
+const golden = buildGolden();
+if (existsSync(FILE)) {
+  const recorded = JSON.parse(readFileSync(FILE, 'utf8')) as Golden;
+  const changed = recorded.rulesId === RULES_ID ? changedEntries(recorded, golden) : [];
+  if (changed.length > 0) {
+    throw new Error(
+      `The rules answer differently in ${changed.length} recorded entries (first: ${changed[0]}), but RULES_ID is still ${RULES_ID}. ` +
+        'If that was not meant, undo it; if it was, set RULES_ID (src/game/rules/rules_id.ts) to the date of the change.'
+    );
+  }
 }
+writeFileSync(FILE, JSON.stringify(golden) + '\n');
+console.log(`${golden.samples.length} samples, ${golden.races.length} races -> ${FILE}`);

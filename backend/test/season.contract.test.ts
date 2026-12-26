@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
 import test from 'node:test';
 import {
   newSeason,
@@ -92,7 +91,7 @@ test('a championship lobby races the calendar: race 1 is pinned, its result is s
   assert.equal(second.raceState!.seed, season.races[1]!.seed);
 });
 
-test('a championship is resumed by its id: 404 unknown, 409 live, retired or finished, 503 store down', async (t) => {
+test('a championship is resumed by its id: 404 unknown, 409 live or finished, 503 store down', async (t) => {
   const { create, begin, lobbyStore, raceStore, post } = await start(t);
   const { lobby, playerToken } = await create();
   const season = (await begin(lobby.lobbyId, playerToken)).season!;
@@ -124,8 +123,22 @@ test('a championship is resumed by its id: 404 unknown, 409 live, retired or fin
   };
   await raceStore.saveSeason(done);
   assert.equal((await resume('finished')).statusCode, 409);
-  await raceStore.saveSeason({ ...season, id: 'old', rulesVersion: 'v2' } as unknown as Season);
-  assert.equal((await resume('old')).statusCode, 409);
+  // started before the rules changed (its row still names them): it carries on, with its points (#311)
+  const order = [2, 1, 3];
+  const old = {
+    ...season,
+    id: 'old',
+    rulesVersion: 'v4',
+    races: season.races.map((race, i) =>
+      i === 0 ? { ...race, result: { order, savedRaceId: null } } : race
+    )
+  };
+  await raceStore.saveSeason(old);
+  const carriedOn = await resume('old');
+  assert.equal(carriedOn.statusCode, 201);
+  const next = (carriedOn.json() as { lobby: PublicLobby }).lobby;
+  assert.deepEqual(next.season!.races[0]!.result?.order, order);
+  assert.equal(next.settings.trackId, SEASON_CALENDAR[1]!.trackId);
 
   const down = await start(t, {
     insert: () => Promise.reject(new Error('asleep')),
@@ -192,10 +205,7 @@ test('two requests that resume one championship at once make one lobby, not two'
     return store.loadSeason(id);
   };
   const { post, raceStore } = await start(t, slow);
-  const season = startSeasonRace(
-    newSeason(5, 1, 'normal', DEFAULT_RULES_VERSION, 1000, 1, 'shared'),
-    0
-  );
+  const season = startSeasonRace(newSeason(5, 1, 'normal', 1000, 1, 'shared'), 0);
   await raceStore.saveSeason(season);
   const results = await Promise.all([
     post('/lobbies', { name: 'A', resumeSeasonId: 'shared' }),

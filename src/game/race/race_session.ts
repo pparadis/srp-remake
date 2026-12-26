@@ -9,10 +9,10 @@ import {
   type Compound
 } from '../constants';
 import { must } from '../must';
-import { DEFAULT_RULES_VERSION, resourcesOf, rulesOf, type RulesVersion } from '../rules/versions';
 import type { BotLevel, Car } from '../types/car';
 import type { TrackCell, TrackData } from '../types/track';
-import { laneWearFactors, setupFactors, type TargetInfo } from '../systems/movement_system';
+import { draftAhead } from '../systems/draft_system';
+import { laneTireFactor, setupFactors, type TargetInfo } from '../systems/movement_system';
 import {
   bestSetup,
   buildPlanContext,
@@ -21,7 +21,7 @@ import {
   wearPerCell,
   type BotPlanContext
 } from '../systems/bot_plan';
-import { isHeavy } from '../systems/resource_system';
+import { isHeavy, resourcesOf } from '../systems/resource_system';
 import { rankPosition } from '../systems/track_index';
 import { pitAdvice, stintEstimate } from '../systems/strategy';
 import { createFeelMemory, detectFeel, type FeelEvent } from '../systems/feel_events';
@@ -63,7 +63,6 @@ import { buildGameDebugSnapshot } from '../scenes/debug/game_debug_snapshot';
 import type { HudCar, HudHover, HudMove, HudSnapshot } from '../../ui/hud';
 import type { SandboxSnapshot } from '../../ui/sandbox_panel';
 import type { PitStints } from '../scenes/ui/pit_modal';
-import type { SetupFeatures } from '../systems/setup_edit';
 import type { AppliedTurnSummary, PublicLobby, TurnSource } from '../../net/backend_api';
 import { toEngineRace } from '../../net/race_sync';
 import { logAction, startRaceLog, type RaceLog } from './race_log';
@@ -78,8 +77,6 @@ export interface RaceSessionSetup extends SeasonCars {
   raceLaps: number;
   botLevel?: BotLevel;
   seed?: number;
-  /** The movement rules to play on (solo; an online race plays what the server plays). */
-  rulesVersion?: RulesVersion;
   /** `?sandbox`: starts in edit mode. */
   sandbox?: boolean;
 }
@@ -138,7 +135,7 @@ const HUD_LABELS = {
   factorsPrefix: 'factors:',
   validTargetsPrefix: 'valid targets:'
 };
-const BUILD_INFO = { version: 'debug-snapshot-v3', gitSha: __GIT_SHA__ };
+const BUILD_INFO = { version: 'debug-snapshot', gitSha: __GIT_SHA__ };
 
 export class RaceSession {
   readonly track: TrackData;
@@ -165,7 +162,6 @@ export class RaceSession {
   private botCars: number;
   private readonly botLevel: BotLevel;
   private readonly seed: number;
-  private readonly rulesVersion: RulesVersion;
   private readonly styles: PersonalityKey[];
   private readonly grid: number[] | undefined;
   // Multiplayer: after sending a turn, wait for the server's race.state before accepting input.
@@ -187,7 +183,6 @@ export class RaceSession {
     this.botCars = setup.botCars;
     this.botLevel = setup.botLevel ?? 'normal';
     this.seed = setup.seed ?? 0;
-    this.rulesVersion = setup.rulesVersion ?? DEFAULT_RULES_VERSION;
     this.styles = setup.styles ?? [];
     this.grid = setup.grid;
     setup.names?.forEach((name, i) => name && this.carNames.set(i + 1, name));
@@ -272,8 +267,8 @@ export class RaceSession {
 
   private startRace(raceLaps: number) {
     const seats = this.buildSeats();
-    this.race = createRace(this.ctx, seats, raceLaps, this.seed, this.rulesVersion, this.grid);
-    this.log = startRaceLog(seats, raceLaps, this.seed, this.rulesVersion, this.grid);
+    this.race = createRace(this.ctx, seats, raceLaps, this.seed, this.grid);
+    this.log = startRaceLog(seats, raceLaps, this.seed, this.grid);
   }
 
   /** The race so far as an action log (#169); null online and after a sandbox edit, which no action describes. */
@@ -535,7 +530,7 @@ export class RaceSession {
         const blocked = new Set(
           [...standing].filter(([id]) => id !== car.carId).map(([, cellId]) => cellId)
         );
-        const path = this.pathOf(from, car.cellId, blocked);
+        const path = movePath(this.ctx.trackIndex, from, car.cellId, blocked);
         this.lastPaths.set(car.carId, path);
         const prev = before.cars.find((c) => c.carId === car.carId);
         if (prev) this.recordMove(prev, car, path, spentOn(prev, car));
@@ -562,12 +557,6 @@ export class RaceSession {
 
   // ---- moves, for the board to animate ------------------------------------------------------------------------------
 
-  /** `movePath` under this race's rules. */
-  pathOf(fromCellId: string, toCellId: string, blocked: ReadonlySet<string>): string[] {
-    const { pitDriveThrough } = rulesOf(this.race);
-    return movePath(this.ctx.trackIndex, fromCellId, toCellId, blocked, pitDriveThrough);
-  }
-
   // Cars that changed cell since the board last looked, in the order they moved (a car appears once).
   private movedCars: number[] = [];
 
@@ -581,7 +570,7 @@ export class RaceSession {
     if (!car || !prev || car.cellId === prev.cellId) return;
     if (!this.movedCars.includes(carId)) this.movedCars.push(carId);
     const blocked = new Set(this.cars.filter((c) => c.carId !== carId).map((c) => c.cellId));
-    const path = this.pathOf(prev.cellId, car.cellId, blocked);
+    const path = movePath(this.ctx.trackIndex, prev.cellId, car.cellId, blocked);
     this.lastPaths.set(carId, path);
     this.recordMove(prev, car, path, moveSpend);
   }
@@ -653,7 +642,7 @@ export class RaceSession {
     const links: Array<{ carId: number; gap: number; ready: boolean }> = [];
     for (const car of this.cars) {
       if ((car.draftTurns ?? 0) < 1 || car.state === 'DNF') continue;
-      const ahead = rulesOf(this.race).draftAhead(this.ctx.trackIndex, car.cellId, occupied);
+      const ahead = draftAhead(this.ctx.trackIndex, car.cellId, occupied);
       if (ahead) {
         links.push({
           carId: car.carId,
@@ -693,7 +682,7 @@ export class RaceSession {
     return {
       cellId,
       kind,
-      cells: this.pathOf(this.activeCar.cellId, cellId, blocked)
+      cells: movePath(this.ctx.trackIndex, this.activeCar.cellId, cellId, blocked)
     };
   }
 
@@ -775,12 +764,7 @@ export class RaceSession {
     return this.resources().cycleBudget(this.afterFitting(setup));
   }
 
-  /** What the rules offer the setup panel: the medium compound and a fuel load. */
-  setupFeatures(): SetupFeatures {
-    return this.resources().features;
-  }
-
-  /** The line under the fuel row (rules v3): where the tank ends up, how far it goes and how long it is heavy. */
+  /** The line under the fuel row: where the tank ends up, how far it goes and how long it is heavy. */
   fuelNote(setup: Car['setup']): string {
     const resources = this.resources();
     const fitted = this.afterFitting(setup);
@@ -816,7 +800,7 @@ export class RaceSession {
    */
   endsTucked(cellId: string): boolean {
     const others = this.cars.filter((c) => c.carId !== this.activeCar.carId).map((c) => c.cellId);
-    return rulesOf(this.race).draftAhead(this.ctx.trackIndex, cellId, others) !== null;
+    return draftAhead(this.ctx.trackIndex, cellId, others) !== null;
   }
 
   /** What the HUD shows for one target: the move and the tire and fuel it leaves (hover tooltip, tap card). */
@@ -842,20 +826,17 @@ export class RaceSession {
       ...this.laneTireHud(cell.laneIndex),
       tireBefore: this.activeCar.tire,
       fuelBefore: this.activeCar.fuel,
-      ...(this.resources().features.fuelLoad && target.distance > 0
-        ? { fuelPerCell: target.fuelCost / target.distance }
-        : {})
+      ...(target.distance > 0 ? { fuelPerCell: target.fuelCost / target.distance } : {})
     };
   }
 
-  /** v6 (#268): the tooltip's lane line for a target lane; nothing for the middle lane, the pit lane or before v6. */
+  /** The tooltip's lane line for a target lane (#268); nothing for the middle lane or the pit lane. */
   private laneTireHud(laneIndex: number): Pick<HudHover, 'laneTire'> {
-    if (!rulesOf(this.race).laneTradeOff) return {};
     if (laneIndex !== INNER_MAIN_LANE && laneIndex !== OUTER_MAIN_LANE) return {};
     return {
       laneTire: {
         lane: laneIndex === INNER_MAIN_LANE ? 'inside' : 'outside',
-        factor: laneWearFactors(laneIndex, this.ctx.trackIndex).tire
+        factor: laneTireFactor(laneIndex, this.ctx.trackIndex)
       }
     };
   }
@@ -924,16 +905,7 @@ export class RaceSession {
       draftTurns: car.draftTurns ?? 0,
       stint: stintEstimate(car, this.ctx.trackIndex.spineLen, this.resources()),
       advice: pitAdvice(car, must(this.cellMap.get(car.cellId), 'cell of a car'), this.plan()),
-      ...this.sizedHud(car)
-    };
-  }
-
-  // Rules v3: the cap of a move, the heavy tank and the pace the car can keep to the flag.
-  private sizedHud(car: Car): Pick<HudCar, 'cap' | 'heavy' | 'pace'> | Record<string, never> {
-    const resources = this.resources();
-    if (!resources.features.fuelLoad) return {};
-    return {
-      cap: resources.moveCap(car),
+      cap: this.resources().moveCap(car),
       heavy: isHeavy(car),
       pace: sustainablePace(car, must(this.cellMap.get(car.cellId), 'cell of a car'), this.plan())
     };
@@ -964,9 +936,7 @@ export class RaceSession {
       winnerCarId: this.winnerCarId,
       myCarId: mine?.carId ?? null,
       activeCarId: this.activeCar.carId,
-      ...(rulesOf(this.race).leaderFirst
-        ? { toPlay: this.race.turn.order.slice(this.race.turn.index) }
-        : {}),
+      toPlay: this.race.turn.order.slice(this.race.turn.index),
       canControl: this.localCanControl(),
       carsMoving: this.moving,
       cars: ordered.map((car) => this.hudCar(car)),
@@ -1023,7 +993,7 @@ export class RaceSession {
       ? `${HUD_LABELS.targetPrefix} d${targetInfo.distance}  tire-${targetInfo.tireCost}  fuel-${targetInfo.fuelCost}${targetInfo.isPitTrigger ? '  PIT' : ''}`
       : null;
     const factorLine = factors
-      ? `${HUD_LABELS.factorsPrefix} aeroT x${factors.aeroT.toFixed(2)}  aeroF x${factors.aeroF.toFixed(2)}  laneT x${factors.laneT.toFixed(2)}  laneF x${factors.laneF.toFixed(2)}`
+      ? `${HUD_LABELS.factorsPrefix} aeroT x${factors.aeroT.toFixed(2)}  aeroF x${factors.aeroF.toFixed(2)}  laneT x${factors.laneT.toFixed(2)}`
       : null;
     return [
       `cell: ${cell.id}`,
@@ -1039,11 +1009,8 @@ export class RaceSession {
 
   private computeCostFactors(laneIndex: number) {
     const { aeroTire, aeroFuel } = setupFactors(this.activeCar.setup);
-    const lane = laneWearFactors(
-      laneIndex,
-      rulesOf(this.race).laneTradeOff ? this.ctx.trackIndex : undefined
-    );
-    return { aeroT: aeroTire, aeroF: aeroFuel, laneT: lane.tire, laneF: lane.fuel };
+    const laneT = laneTireFactor(laneIndex, this.ctx.trackIndex);
+    return { aeroT: aeroTire, aeroF: aeroFuel, laneT };
   }
 
   // ---- debug -----------------------------------------------------------------------------------------------------
@@ -1059,8 +1026,7 @@ export class RaceSession {
       botDecisionCount: this.botDecisionLog.length,
       resources: this.resources(),
       disallowPitBoxTargets: this.activeCar.pitServiced,
-      seed: this.race.seed,
-      rulesVersion: this.race.rulesVersion ?? DEFAULT_RULES_VERSION
+      seed: this.race.seed
     });
   }
 
@@ -1085,7 +1051,7 @@ export class RaceSession {
         fuel: car.fuel,
         compound: car.setup.compound,
         wing: car.setup.wing,
-        fuelLoad: this.resources().features.fuelLoad ? (car.setup.fuelLoad ?? 100) : null,
+        fuelLoad: car.setup.fuelLoad ?? 100,
         budgetLeft: budgetLeftOf(car, this.resources()),
         draftTurns: car.draftTurns ?? 0,
         isBot: car.isBot,

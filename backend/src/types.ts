@@ -4,7 +4,6 @@ import type {
   RejectReason
 } from '../../src/game/race/race_engine';
 import type { RaceLog } from '../../src/game/race/race_log';
-import type { RulesVersion } from '../../src/game/rules/ids';
 import { BOT_LEVELS, type BotLevel, type Car } from '../../src/game/types/car';
 import type { Season } from '../../src/game/season';
 
@@ -44,13 +43,11 @@ export interface RaceState {
   // Turns applied so far (human and bot).
   turnIndex: number;
   activeSeatIndex: number;
-  // Car ids in the order they play this round (the server is the authority: from v4 it changes every round, #138).
+  // Car ids in the order they play this round (the server is the authority: it changes every round, #138).
   turnOrder: number[];
   winnerCarId: number | null;
   // Per-race seed: bot personalities and the grid (src/game/systems/bot_style.ts).
   seed: number;
-  // The movement and resource rules the race plays (src/game/rules/versions.ts).
-  rulesVersion: RulesVersion;
   cars: RaceCarState[];
   // Time left for the active human seat (server clock, so no client clock skew); absent without a timer.
   turnRemainingMs?: number;

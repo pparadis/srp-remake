@@ -13,10 +13,8 @@ import {
 } from './bot_system';
 import type { BotPlanContext } from './bot_plan';
 import { PERSONALITIES } from './bot_style';
-import { resourceRulesFor } from './resource_system';
 import type { TrackCell } from '../types/track';
 
-// The tests play on v2's resource rules.
 const decideBotAction = (
   targets: Parameters<typeof decideBotActionOf>[0],
   car: Car,
@@ -393,8 +391,7 @@ describe('normal policy scoring', () => {
     expect(evaluateNormalTargets(targets, makeCar(), map).selectedCellId).toBe('A');
   });
 
-  it('on rules v3 holds a move back to the size the car can keep to the flag, and a pusher less so (#148)', () => {
-    const v3 = resourceRulesFor({ raceLaps: 5, spineLen: 28 });
+  it('holds a move back to the size the car can keep to the flag, and a pusher less so (#148)', () => {
     const from = { ...makeCell('A0', 1), forwardIndex: 0 };
     const nine = { ...makeCell('A', 1), forwardIndex: 9 };
     const seven = { ...makeCell('B', 1), forwardIndex: 7 };
@@ -407,18 +404,18 @@ describe('normal policy scoring', () => {
     const soft = makeCar({
       setup: { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' }
     });
-    const plan = (resourcesOf: typeof resources, style = PERSONALITIES.balanced) => ({
+    const plan = (style = PERSONALITIES.balanced) => ({
       raceLaps: 5,
-      resources: resourcesOf,
+      resources,
       spineLen: 28,
       lane1FwdByZone: new Map(),
       feederFwd: 26,
       style
     });
-    expect(evaluateNormalTargetsOf(targets, soft, map, v3, plan(v3)).selectedCellId).toBe('B');
+    expect(evaluateNormalTargets(targets, soft, map, plan()).selectedCellId).toBe('B');
     // a pusher pays 12 a point instead of 30, and counts on running low
     const scoreOfNine = (style: typeof PERSONALITIES.balanced) =>
-      evaluateNormalTargetsOf(targets, soft, map, v3, plan(v3, style)).candidates.find(
+      evaluateNormalTargets(targets, soft, map, plan(style)).candidates.find(
         (c) => c.cellId === 'A'
       )!.score;
     expect(scoreOfNine(PERSONALITIES.pusher)).toBeGreaterThan(

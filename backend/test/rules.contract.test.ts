@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_RULES_VERSION } from '../../src/game/rules/ids.js';
+import { RULES_ID } from '../../src/game/rules/rules_id.js';
 import test from 'node:test';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp, MAX_DEDUPED_RESULTS } from '../src/server.js';
@@ -326,67 +326,48 @@ test('a grid setup changes the car for free, keeps the turn, and is refused afte
   assert.equal((late.json() as { reason: string }).reason, 'setup_locked');
 });
 
-// The server plays one version for every race: the engine's default, or RULES_VERSION.
-function playRules(t: test.TestContext, version: string) {
-  const before = process.env.RULES_VERSION;
-  process.env.RULES_VERSION = version;
-  t.after(() => {
-    if (before === undefined) delete process.env.RULES_VERSION;
-    else process.env.RULES_VERSION = before;
-  });
-}
-
-const V3_SETUP = {
+const MEDIUM_SETUP = {
   compound: 'medium',
   psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
   wing: 'medium',
   fuelLoad: 60
 };
 
-test('the race says its rules, the human is dealt medium tires and a fuel load, and a grid setup takes both', async (t) => {
+test('the human is dealt medium tires and a fuel load, and a grid setup takes both', async (t) => {
   const { app, token, lobbyId, raceState, submit } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, DEFAULT_RULES_VERSION);
   assert.deepEqual(
     [raceState.cars[0]!.setup.compound, raceState.cars[0]!.setup.fuelLoad, raceState.cars[0]!.fuel],
     ['medium', 95, 95]
   );
 
-  const bad = await submit({ type: 'setup', setup: { ...V3_SETUP, fuelLoad: 62 } }, 'load-bad');
+  const bad = await submit({ type: 'setup', setup: { ...MEDIUM_SETUP, fuelLoad: 62 } }, 'load-bad');
   assert.equal(bad.statusCode, 409);
   assert.equal((bad.json() as { reason: string }).reason, 'invalid_setup');
 
-  const ok = await submit({ type: 'setup', setup: V3_SETUP }, 'load-ok');
+  const ok = await submit({ type: 'setup', setup: MEDIUM_SETUP }, 'load-ok');
   assert.equal(ok.statusCode, 200);
   const car = (await readLobby(app, lobbyId, token)).raceState.cars[0]!;
   assert.deepEqual([car.setup.compound, car.setup.fuelLoad, car.fuel], ['medium', 60, 60]);
 });
 
-test('a server with no RULES_VERSION plays v6, the default', async (t) => {
-  const before = process.env.RULES_VERSION;
-  delete process.env.RULES_VERSION;
-  t.after(() => {
-    if (before !== undefined) process.env.RULES_VERSION = before;
-  });
-  const { app, raceState } = await startRace();
-  t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v6');
-});
-
-test('a page that does not know the rules this server plays is told to reload, and never gets a seat (#311)', async (t) => {
+test('a page with other rules than this server is told to reload, and never gets a seat (#311)', async (t) => {
   const store = new LobbyStore();
   const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore: store });
   t.after(() => app.close());
   const headers = { origin: 'https://pparadis.github.io' };
   const post = (url: string, payload: object) =>
     app.inject({ method: 'POST', url: `/api/v1/lobbies${url}`, headers, payload });
-  const current = { name: 'Ann', rules: ['v4', DEFAULT_RULES_VERSION] };
+  // the page reads the id here before it asks for a lobby
+  const health = await app.inject({ method: 'GET', url: '/health' });
+  assert.equal((health.json() as { rulesId: string }).rulesId, RULES_ID);
+  const current = { name: 'Ann', rulesId: RULES_ID };
 
   const created = await post('', { ...current, settings: { totalCars: 3, humanCars: 2 } });
   assert.equal(created.statusCode, 201);
   const { lobbyId } = (created.json() as { lobby: { lobbyId: string } }).lobby;
-  // loaded before v6 (it sends no list), or after it but from other rules
-  for (const page of [{ name: 'Old' }, { name: 'Old', rules: ['v4', 'v5'] }]) {
+  // loaded before the check existed (it names no rules), or built from other rules
+  for (const page of [{ name: 'Old' }, { name: 'Old', rulesId: '2020-01-01' }]) {
     // 426 and not 409: an old page forgets the championship it resumes on a 409
     const resume = await post('', { ...page, resumeSeasonId: 'some-season' });
     assert.equal(resume.statusCode, 426);
@@ -396,13 +377,6 @@ test('a page that does not know the rules this server plays is told to reload, a
   assert.equal(store.allLobbies().length, 1);
   assert.equal(store.getLobby(lobbyId)!.players.length, 1);
   assert.equal((await post(`/${lobbyId}/join`, current)).statusCode, 200);
-});
-
-test('a retired RULES_VERSION (v2) is ignored: the server plays the default', async (t) => {
-  playRules(t, 'v2');
-  const { app, raceState } = await startRace();
-  t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, 'v6');
 });
 
 test('a pit stop fits fresh tires and refuels to the load, and never takes fuel away', async (t) => {
@@ -441,7 +415,7 @@ test('a pit stop fits fresh tires and refuels to the load, and never takes fuel 
         action: {
           type: 'pit',
           targetCellId: 'Z02_L0_00',
-          setup: { ...V3_SETUP, fuelLoad: load }
+          setup: { ...MEDIUM_SETUP, fuelLoad: load }
         }
       }
     });
@@ -464,11 +438,10 @@ test('only the newest command results are remembered for resends', async (t) => 
   assert.equal((await submit(illegal, `c-${MAX_DEDUPED_RESULTS}`)).statusCode, 200);
 });
 
-// #138: the server owns the play order and sends it (from v4 it changes every round), so the client never derives it.
+// #138: the server owns the play order and sends it (it changes every round), so the client never derives it.
 test('the race sends its play order, led by the active seat', async (t) => {
   const { app, raceState } = await startRace();
   t.after(() => app.close());
-  assert.equal(raceState.rulesVersion, DEFAULT_RULES_VERSION);
   assert.deepEqual([...raceState.turnOrder].sort(), raceState.cars.map((c) => c.carId).sort());
   assert.equal(raceState.turnOrder[0], raceState.activeSeatIndex + 1);
 });

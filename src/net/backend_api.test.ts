@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_RULES_VERSION, RULES_VERSIONS } from '../game/rules/ids';
+import { OTHER_RULES_MESSAGE, RULES_ID } from '../game/rules/rules_id';
 import { BackendApiClient, BackendApiError, resolveBackendWsBaseUrl } from './backend_api';
 
 function stubFetch(status: number, body: string) {
@@ -27,7 +27,8 @@ describe('BackendApiClient', () => {
   });
 
   it('sends each call to its v1 route with a JSON body', async () => {
-    const fetchMock = stubFetch(200, JSON.stringify({ ok: true }));
+    const answer = { ok: true, rulesId: RULES_ID }; // what /health says, before a lobby is made or joined
+    const fetchMock = stubFetch(200, JSON.stringify(answer));
     const client = new BackendApiClient('http://api.test//');
     const settings = {
       trackId: 't',
@@ -40,11 +41,11 @@ describe('BackendApiClient', () => {
       season: false
     };
 
-    await expect(client.createLobby('Host', settings)).resolves.toEqual({ ok: true });
+    await expect(client.createLobby('Host', settings)).resolves.toEqual(answer);
     expect(lastCall(fetchMock)).toEqual({
       url: 'http://api.test/api/v1/lobbies',
       method: 'POST',
-      body: { name: 'Host', rules: [...RULES_VERSIONS], settings }
+      body: { name: 'Host', rulesId: RULES_ID, settings }
     });
 
     // a new player sends no token; a reconnect sends it as a bearer token, not in the body
@@ -52,7 +53,7 @@ describe('BackendApiClient', () => {
     expect(lastCall(fetchMock)).toEqual({
       url: 'http://api.test/api/v1/lobbies/a%20b/join',
       method: 'POST',
-      body: { name: 'Guest', rules: [...RULES_VERSIONS] }
+      body: { name: 'Guest', rulesId: RULES_ID }
     });
 
     await client.joinLobby('L1', 'Guest', 'tok');
@@ -130,6 +131,20 @@ describe('BackendApiClient', () => {
       expect(url).not.toContain('playerToken');
       expect(init.body ?? '').not.toContain('playerToken');
     }
+  });
+
+  // The page can be newer than the server (the site deploys first) or older: both must not play together (#311).
+  it.each([
+    ['other rules', { ok: true, rulesId: '2020-01-01' }],
+    ['no rules id, as a server older than the check', { ok: true }]
+  ])('does not create or join a lobby on a server with %s', async (_name, health) => {
+    const fetchMock = stubFetch(200, JSON.stringify(health));
+    const client = new BackendApiClient('http://api.test');
+    const refused = { status: 426, payload: { error: OTHER_RULES_MESSAGE } };
+    await expect(client.createLobby('Host', {} as never)).rejects.toMatchObject(refused);
+    await expect(client.joinLobby('L1', 'Guest')).rejects.toMatchObject(refused);
+    const urls = (fetchMock.mock.calls as unknown as Array<[string]>).map(([url]) => url);
+    expect(urls).toEqual(['http://api.test/health', 'http://api.test/health']);
   });
 
   it('returns an empty object for an empty body and wraps non-JSON text', async () => {
@@ -249,7 +264,7 @@ describe('uploadRace device token (#194)', () => {
     seats: [],
     raceLaps: 1,
     seed: 0,
-    rulesVersion: DEFAULT_RULES_VERSION,
+    rulesVersion: RULES_ID,
     actions: []
   } as never;
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

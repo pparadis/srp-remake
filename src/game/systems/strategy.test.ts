@@ -4,7 +4,7 @@ import { createRaceContext } from '../race/race_engine';
 import { resources } from './test_resources';
 import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
-import { buildPlanContext, SETUP_CHOICES, stopIsDue } from './bot_plan';
+import { buildPlanContext, stopIsDue } from './bot_plan';
 import { cellsToPitEntry, pitAdvice, stintEstimate as stintEstimateOf } from './strategy';
 
 const ctx = createRaceContext(track as unknown as TrackData);
@@ -36,7 +36,9 @@ describe('stintEstimate', () => {
   it('a fresh car has a stint in cells, laps and moves that agree with each other', () => {
     const est = stintEstimate(car(), 28);
     expect(est.cells).toBeGreaterThan(0);
-    expect(est.laps).toBeCloseTo(est.cells / 28, 5);
+    // `cells` is planned in the middle lane: a stint all inside or all outside is about as long
+    expect(est.lapsInside / (est.cells / 28)).toBeCloseTo(1, 0);
+    expect(est.lapsOutside / (est.cells / 28)).toBeCloseTo(1, 0);
     expect(est.moves).toBeGreaterThan(0);
     expect(est.moves).toBeLessThan(est.cells);
   });
@@ -49,7 +51,12 @@ describe('stintEstimate', () => {
   it('Low wing shortens it, and an empty tank is zero', () => {
     const low = car({ setup: { ...car().setup, wing: 'low' } });
     expect(stintEstimate(low, 28).cells).toBeLessThan(stintEstimate(car(), 28).cells);
-    expect(stintEstimate(car({ fuel: 0 }), 28)).toEqual({ cells: 0, laps: 0, moves: 0 });
+    expect(stintEstimate(car({ fuel: 0 }), 28)).toEqual({
+      cells: 0,
+      moves: 0,
+      lapsInside: 0,
+      lapsOutside: 0
+    });
   });
 });
 
@@ -101,7 +108,8 @@ describe('pitAdvice', () => {
   });
 
   it('a stop with the ideal setup is always cheaper to run than a loaded one', () => {
-    expect(stintEstimate(car({ setup: SETUP_CHOICES[0]! }), 28).cells).toBeGreaterThanOrEqual(
+    const setup = { ...car().setup, compound: 'hard' as const, wing: 'high' as const };
+    expect(stintEstimate(car({ setup }), 28).cells).toBeGreaterThanOrEqual(
       stintEstimate(car(), 28).cells
     );
   });

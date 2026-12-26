@@ -1,6 +1,6 @@
 import type { RaceAction, RejectReason } from '../game/race/race_engine';
 import type { RaceLog } from '../game/race/race_log';
-import { RULES_VERSIONS, type RulesVersion } from '../game/rules/ids';
+import { OTHER_RULES_MESSAGE, RULES_ID } from '../game/rules/rules_id';
 import type { BotLevel, Car } from '../game/types/car';
 import type { Season } from '../game/season';
 
@@ -37,8 +37,6 @@ export interface PublicRaceState {
   winnerCarId: number | null;
   /** Per-race seed: decides the bots' personalities and the grid (see docs/bot-system.md). */
   seed: number;
-  /** The rules the race plays; a server that predates the field plays the default. */
-  rulesVersion?: RulesVersion;
   cars: PublicRaceCar[];
   /** Time left for the active human seat, measured by the server; absent when the lobby has no timer. */
   turnRemainingMs?: number;
@@ -116,7 +114,7 @@ export interface RaceSummary {
   finishedAt: number;
   source: 'online' | 'solo';
   trackId: string;
-  /** A string: the history keeps races of retired versions (#254). */
+  /** The rules id the race was played under; under any other than ours it has a result only (`replayBlock`). */
   rulesVersion: string;
   laps: number;
   cars: number;
@@ -231,28 +229,37 @@ export class BackendApiClient {
     return payload as T;
   }
 
-  // `rules`: the versions this page can draw. The server refuses (426) a page that lacks the one it plays (#311).
+  // The page draws the race with its own copy of the rules, so it only takes a seat on a server that plays the same ones
+  // (#311). Asked before a lobby is made or joined: a server from before the rules id takes the seat without checking.
+  // The server checks the `rulesId` it is sent too, and answers the same 426.
+  private async requireSameRules(): Promise<void> {
+    const { rulesId } = await this.health();
+    if (rulesId === RULES_ID) return;
+    throw new BackendApiError(426, { error: OTHER_RULES_MESSAGE });
+  }
 
   /** `resumeSeasonId`: a new lobby that carries on the championship stored under that id (#273). */
-  createLobby(
+  async createLobby(
     name: string,
     settings: PublicLobby['settings'],
     resumeSeasonId?: string
   ): Promise<CreateLobbyResponse> {
+    await this.requireSameRules();
     return this.request('POST', '/api/v1/lobbies', {
       name,
-      rules: RULES_VERSIONS,
+      rulesId: RULES_ID,
       settings,
       ...(resumeSeasonId ? { resumeSeasonId } : {})
     });
   }
 
-  joinLobby(lobbyId: string, name: string, playerToken?: string): Promise<JoinLobbyResponse> {
+  async joinLobby(lobbyId: string, name: string, playerToken?: string): Promise<JoinLobbyResponse> {
+    await this.requireSameRules();
     // A reconnect sends its token, a new player none.
     return this.request(
       'POST',
       `/api/v1/lobbies/${encodeURIComponent(lobbyId)}/join`,
-      { name, rules: RULES_VERSIONS },
+      { name, rulesId: RULES_ID },
       playerToken ? bearer(playerToken) : undefined
     );
   }
@@ -339,7 +346,7 @@ export class BackendApiClient {
   }
 
   // A finished solo race into the public history (#170, opt-in). The server replays the log first: 400 when the engine
-  // refuses it, 200 `duplicate` when it already has it, 503 while its database is down, 401 when it does not know the
+  // refuses it, 426 when it plays other rules, 200 `duplicate` when it already has it, 503 while its database is down, 401 when it does not know the
   // device token (we get a new one and try once more).
   async uploadRace(trackId: string, log: RaceLog): Promise<{ id: string; duplicate: boolean }> {
     const send = async (fresh: boolean) =>
@@ -386,8 +393,9 @@ export class BackendApiClient {
     );
   }
 
-  // Cheap request that wakes a sleeping server; `sha` is the commit it runs (absent on an older server).
-  health(): Promise<{ ok: boolean; lobbies?: number; sha?: string }> {
+  // Cheap request that wakes a sleeping server; `sha` is the commit it runs and `rulesId` the rules it plays (both
+  // absent on an older server).
+  health(): Promise<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }> {
     return this.request('GET', '/health');
   }
 

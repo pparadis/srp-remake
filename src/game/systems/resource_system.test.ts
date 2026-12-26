@@ -7,10 +7,10 @@ import {
   isHeavy,
   moveFactor,
   recommendedFuel,
-  resourceRulesFor,
   roundWear,
   tirePerCell
 } from './resource_system';
+import { resources as rules } from './test_resources';
 
 const race = (raceLaps: number): RaceScale => ({ raceLaps, spineLen: 28 });
 const setup = (over: Partial<CarSetup> = {}): CarSetup => ({
@@ -79,8 +79,6 @@ describe('recommended fuel', () => {
 });
 
 describe('the rules of a race', () => {
-  const rules = resourceRulesFor(race(5));
-
   it('is heavy above 70 fuel only [heavy-tank]', () => {
     expect(isHeavy({ fuel: 71 })).toBe(true);
     expect(isHeavy({ fuel: 70 })).toBe(false);

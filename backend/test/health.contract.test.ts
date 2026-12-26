@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { RULES_ID } from '../../src/game/rules/rules_id.js';
 import test from 'node:test';
 import { loadConfig, type BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
@@ -19,7 +20,8 @@ test('/health reports the commit the server runs', async () => {
   assert.deepEqual(await health({ ...BASE, GIT_SHA: 'abc1234def5678' }), {
     ok: true,
     lobbies: 0,
-    sha: 'abc1234def5678'
+    sha: 'abc1234def5678',
+    rulesId: RULES_ID
   });
 });
 

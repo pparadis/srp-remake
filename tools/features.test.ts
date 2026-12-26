@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES_VERSION } from '../src/game/rules/ids';
+import { RULES_ID } from '../src/game/rules/rules_id';
 
 // docs/features.md, the catalogue of race rules (#311), against the `[id]` tags in the test titles.
 const page = readFileSync('docs/features.md', 'utf8');
@@ -54,7 +54,7 @@ describe('feature catalogue', () => {
     expect(broken).toEqual([]);
   });
 
-  it('the default rules version has a history line', () => {
-    expect(history).toContain(`\n- \`${DEFAULT_RULES_VERSION}\` `);
+  it('the current rules have a history line', () => {
+    expect(history).toContain(`\n- ${RULES_ID}`);
   });
 });

@@ -4,18 +4,11 @@
 // (it decides the bots' personalities); results can be cut by policy, personality or grid slot.
 import { COMPOUNDS, PIT_LANE } from '../constants';
 import { must } from '../must';
-import {
-  buildPlanContext,
-  cellsToFeeder,
-  forwardGain,
-  SETUP_CHOICES,
-  stopIsDue
-} from '../systems/bot_plan';
-import { recommendedFuel } from '../systems/resource_system';
+import { buildPlanContext, cellsToFeeder, forwardGain, stopIsDue } from '../systems/bot_plan';
+import { recommendedFuel, resourcesOf } from '../systems/resource_system';
 import { trackFwd } from '../systems/track_index';
 import type { CarSetup } from '../types/car';
 import { getRemainingBudget } from '../systems/move_budget_system';
-import { resourcesOf, type RulesVersion } from '../rules/versions';
 import type { BotPolicy } from '../systems/bot_system';
 import {
   gridSlots,
@@ -118,7 +111,7 @@ function scriptedAction(ctx: RaceContext, state: RaceState, policy: ScriptedPoli
     ? {
         type: 'pit',
         targetCellId: id,
-        setup: structuredClone(must(SETUP_CHOICES[0], 'setup choice'))
+        setup: { compound: 'hard', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' }
       }
     : { type: 'skip' };
 }
@@ -133,9 +126,7 @@ export function playBenchRace(
   seed = 0,
   styles?: Array<PersonalityKey | undefined>,
   // Forces a car's setup after the grid setup the bots made (by slot), to sweep compounds and wings.
-  setups?: Array<CarSetup | undefined>,
-  // The movement rules the race is played on (src/game/rules/versions.ts); the default when omitted.
-  rulesVersion?: RulesVersion
+  setups?: Array<CarSetup | undefined>
 ): BenchRaceResult {
   const isScripted = (p: BenchPolicy) => p === 'scripted' || p === 'greedy';
   const state = createRace(
@@ -146,8 +137,7 @@ export function playBenchRace(
       style: styles?.[i]
     })),
     laps,
-    seed,
-    rulesVersion
+    seed
   );
   setups?.forEach((setup, slot) => {
     if (setup) must(state.cars[slot], 'car in the slot').setup = structuredClone(setup);
@@ -276,8 +266,6 @@ interface BenchOptions {
   seeds?: number[];
   // Forced personality per line-up entry (rotates with it), instead of the seed's.
   styles?: Array<PersonalityKey | undefined>;
-  // The movement rules to play on; the default when omitted.
-  rulesVersion?: RulesVersion;
 }
 
 // Groups finishers by any key into win rate / average finish.
@@ -306,10 +294,7 @@ export function statsBy(
 }
 
 // Every rotation of the line-up on every lap count and seed.
-export function runBench(
-  ctx: RaceContext,
-  { lineup, laps, seeds = [0], styles, rulesVersion }: BenchOptions
-) {
+export function runBench(ctx: RaceContext, { lineup, laps, seeds = [0], styles }: BenchOptions) {
   const results: BenchRaceResult[] = [];
   for (const lapCount of laps) {
     for (const seed of seeds) {
@@ -321,9 +306,7 @@ export function runBench(
             lineup.map((_policy, slot) => must(lineup[at(slot)], 'policy in the line-up')),
             lapCount,
             seed,
-            styles && lineup.map((_policy, slot) => styles[at(slot)]),
-            undefined,
-            rulesVersion
+            styles && lineup.map((_policy, slot) => styles[at(slot)])
           )
         );
       }
@@ -361,7 +344,7 @@ export function runBench(
 // every wing level is the fastest at some length, and no one setup is the fastest at every length.
 export interface SetupSweepRow {
   laps: number;
-  // The setups swept at this length (v3 fuels them with the fuel a race of 8s needs).
+  // The setups swept at this length (all on the fuel a race of 8s needs).
   choices: CarSetup[];
   // Mean turns to finish, one entry per choice, in that order.
   moves: number[];
@@ -369,10 +352,8 @@ export interface SetupSweepRow {
   best: number;
 }
 
-// The compound and wing levels a version sweeps: hard and soft before v3, all three compounds from v3 on.
-function sweepChoices(rulesVersion: RulesVersion | undefined, laps: number, spineLen: number) {
-  const resources = resourcesOf({ rulesVersion, raceLaps: laps }, { spineLen });
-  if (!resources.features.medium) return SETUP_CHOICES.map((c) => structuredClone(c));
+// Every compound on every wing level.
+function sweepChoices(laps: number, spineLen: number): CarSetup[] {
   const fuelLoad = recommendedFuel({ raceLaps: laps, spineLen });
   return COMPOUNDS.flatMap((compound) =>
     (['medium', 'low', 'high'] as const).map((wing) => ({
@@ -386,15 +367,10 @@ function sweepChoices(rulesVersion: RulesVersion | undefined, laps: number, spin
 
 export function setupSweep(
   ctx: RaceContext,
-  {
-    laps,
-    seeds = [1],
-    rulesVersion,
-    cars = 4
-  }: { laps: number[]; seeds?: number[]; rulesVersion?: RulesVersion; cars?: number }
+  { laps, seeds = [1], cars = 4 }: { laps: number[]; seeds?: number[]; cars?: number }
 ): SetupSweepRow[] {
   return laps.map((lapCount) => {
-    const choices = sweepChoices(rulesVersion, lapCount, ctx.trackIndex.spineLen);
+    const choices = sweepChoices(lapCount, ctx.trackIndex.spineLen);
     const moves = choices.map((choice) => {
       let total = 0;
       for (const seed of seeds) {
@@ -404,8 +380,7 @@ export function setupSweep(
           lapCount,
           seed,
           undefined,
-          [choice],
-          rulesVersion
+          [choice]
         );
         total += must(
           result.finishers.find((f) => f.slot === 0),
@@ -428,10 +403,7 @@ export function setupSweepGate(rows: SetupSweepRow[]) {
   const keys = new Set(winners.map((c) => `${c.compound}/${c.wing}`));
   return {
     everyWingWinsSomewhere: new Set(winners.map((c) => c.wing)).size === 3,
-    // 2 compounds before v3 (hard, soft), 3 from v3 on
-    everyCompoundWinsSomewhere:
-      new Set(winners.map((c) => c.compound)).size ===
-      new Set(rows.flatMap((r) => r.choices.map((c) => c.compound))).size,
+    everyCompoundWinsSomewhere: new Set(winners.map((c) => c.compound)).size === COMPOUNDS.length,
     noSetupDominates: keys.size > 1,
     winners: [...keys]
   };

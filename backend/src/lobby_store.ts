@@ -11,7 +11,6 @@ import {
 import { normalizeChatText } from '../../src/game/chat_text';
 import { logAction, startRaceLog, type RaceLog } from '../../src/game/race/race_log';
 import { must } from '../../src/game/must';
-import { DEFAULT_RULES_VERSION, isRulesVersion, type RulesVersion } from '../../src/game/rules/ids';
 import { MAX_SEED, normalizeSeed } from '../../src/game/systems/bot_style';
 import type { BotPolicy } from '../../src/game/systems/bot_system';
 import { MAX_RACE_LAPS } from '../../src/game/race/limits';
@@ -130,12 +129,6 @@ function newRaceSeed(): number {
   return pinned !== undefined && pinned !== '' ? normalizeSeed(pinned) : randomInt(1, MAX_SEED);
 }
 
-// The rules every race on this server plays: the engine's default, or RULES_VERSION (tests, trying a draft version).
-export function raceRulesVersion(): RulesVersion {
-  const pinned = process.env.RULES_VERSION;
-  return isRulesVersion(pinned) ? pinned : DEFAULT_RULES_VERSION;
-}
-
 function toPublicRaceState(lobby: Lobby): RaceState | undefined {
   const race = lobby.race;
   if (!race) return undefined;
@@ -148,7 +141,6 @@ function toPublicRaceState(lobby: Lobby): RaceState | undefined {
     turnOrder: engine.turn.order,
     winnerCarId: engine.winnerCarId,
     seed: engine.seed,
-    rulesVersion: engine.rulesVersion ?? DEFAULT_RULES_VERSION,
     cars: engine.cars.map((car, i): RaceCarState => ({ ...car, ...must(seats[i], 'race seat') })),
     ...(race.turnDeadlineAt !== undefined
       ? { turnRemainingMs: Math.max(0, race.turnDeadlineAt - Date.now()) }
@@ -241,15 +233,7 @@ export class LobbyStore {
     const { humanCars, botCars, botLevel } = lobby.settings;
     let season = lobby.season;
     if (!season || isSeasonFinished(season)) {
-      season = newSeason(
-        newRaceSeed(),
-        botCars,
-        botLevel,
-        raceRulesVersion(),
-        Date.now(),
-        humanCars,
-        randomUUID()
-      );
+      season = newSeason(newRaceSeed(), botCars, botLevel, Date.now(), humanCars, randomUUID());
     }
     const index = must(nextRaceIndex(season), 'next race of the championship');
     const names = Object.fromEntries(lobby.players.map((p) => [p.seatIndex + 1, p.name]));
@@ -298,10 +282,9 @@ export class LobbyStore {
       };
     });
     const seed = seasonRace?.seed ?? newRaceSeed();
-    const rulesVersion = season?.rulesVersion ?? raceRulesVersion();
     const grid = season && seasonIndex !== undefined ? seasonGrid(season, seasonIndex) : undefined;
-    const engine = createRace(ctx, raceSeats, lobby.settings.raceLaps, seed, rulesVersion, grid);
-    const log = startRaceLog(raceSeats, lobby.settings.raceLaps, seed, rulesVersion, grid);
+    const engine = createRace(ctx, raceSeats, lobby.settings.raceLaps, seed, grid);
+    const log = startRaceLog(raceSeats, lobby.settings.raceLaps, seed, grid);
     return {
       engine,
       log,

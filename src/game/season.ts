@@ -1,4 +1,3 @@
-import { isRulesVersion, type RulesVersion } from './rules/ids';
 import type { SeasonCars } from './race/season_cars';
 import { BOT_LEVELS, type BotLevel } from './types/car';
 import { MAX_SEED, styleKeyOf, unit, type PersonalityKey } from './systems/bot_style';
@@ -52,7 +51,6 @@ export interface SeasonRace {
 export interface Season {
   id: string;
   startedAt: number;
-  rulesVersion: RulesVersion;
   botLevel: BotLevel;
   drivers: SeasonDriver[];
   races: SeasonRace[];
@@ -77,7 +75,6 @@ export function newSeason(
   seed: number,
   botCars: number,
   botLevel: BotLevel,
-  rulesVersion: RulesVersion,
   startedAt = Date.now(),
   humanCars = 1,
   id = `${startedAt.toString(36)}-${seed.toString(36)}`
@@ -101,7 +98,6 @@ export function newSeason(
   return {
     id,
     startedAt,
-    rulesVersion,
     botLevel,
     drivers,
     races: SEASON_CALENDAR.map((race, i) => ({
@@ -238,13 +234,14 @@ export function forfeitUnfinished(season: Season): Season {
 
 // ---- what a stored or sent season must look like -----------------------------------------------------------------
 
-/** What a stored value is: a season, or why it was dropped (`retired`: its rules version is no longer selectable). */
-export function parseSeason(value: unknown): Season | 'retired' | null {
+/**
+ * A stored value as a season; null when it is not one. A season names no rules (one stored before #311 still has a
+ * `rulesVersion`, which nothing reads): the races left are raced under the current ones, and its points stay.
+ */
+export function parseSeason(value: unknown): Season | null {
   if (typeof value !== 'object' || value === null) return null;
   const s = value as Partial<Record<keyof Season, unknown>>;
   if (typeof s.id !== 'string' || typeof s.startedAt !== 'number') return null;
-  if (typeof s.rulesVersion === 'string' && !isRulesVersion(s.rulesVersion)) return 'retired';
-  if (!isRulesVersion(s.rulesVersion)) return null;
   if (!BOT_LEVELS.some((level) => level === s.botLevel)) return null;
   const { drivers, races } = s;
   if (!Array.isArray(drivers) || !Array.isArray(races) || races.length === 0) return null;

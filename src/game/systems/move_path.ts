@@ -13,20 +13,20 @@ const PRICED_MAX_STEPS = 12;
  * the pit lane; a sideways step is a cell walked, which is how a go-round rejoins its lane). The engine does not
  * record a route, so a pit or squeeze move can still differ from what it was charged, never from where it ended.
  * `blocked` is the cells holding cars (the start cell is ignored; a target is never one). With no such walk it returns `[from, to]` (a straight
- * line), so a caller always has something to draw. `pitDriveThrough` is the race's rule (#329, `MovementRules`).
+ * line), so a caller always has something to draw.
  */
 export function movePath(
   trackIndex: TrackIndex,
   fromCellId: string,
   toCellId: string,
-  blocked: ReadonlySet<string> = new Set(),
-  pitDriveThrough = false
+  blocked: ReadonlySet<string> = new Set()
 ): string[] {
   const { cellMap } = trackIndex;
   if (fromCellId === toCellId) return [fromCellId];
   if (!cellMap.has(fromCellId) || !cellMap.has(toCellId)) return [fromCellId, toCellId];
-  // A target in the pit lane may be several turns away (a skipped server state): its way there runs along the pit lane.
-  const throughPit = pitDriveThrough || cellMap.get(toCellId)?.laneIndex === PIT_LANE;
+  // The pit entry ends a move from the track (#329). A target in the pit lane may be several turns away (a skipped
+  // server state), though: its way there runs along the pit lane.
+  const throughPit = cellMap.get(toCellId)?.laneIndex === PIT_LANE;
   // the route the engine prices, when its search reaches the target (not pit lane or squeeze moves)
   const priced = routeCells(
     trackIndex,

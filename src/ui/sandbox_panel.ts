@@ -17,8 +17,8 @@ export interface SandboxSnapshot {
     fuel: number;
     compound: Compound;
     wing: WingLevel;
-    /** The fuel load of the setup; null on rules that have none (before v3), which hides the field. */
-    fuelLoad: number | null;
+    /** The fuel load of the setup. */
+    fuelLoad: number;
     budgetLeft: number;
     draftTurns: number;
     isBot: boolean;
@@ -171,6 +171,5 @@ export function renderSandboxPanel(root: HTMLElement, s: SandboxSnapshot) {
   setValue(q<HTMLInputElement>('sandbox-draft'), String(s.car.draftTurns));
   setValue(q<HTMLSelectElement>('sandbox-compound'), s.car.compound);
   setValue(q<HTMLSelectElement>('sandbox-wing'), s.car.wing);
-  q('sandbox-fuel-load-field').hidden = s.car.fuelLoad === null;
-  setValue(q<HTMLInputElement>('sandbox-fuel-load'), String(s.car.fuelLoad ?? ''));
+  setValue(q<HTMLInputElement>('sandbox-fuel-load'), String(s.car.fuelLoad));
 }

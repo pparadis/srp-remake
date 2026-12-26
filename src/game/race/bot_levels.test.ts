@@ -40,7 +40,8 @@ describe('bot levels benchmark', () => {
   });
 
   it('keeps that order on the big oval (#175)', () => {
-    // docs/bot-system.md has the numbers on the big oval
+    // docs/bot-system.md has the numbers on the big oval. 8 laps of it take a stop: Hard lost to Normal there while it
+    // saved the tires a stop replaces (#289).
     const big = runBench(createRaceContext(parseTrack(bigOval)), {
       lineup,
       laps: [5, 8],
@@ -102,52 +103,20 @@ describe('bot levels benchmark', () => {
   });
 });
 
-// Rules v3 (#148): the same ladder with the pace plan, the fuel load and the three compounds. The set is wider than
-// v1's because Hard's edge over Normal is a few tenths of a place and 4 seeds left it inside the noise. Still pinned:
-// these 8 seeds on v4 finish Normal (1.47) just ahead of Hard (1.53); the v6 block below runs the same set.
-describe('bot levels benchmark on rules v3', () => {
+// The same ladder on more seeds: Hard's edge over Normal is a few tenths of a place, which 4 seeds leave in the noise.
+describe('bot levels benchmark on 8 seeds', () => {
   const lineup: BotPolicy[] = ['hard', 'normal', 'easy', 'autopilot'];
-  const v3 = runBench(ctx, {
+  const wide = runBench(ctx, {
     lineup,
     laps: [5, 8, 12],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8],
-    rulesVersion: 'v3'
+    seeds: [1, 2, 3, 4, 5, 6, 7, 8]
   });
 
   it('finishes Hard ahead of Normal ahead of Easy ahead of Autopilot (lower is better)', () => {
-    const order = lineup.map((p) => v3.stats.get(p)!.avgFinish);
+    const order = lineup.map((p) => wide.stats.get(p)!.avgFinish);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeLessThan(order[1]!);
   });
-});
-
-// Rules v6 (#268): the lanes cost tire, and the bots read it (the plan's middle lane, the smaller lane term).
-describe('bot levels benchmark on rules v6', () => {
-  const lineup: BotPolicy[] = ['hard', 'normal', 'easy', 'autopilot'];
-  const v6 = runBench(ctx, {
-    lineup,
-    laps: [5, 8, 12],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8],
-    rulesVersion: 'v6'
-  });
-
-  it('finishes Hard ahead of Normal ahead of Easy ahead of Autopilot (lower is better)', () => {
-    const order = lineup.map((p) => v6.stats.get(p)!.avgFinish);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(order[0]).toBeLessThan(order[1]!);
-  });
-
-  // 8 laps of it take a stop: Hard lost to Normal there while it saved the tires a stop replaces (#289).
-  it('keeps that order on the big oval, stops included', () => {
-    const big = runBench(createRaceContext(parseTrack(bigOval)), {
-      lineup,
-      laps: [5, 8],
-      seeds: [1, 2, 3, 4],
-      rulesVersion: 'v6'
-    });
-    const order = lineup.map((p) => big.stats.get(p)!.avgFinish);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-  }, 60_000);
 });
 
 // The compounds: every compound is the fastest at some race length (soft in a sprint,
@@ -162,8 +131,8 @@ describe('setup sweep', () => {
   const gate = setupSweepGate(rows);
 
   // `fails`: green while the check below does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP on v6 (#297): has every compound fastest at some race length', () => {
-    // measured on v6: hard never is at these lengths (closest at 8: 32.00 turns, medium 31.75), only at 15 laps
+  it.fails('KNOWN GAP (#297): has every compound fastest at some race length', () => {
+    // measured: hard never is at these lengths (closest at 8: 32.00 turns, medium 31.75), only at 15 laps
     expect(gate.everyCompoundWinsSomewhere, gate.winners.join(', ')).toBe(true);
   });
 

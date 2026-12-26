@@ -13,14 +13,12 @@ import {
   REG_POSITION,
   REG_RACE_LAPS,
   REG_SANDBOX,
-  REG_RULES_VERSION,
   REG_SEASON_CARS,
   REG_SEED,
   REG_TOTAL_CARS,
   REG_TRACK_ID
 } from './constants';
 import { DEFAULT_TRACK_ID } from './track_ids';
-import { DEFAULT_RULES_VERSION, type RulesVersion } from './rules/versions';
 import type { BotLevel } from './types/car';
 import type { SeasonCars } from './race/race_session';
 
@@ -34,8 +32,6 @@ interface GameOptions {
   botLevel?: BotLevel;
   // Race seed (bot personalities, grid); 0 = neutral baseline.
   seed?: number;
-  // Movement rules of a solo race (src/game/rules/versions.ts); the default when omitted. Online races play the default.
-  rulesVersion?: RulesVersion;
   // A season race (#273): the bots' names and styles, and a reversed grid.
   season?: SeasonCars;
   // Solo dev tool (`?sandbox`): start in edit mode, optionally from a "Copy debug" snapshot (JSON text).
@@ -87,7 +83,6 @@ export function startGame(parent: HTMLElement, options: GameOptions) {
   game.registry.set(REG_RACE_LAPS, options.raceLaps);
   game.registry.set(REG_BOT_LEVEL, options.botLevel ?? 'normal');
   game.registry.set(REG_SEED, options.seed ?? 0);
-  game.registry.set(REG_RULES_VERSION, options.rulesVersion ?? DEFAULT_RULES_VERSION);
   game.registry.set(REG_SEASON_CARS, options.season ?? null);
   game.registry.set(REG_SANDBOX, options.sandbox ?? false);
   game.registry.set(REG_POSITION, options.position ?? null);

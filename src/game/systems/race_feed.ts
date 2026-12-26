@@ -3,7 +3,6 @@
 // between the states, so a state that carries several turns is said once, as one change.
 import { computeTargets, type RaceContext, type RaceState } from '../race/race_engine';
 import { must } from '../must';
-import { resourcesOf } from '../rules/versions';
 import type { Car } from '../types/car';
 import { lapInProgress } from './lap_progress';
 import { rankPosition } from './track_index';
@@ -71,10 +70,8 @@ export function feedLines(
     const to = must(cellMap.get(car.cellId), 'cell a car moved to');
     const label = name(car);
     if (car.tire > prev.tire || car.fuel > prev.fuel) {
-      // v3 tops the tank up to the fuel load (and never takes fuel away), so it says how far.
-      const tank = resourcesOf(after, trackIndex).features.fuelLoad
-        ? `refuelled to ${Math.round(car.fuel)}%`
-        : 'full tank';
+      // A stop tops the tank up to the fuel load (and never takes fuel away), so it says how far.
+      const tank = `refuelled to ${Math.round(car.fuel)}%`;
       say(
         'pit',
         car,

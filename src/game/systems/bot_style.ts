@@ -17,7 +17,7 @@ export interface Personality {
   // Points per point the remaining moves' even share of the cycle budget shrinks (0 = front-loads).
   shareWeight: number;
   // How much of the inner lane's value (LANE_SPAN) the driver sees: the lane is shorter, so every
-  // move is worth about 0.6 cells more per lane inward. 0 ignores the geometry (the old Normal).
+  // move is worth about 0.6 cells more per lane inward. 0 ignores the geometry.
   innerLane: number;
   // Points added to a lane change between main lanes (negative: avoids them).
   laneChange: number;
@@ -30,7 +30,7 @@ export interface Personality {
   // Cells added to the gain of a stop, and to the window of passes it may be taken in (+ = earlier).
   pitGain: number;
   pitWindow: number;
-  // v3 pace plan (bot_plan sustainablePace): points lost per move point above the pace the car can keep to the flag,
+  // Pace plan (bot_plan sustainablePace): points lost per move point above the pace the car can keep to the flag,
   // and the share of the distance it keeps in hand when working that pace out (negative: counts on running low).
   paceWeight: number;
   paceReserve: number;
@@ -56,8 +56,9 @@ const BASE: Personality = {
 export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   balanced: BASE,
   // Hard's own taste, not drawn from the seed: no quirks, front-loads the cycle, values the inner lane
-  // (measured: Hard with a seeded quirky style lost its edge over Normal, this one is +0.1 / +0.4).
-  adaptive: { ...BASE, key: 'adaptive', label: 'Adaptive', shareWeight: 0, innerLane: 0.6 },
+  // (measured: Hard with a seeded quirky style lost its edge over Normal; with an inner lane of 0.6 it only ties it,
+  // #148).
+  adaptive: { ...BASE, key: 'adaptive', label: 'Adaptive', shareWeight: 0, innerLane: 0.9 },
   // front-loads the cycle (9-9-9-9-4), takes tire risks, will pass when it is cheap
   pusher: {
     ...BASE,
@@ -106,18 +107,11 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.8 }
 };
 
-// Hard's taste on rules v3 (#148), where wear follows the move size and the lap is a race against the tires: a little
-// more value on the inner lane than v1 and v2 want. On v3 it is +0.06 / +0.08 places over Normal (0.6 is a tie, which
-// is all Hard's lookahead earns once the pace plan is in); on v1 and v2 it would change nothing, so they keep 0.6.
-export const ADAPTIVE_V3: Personality = { ...PERSONALITIES.adaptive, innerLane: 0.9 };
-
 // What Hard adds to its personality: it reads the field instead of only its own plan.
 export const HARD_ADAPT = { overtake: 14, queue: 8, block: 0, innerLane: 0.3 } as const;
-// Points between the inner and the outer lane at innerLane = 1 (about 1.1 cells a move over a few moves).
-export const LANE_SPAN = 60;
-// v6 (#268): the lanes now carry a tire price the score already counts, so the flat term shrinks to the geometry it
-// stands for, about 0.6 cells a lane a move.
-export const LANE_SPAN_TRADE_OFF = 12;
+// Points between the inner and the outer lane at innerLane = 1: the geometry alone, about 0.6 cells a lane a move. The
+// tire price of a lane is already in the score (#268).
+export const LANE_SPAN = 12;
 // A rival counts for blocking when it is this many cells behind, for queuing when this close ahead.
 export const BLOCK_RANGE = 6;
 export const QUEUE_RANGE = 2;

@@ -38,7 +38,10 @@ const car = (carId: number, over: Partial<HudCar> = {}): HudCar => ({
   budget: 40,
   wing: 'medium',
   pitServiced: false,
-  stint: { laps: 2.14, moves: 17.2 },
+  stint: { moves: 17.2, lapsInside: 2.04, lapsOutside: 2.32 },
+  cap: 9,
+  heavy: false,
+  pace: 8,
   advice: 'ok',
   ...over
 });
@@ -50,6 +53,7 @@ const snap = (over: Partial<HudSnapshot> = {}): HudSnapshot => ({
   winnerCarId: null,
   myCarId: 2,
   activeCarId: 2,
+  toPlay: [],
   canControl: true,
   carsMoving: false,
   cars: [car(1, { isBot: true }), car(2, { lap: 2 }), car(3, { isBot: true })],
@@ -83,7 +87,7 @@ describe('hud', () => {
     expect(root.querySelector('[data-testid="hud-state"]')).toHaveProperty('hidden', true);
   });
 
-  it('rules v3: shows the medium compound, the cap of a move, the heavy tank and the pace to the flag', () => {
+  it('shows the medium compound, the cap of a move, the heavy tank and the pace to the flag', () => {
     renderHud(root, snap({ cars: [car(2, { compound: 'medium', cap: 8, heavy: true, pace: 7 })] }));
     expect(text(root, 'hud-compound')).toBe('MED');
     expect(root.querySelector('[data-testid="hud-compound"]')!.className).toContain('is-medium');
@@ -94,11 +98,6 @@ describe('hud', () => {
     renderHud(root, snap({ cars: [car(2, { cap: 9, heavy: false, pace: 9 })] }));
     expect(pace.textContent).toBe('Max 9 a move · pace to the flag: 9');
     expect(pace.classList.contains('is-heavy')).toBe(false);
-  });
-
-  it('says nothing about a cap or a pace before rules v3', () => {
-    renderHud(root, snap());
-    expect(root.querySelector<HTMLElement>('[data-testid="hud-pace"]')!.hidden).toBe(true);
   });
 
   it('flags low resources as crit and shows the hard compound and pit state', () => {
@@ -136,7 +135,7 @@ describe('hud', () => {
     expect(text(root, 'hud-banner')).toBe('Car 1 (bot) is playing');
   });
 
-  it('v4 (#138): the banner says when you play, and cars that already played are dimmed', () => {
+  it('the banner says when you play, and cars that already played are dimmed (#138)', () => {
     const toPlay = [3, 1, 2];
     expect(bannerText(snap({ activeCarId: 3, toPlay, myCarId: 2 }))).toBe(
       'Car 3 (bot) is playing - you play in 2'
@@ -144,7 +143,7 @@ describe('hud', () => {
     expect(bannerText(snap({ activeCarId: 1, toPlay: [1, 2], myCarId: 2 }))).toBe(
       'Car 1 (bot) is playing - you play next'
     );
-    // without toPlay (rules v1 to v3) the banner is unchanged
+    // my car has already played this round
     expect(bannerText(snap({ activeCarId: 3, myCarId: 2 }))).toBe('Car 3 (bot) is playing');
     renderHud(root, snap({ activeCarId: 3, toPlay, myCarId: 2 }));
     const rows = [...root.querySelectorAll('[data-testid="hud-standing-row"]')];
@@ -247,11 +246,13 @@ describe('hud', () => {
 
   it('shows the stint estimate under the bars and hides the chips when nothing is due', () => {
     renderHud(root, snap());
-    expect(text(root, 'hud-stint')).toBe('≈ 2.1 laps (~17 moves)');
+    expect(text(root, 'hud-stint')).toBe('≈ 2.0 laps inside, 2.3 outside (~17 moves)');
     expect(root.querySelector('[data-testid="hud-advice"]')).toHaveProperty('hidden', true);
     expect(root.querySelector('[data-testid="hud-warning"]')).toHaveProperty('hidden', true);
-    expect(formatStint({ laps: 0.04, moves: 0.8 })).toBe('≈ <0.1 laps (~1 moves)');
-    expect(formatStint({ laps: 0, moves: 0 })).toBe('Empty: no stint left');
+    expect(formatStint({ moves: 0.8, lapsInside: 0.04, lapsOutside: 0.04 })).toBe(
+      '≈ <0.1 laps inside, <0.1 outside (~1 moves)'
+    );
+    expect(formatStint({ moves: 0, lapsInside: 0, lapsOutside: 0 })).toBe('Empty: no stint left');
   });
 
   it('shows the pit chips, and the zero-resource cap when a resource is gone', () => {
@@ -368,10 +369,9 @@ describe('hud', () => {
     };
     renderHud(root, snap({ hover: { ...hover, laneTire: { lane: 'outside', factor: 0.814 } } }));
     expect(text(root, 'hud-tooltip')).toContain('Outside lane: easy on tires (x0.81)');
-    expect(formatStint({ laps: 4.8, moves: 18.4, lapsInside: 4.5, lapsOutside: 5.1 })).toBe(
+    expect(formatStint({ moves: 18.4, lapsInside: 4.5, lapsOutside: 5.1 })).toBe(
       '≈ 4.5 laps inside, 5.1 outside (~18 moves)'
     );
-    expect(formatStint({ laps: 4.8, moves: 18.4 })).toBe('≈ 4.8 laps (~18 moves)');
   });
 
   it('tooltip names the lane changes of a route that changes lane 2 or more times', () => {

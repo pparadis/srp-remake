@@ -1,5 +1,5 @@
-// v3's tire, fuel and move-size rules (#148), the only copy of the math: the engine, the bots, the strategy readouts and
-// the HUD reach it through `resourcesOf(state, trackIndex)`. v1 and v2 keep their own in rules/v2/resources.ts.
+// The tire, fuel and move-size rules (#148), the only copy of the math: the engine, the bots, the strategy readouts and
+// the HUD reach it through `resourcesOf(state, trackIndex)`.
 import {
   COMPOUND_TABLE,
   COMPOUNDS,
@@ -17,8 +17,10 @@ import {
   WING_LEVELS,
   type Compound
 } from '../constants';
-import type { RaceScale, ResourceRules, ResourceRulesFor } from '../rules/resource_rules';
+import type { RaceScale, ResourceRules } from '../rules/resource_rules';
 import type { CarSetup } from '../types/car';
+import { laneWearPerProgress, type LaneWear } from './lane_trade_off';
+import type { TrackIndex } from './track_index';
 
 /** Cells one tank and one tire set are sized for: a stint of at most STINT_LAPS laps. */
 export function capacityCells(race: RaceScale): number {
@@ -41,7 +43,7 @@ export function moveFactor(points: number): { fuel: number; tire: number } {
   return points === NORMAL_MOVE_POINTS ? MOVE_FACTOR.normal : MOVE_FACTOR.high;
 }
 
-/** v3 prices wear to 0.1: whole numbers would swallow a 15% factor. */
+/** Wear is priced to 0.1: whole numbers would swallow a 15% factor. */
 export function roundWear(amount: number): number {
   return Math.round(amount * 10) / 10;
 }
@@ -72,21 +74,25 @@ function isValidFuelLoad(fuelLoad: number | undefined): boolean {
   );
 }
 
-// One rules object per race length, so a caller can key a cache on it (the bots' setup search does).
+// One rules object per race length and track, so a caller can key a cache on it (the bots' setup search does).
 const rulesByRace = new Map<string, ResourceRules>();
 
-export const resourceRulesFor: ResourceRulesFor = (race) => {
-  const lane = race.laneWear;
-  const key = `${race.raceLaps}x${race.spineLen}${lane ? `x${lane.tire.inner}x${lane.tire.middle}x${lane.tire.outer}x${lane.fuel.outer}` : ''}`;
+/** The tire, fuel and move-size rules of a race, sized to its length and its track's lanes. */
+export function resourcesOf(
+  state: { raceLaps: number },
+  trackIndex: Pick<TrackIndex, 'spineLen' | 'laneLength'>
+): ResourceRules {
+  const race = { raceLaps: state.raceLaps, spineLen: trackIndex.spineLen };
+  const key = `${race.raceLaps}x${race.spineLen}x${[...trackIndex.laneLength].join('x')}`;
   let rules = rulesByRace.get(key);
   if (!rules) {
-    rules = makeRules(race);
+    rules = makeRules(race, laneWearPerProgress(trackIndex));
     rulesByRace.set(key, rules);
   }
   return rules;
-};
+}
 
-function makeRules(race: RaceScale): ResourceRules {
+function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
   const rules: ResourceRules = {
     isValidSetup(setup) {
       const { psi } = SETUP_LIMITS;
@@ -130,8 +136,7 @@ function makeRules(race: RaceScale): ResourceRules {
       car.tire = 100;
       car.fuel = Math.max(car.fuel, fuelLoadOf(car.setup));
     },
-    features: { medium: true, fuelLoad: true, psi: false },
-    laneWear: race.laneWear ?? null
+    laneWear
   };
   return rules;
 }
