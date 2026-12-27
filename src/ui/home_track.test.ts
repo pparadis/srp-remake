@@ -43,10 +43,10 @@ describe('renderHomeTrack', () => {
     expect(links).toEqual([
       [
         { x: 755, y: 230 },
-        { x: 820, y: 274 }
+        { x: 824, y: 254 }
       ], // lane 1 -> PIT_ENTRY
       [
-        { x: 300, y: 274 },
+        { x: 296, y: 254 },
         { x: 365, y: 230 }
       ] // PIT_EXIT -> lane 1
     ]);
@@ -92,7 +92,7 @@ describe('renderHomeTrack', () => {
     expect(Number(line.getAttribute('x1'))).toBe(690);
     expect(Number(line.getAttribute('y1'))).toBeLessThanOrEqual(Math.min(...ys));
     expect(Number(line.getAttribute('y2'))).toBeGreaterThanOrEqual(Math.max(...ys));
-    expect(q('rect.home-box')).toHaveLength(11);
+    expect(q('path.home-box')).toHaveLength(11);
   });
 
   it('runs three cars along paths that exist, at their own speeds, the first one also through the pits', () => {

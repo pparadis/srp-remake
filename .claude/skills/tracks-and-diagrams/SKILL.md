@@ -15,7 +15,11 @@ description: Tracks and rule diagrams guide: the track list and Track select, th
   or not), lanes 2 and 3 are exact offsets to its left and the pit lane an offset to its right: a driving lane and
   a row of 11 boxes (`pit` in the spec, `pitCells`). Each track gets the pit lane its layout needs: beside the straight
   with the start line, and round the bends only when that straight is too short (`before` / `after` cells in the bends).
-  The driving lane must be 5 k + 1 steps long, or the boxes do not cost the same turns (`validateTrack` says so). Cells are `cellLength` apart on each stretch (a straight, a bend),
+  The driving lane must be 5 k + 1 steps long, or the boxes do not cost the same turns (`validateTrack` says so). A car in
+  the pits ranks by where its cell stands (`lapPos`), so moving pit cells can change play: `slide` in the spec keeps the lap
+  positions, and `pit_area.test.ts` pins them. The paved infield side is drawn from `rendering/pit_area.ts`: one surface from
+  lane 1 to the back of the boxes, measured from the lane-1 line, so the boxes, the paint and the kerb turn with the bends;
+  the board, the home page and the heading of a car in the pits use it. Cells are `cellLength` apart on each stretch (a straight, a bend),
   the stretches being cut alike in every lane so the straights stay in line; an outer lane has more cells in a bend,
   like the oval. A track is a spec in `tools/track_specs.ts` and `npm run gen:tracks` writes its JSON (a test fails on a
   stale file); a lane that does not fit in a bend, a start line off the straight or corners too close for their radii

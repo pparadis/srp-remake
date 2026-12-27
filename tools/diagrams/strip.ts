@@ -83,7 +83,7 @@ export function drawStrip(
   const start = ctx.cellMap.get(spec.start)!;
   for (const [id, p] of bend.cellPos) {
     if (id === spec.start || spec.cars.includes(id) || !mark(ctx.cellMap.get(id)!, start)) continue;
-    parts.push(drawOffer(p, offered.get(id)));
+    parts.push(drawOffer(p, offered.get(id), bend.r + 1));
   }
   parts.push(drawCars(bend.cellPos, spec.cars));
   parts.push(drawYou(bend.cellPos, spec.start));

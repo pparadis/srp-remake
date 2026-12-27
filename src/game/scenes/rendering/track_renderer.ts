@@ -2,8 +2,11 @@ import Phaser from 'phaser';
 import type { TrackCell, TrackData } from '../../types/track';
 import { INNER_MAIN_LANE, MIDDLE_MAIN_LANE, OUTER_MAIN_LANE, PIT_LANE } from '../../constants';
 import { must } from '../../must';
+import { carColor } from '../../systems/spawn_system';
 
 import { headingOf } from './heading';
+import { BOX_BACK, LANE_1_EDGE, PIT_LANE_EDGE, pitArea, type PitArea } from './pit_area';
+import type { PitBoxView } from './pit_boxes';
 
 type CellMap = Map<string, TrackCell>;
 
@@ -166,31 +169,16 @@ function drawLaneRibbon(
   );
 }
 
-function pitConnectors(track: TrackData, cellMap: CellMap): Array<[TrackCell, TrackCell]> {
-  const drawn = new Set<string>();
-  const out: Array<[TrackCell, TrackCell]> = [];
-  for (const from of track.cells) {
-    for (const nextId of from.next) {
-      const to = cellMap.get(nextId);
-      if (!to || from.laneIndex === to.laneIndex) continue;
-      if (from.laneIndex !== PIT_LANE && to.laneIndex !== PIT_LANE) continue;
-      const key = [from.id, to.id].sort().join('|');
-      if (drawn.has(key)) continue;
-      drawn.add(key);
-      out.push([from, to]);
-    }
-  }
-  return out;
-}
-
 const ASPHALT = 0x3b4048;
 const MAIN_WIDTH = 74;
-const PIT_WIDTH = 24;
-/** Across a pit box (a car is 15 wide). */
-export const PIT_BOX_WIDTH = 24;
+const KERB_WIDTH = 7;
 
-// Alternating red/white kerb along both edges: the smoothed centre line offset by half the asphalt width.
-function strokeKerb(
+function kerbStyle(g: Phaser.GameObjects.Graphics, stripe: number): void {
+  g.lineStyle(KERB_WIDTH, stripe % 2 === 0 ? 0xd62828 : 0xf5f5f5, 1);
+}
+
+// Alternating red/white kerb along the outer edge: the smoothed centre line offset by half the asphalt width.
+function strokeOuterKerb(
   graphics: Phaser.GameObjects.Graphics,
   path: TrackCell[],
   closesLoop: boolean,
@@ -198,21 +186,76 @@ function strokeKerb(
 ): void {
   const pts = smoothLanePoints(path, closesLoop, 2);
   const n = pts.length;
-  for (const side of [-1, 1]) {
-    const edge = pts.map((p, i) => {
-      const a = must(pts[(i + n - 1) % n], 'previous lane point');
-      const b = must(pts[(i + 1) % n], 'next lane point');
-      const t = new Phaser.Math.Vector2(b.x - a.x, b.y - a.y).normalize();
-      return new Phaser.Math.Vector2(
-        p.x - t.y * side * (width / 2),
-        p.y + t.x * side * (width / 2)
-      );
-    });
-    for (let i = 0; i < (closesLoop ? n : n - 1); i += 1) {
-      const a = must(edge[i], 'kerb point');
-      const b = must(edge[(i + 1) % n], 'kerb point');
-      graphics.lineStyle(7, i % 2 === 0 ? 0xd62828 : 0xf5f5f5, 1);
-      graphics.lineBetween(a.x, a.y, b.x, b.y);
+  const edge = pts.map((p, i) => {
+    const a = must(pts[(i + n - 1) % n], 'previous lane point');
+    const b = must(pts[(i + 1) % n], 'next lane point');
+    const t = new Phaser.Math.Vector2(b.x - a.x, b.y - a.y).normalize();
+    return new Phaser.Math.Vector2(p.x + (t.y * width) / 2, p.y - (t.x * width) / 2);
+  });
+  for (let i = 0; i < (closesLoop ? n : n - 1); i += 1) {
+    const a = must(edge[i], 'kerb point');
+    const b = must(edge[(i + 1) % n], 'kerb point');
+    kerbStyle(graphics, i);
+    graphics.lineBetween(a.x, a.y, b.x, b.y);
+  }
+}
+
+function vectors(points: ReadonlyArray<{ x: number; y: number }>): Phaser.Math.Vector2[] {
+  return points.map((p) => new Phaser.Math.Vector2(p.x, p.y));
+}
+
+// The infield side (#332): the asphalt from lane 1 to the back of the boxes in one piece, its kerb, and the paint on it.
+function drawInfieldSide(g: Phaser.GameObjects.Graphics, area: PitArea): void {
+  g.fillStyle(ASPHALT, 1);
+  for (let u = 0; u < area.length; u += 1) {
+    const end = u + 1.05; // a little over the next piece: no hairline of grass between two
+    g.fillPoints(vectors([...area.line(u, end, 0), ...area.line(u, end, area.edge).reverse()]));
+  }
+
+  // the kerb, 4 stripes a cell like the outer one: an even number of them, so that they alternate all the way round
+  const kerb = (u: number) => area.edge(u) + KERB_WIDTH / 2 - 1;
+  for (let stripe = 0; stripe < 4 * area.length; stripe += 1) {
+    kerbStyle(g, stripe);
+    g.strokePoints(vectors(area.line(stripe / 4, (stripe + 1) / 4, kerb)));
+  }
+
+  if (!area.lane) return;
+  // the pit lane is kept apart by paint: a solid line, dashed where cars come in and go out
+  const { leave, from, to, join } = area.lane;
+  g.lineStyle(3, 0xffffff, 0.9);
+  g.strokePoints(vectors(area.line(from, to, LANE_1_EDGE)));
+  g.lineStyle(2, 0xffffff, 0.75);
+  for (const [a, b] of [
+    [leave, from],
+    [to, join]
+  ] as const) {
+    for (const k of [0.125, 0.625]) {
+      const start = a + (b - a) * k;
+      g.strokePoints(vectors(area.line(start, start + (b - a) / 4, LANE_1_EDGE)));
+    }
+  }
+  // the lines between the boxes; their back is the kerb, and they are open onto the driving lane
+  g.lineStyle(1.5, 0xf5f5f5, 0.45);
+  const first = area.bays[0];
+  for (const u of [...(first ? [first.from] : []), ...area.bays.map((bay) => bay.to)]) {
+    g.strokePoints(vectors([area.at(u, PIT_LANE_EDGE), area.at(u, BOX_BACK)]));
+  }
+}
+
+// What the race paints on the boxes: each one's lines in the colour of its car, and the player's own filled in.
+function drawBoxes(g: Phaser.GameObjects.Graphics, boxes: PitBoxView[]): void {
+  for (const box of boxes) {
+    const color = Phaser.Display.Color.HexStringToColor(carColor(box.carId - 1)).color;
+    if (box.mine) {
+      g.fillStyle(color, 0.45);
+      g.fillPoints(vectors([...box.walls, ...box.mouth]));
+    }
+    if (box.used) {
+      // on a white rim: some cars are as dark as the asphalt
+      g.lineStyle(box.mine ? 6 : 3.5, 0xffffff, box.mine ? 1 : 0.6);
+      g.strokePoints(vectors(box.walls));
+      g.lineStyle(box.mine ? 3 : 2, color, 1);
+      g.strokePoints(vectors(box.walls));
     }
   }
 }
@@ -247,13 +290,12 @@ function drawSeparator(
 }
 
 // Filled rectangle centred on c, `along` long in direction t and `across` wide.
-export function fillQuad(
+function fillQuad(
   g: Phaser.GameObjects.Graphics,
   c: { x: number; y: number },
   t: { x: number; y: number },
   along: number,
-  across: number,
-  stroke = false
+  across: number
 ): void {
   const n = new Phaser.Math.Vector2(-t.y, t.x);
   const corners: Array<[number, number]> = [
@@ -269,8 +311,7 @@ export function fillQuad(
         c.y + (t.y * a * along + n.y * b * across) / 2
       )
   );
-  if (stroke) g.strokePoints(pts, true, true);
-  else g.fillPoints(pts, true);
+  g.fillPoints(pts, true);
 }
 
 function drawStartFinish(g: Phaser.GameObjects.Graphics, track: TrackData, cellMap: CellMap): void {
@@ -310,6 +351,8 @@ interface DrawTrackParams {
   graphics: Phaser.GameObjects.Graphics;
   track: TrackData;
   cellMap: CellMap;
+  /** The pit boxes to colour (#332); the scene writes their numbers. */
+  boxes: PitBoxView[];
   showForwardIndex: boolean;
   renderForwardIndexOverlay: () => void;
   /** Canvas pixels per world unit when the graphics is baked with `generateTexture` (1 when it is drawn as is). */
@@ -321,6 +364,7 @@ export function drawTrack(params: DrawTrackParams): void {
     graphics: g,
     track,
     cellMap,
+    boxes,
     showForwardIndex,
     renderForwardIndexOverlay,
     scale = 1
@@ -332,42 +376,18 @@ export function drawTrack(params: DrawTrackParams): void {
   const paths = Array.from({ length: track.lanes }, (_path, lane) =>
     buildLanePath(track, cellMap, lane)
   );
-  const pit = paths[PIT_LANE] ?? [];
-  const connectors = pitConnectors(track, cellMap);
   const mainLane = paths[MIDDLE_MAIN_LANE] ?? [];
   const mainClosed = isClosed(mainLane, MIDDLE_MAIN_LANE, cellMap);
 
-  // pit lane edge (beneath the main asphalt so connectors merge into it)
-  g.lineStyle(PIT_WIDTH + 6, 0xf5f5f5, 1);
-  for (const [a, b] of connectors) g.lineBetween(a.pos.x, a.pos.y, b.pos.x, b.pos.y);
-  strokeLanePath(g, pit, false, PIT_WIDTH + 6, 0xf5f5f5, 1, true);
-
   strokeLanePath(g, mainLane, mainClosed, MAIN_WIDTH + 4, 0xf5f5f5, 1, true);
   strokeLanePath(g, mainLane, mainClosed, MAIN_WIDTH, ASPHALT, 1, true);
-  strokeKerb(g, mainLane, mainClosed, MAIN_WIDTH + 3);
-
-  g.lineStyle(PIT_WIDTH, ASPHALT, 1);
-  for (const [a, b] of connectors) g.lineBetween(a.pos.x, a.pos.y, b.pos.x, b.pos.y);
-  strokeLanePath(g, pit, false, PIT_WIDTH, ASPHALT, 1, true);
+  strokeOuterKerb(g, mainLane, mainClosed, MAIN_WIDTH + 3);
+  drawInfieldSide(g, pitArea(track));
+  drawBoxes(g, boxes);
 
   drawSeparator(g, paths[INNER_MAIN_LANE] ?? [], paths[MIDDLE_MAIN_LANE] ?? [], mainClosed);
   drawSeparator(g, paths[OUTER_MAIN_LANE] ?? [], paths[MIDDLE_MAIN_LANE] ?? [], mainClosed);
   drawStartFinish(g, track, cellMap);
-
-  // the pit boxes (#332): a paved row beside the driving lane, one bay per car; the scene writes the numbers
-  const boxes = track.cells.filter((c) => c.box !== undefined);
-  const [first, second] = boxes;
-  if (first && second) {
-    const bay = Math.hypot(second.pos.x - first.pos.x, second.pos.y - first.pos.y);
-    for (const box of boxes) {
-      g.fillStyle(ASPHALT, 1);
-      fillQuad(g, box.pos, headingOf(box, cellMap), bay, PIT_BOX_WIDTH + 6);
-    }
-    g.lineStyle(1.5, 0xf5f5f5, 0.45);
-    for (const box of boxes) {
-      fillQuad(g, box.pos, headingOf(box, cellMap), bay - 5, PIT_BOX_WIDTH, true);
-    }
-  }
 
   if (showForwardIndex) {
     for (const lane of paths) {

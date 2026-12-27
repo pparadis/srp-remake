@@ -28,9 +28,19 @@ describe('headingOf', () => {
     }
   });
 
-  it('a car in a pit box points along the row of boxes, on both ends too', () => {
-    for (const cell of track.cells.filter((c) => c.box !== undefined)) {
-      expect(headingOf(cell, cellMap), cell.id).toEqual({ x: -1, y: 0 });
+  it('a car in the pits points along the track beside it: straight in a middle box, turned at both ends of the row', () => {
+    const degrees = (id: string) => {
+      const h = headingOf(cellMap.get(id)!, cellMap);
+      return (Math.atan2(h.y, -h.x) * 180) / Math.PI; // 0: the way of the pit straight
+    };
+    expect(degrees('BOX_06')).toBeCloseTo(0, 0);
+    expect(degrees('BOX_01')).toBeGreaterThan(3); // still coming out of the bend
+    expect(degrees('BOX_01')).toBeLessThan(15);
+    expect(degrees('BOX_11')).toBeLessThan(-3); // already in the next one
+    expect(degrees('BOX_11')).toBeGreaterThan(-15);
+    // level with the straight at the entry and the exit, not still turned from the lane change
+    for (const id of ['PIT_00', 'PIT_21']) {
+      expect(Math.abs(headingOf(cellMap.get(id)!, cellMap).x), id).toBeGreaterThan(0.99);
     }
   });
 

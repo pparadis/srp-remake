@@ -18,7 +18,28 @@ export const OVAL16: TrackSpec = {
   corners: stadium(560, 350, 520, 120),
   cellLength: 65,
   laneSpacing: 24,
-  pit: { inset: 44, boxInset: 88, boxLength: 52, before: 5, after: 6, firstBox: 0 },
+  pit: {
+    inset: 24,
+    boxInset: 48,
+    boxLength: 52,
+    before: 5,
+    after: 6,
+    firstBox: 0,
+    slide: {
+      PIT_00: 4,
+      PIT_04: -1,
+      PIT_05: -4,
+      PIT_15: 4,
+      PIT_16: -3,
+      PIT_17: 3,
+      PIT_18: -4,
+      PIT_19: -3,
+      PIT_20: 3,
+      PIT_21: -4,
+      BOX_01: -10,
+      BOX_11: 10
+    }
+  },
   start: { after: 2, distance: 130 }
 };
 
@@ -28,7 +49,15 @@ const OVAL32: TrackSpec = {
   corners: stadium(908, 388, 1040, 240),
   cellLength: 65,
   laneSpacing: 24,
-  pit: { inset: 44, boxInset: 88, boxLength: 65, before: 0, after: 0, firstBox: 3 },
+  pit: {
+    inset: 24,
+    boxInset: 48,
+    boxLength: 65,
+    before: 0,
+    after: 0,
+    firstBox: 3,
+    slide: { PIT_00: -1, PIT_16: 1 }
+  },
   start: { after: 2, distance: 130 }
 };
 

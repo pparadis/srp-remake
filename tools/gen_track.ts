@@ -37,6 +37,12 @@ export interface PitSpec {
   after: number;
   /** Cells of the driving lane on the straight before the one beside box 1. */
   firstBox: number;
+  /**
+   * Cells moved this far along the lane (in track units, forward is positive) from their even spacing. A car in the pits
+   * ranks by where its cell stands (`lapPositions` in track_index.ts), so these keep the ranking as it was when the lane
+   * and the boxes were moved up to the track; without them a few cells would come out on the other side of a car beside them.
+   */
+  slide: Record<string, number>;
 }
 
 export interface TrackSpec {
@@ -267,18 +273,19 @@ export function pitCells(spec: TrackSpec, main: TrackCell[]): TrackCell[] {
   const around = (i: number) =>
     must(pieces[(i + pieces.length) % pieces.length], 'piece of the pit lane');
   const straight = around(at);
-  const { inset, boxInset, boxLength, before, after, firstBox } = spec.pit;
+  const { inset, boxInset, boxLength, before, after, firstBox, slide } = spec.pit;
   const length = pieceLength(straight, 0);
   const along = Math.round(length / boxLength);
   if (firstBox + MAX_CARS - 1 > along) throw new Error('the boxes do not fit on the straight');
   const round = (p: Vec): Vec => ({ x: Math.round(p.x), y: Math.round(p.y) });
-  const lane: Vec[] = [
-    ...Array.from({ length: before }, (_n, i) => pointOn(around(at - 1), -inset, i / before)),
-    ...Array.from({ length: along }, (_n, i) => pointOn(straight, -inset, i / along)),
-    ...Array.from({ length: after + 1 }, (_n, i) =>
-      pointOn(around(at + 1), -inset, i / Math.max(1, after))
-    )
-  ].map(round);
+  const place = (id: string, piece: Piece, offset: number, t: number) =>
+    round(pointOn(piece, offset, t + (slide[id] ?? 0) / pieceLength(piece, offset)));
+  const lane: Vec[] = Array.from({ length: before + along + after + 1 }, (_n, i) => {
+    const id = `PIT_${pad(i)}`;
+    if (i < before) return place(id, around(at - 1), -inset, i / before);
+    if (i < before + along) return place(id, straight, -inset, (i - before) / along);
+    return place(id, around(at + 1), -inset, (i - before - along) / Math.max(1, after));
+  });
 
   const spine = main.filter((c) => c.laneIndex === 1);
   const beside = (p: Vec) =>
@@ -322,7 +329,7 @@ export function pitCells(spec: TrackSpec, main: TrackCell[]): TrackCell[] {
   });
   for (let box = 1; box <= MAX_CARS; box += 1) {
     const i = before + firstBox + box - 1;
-    const pos = round(pointOn(straight, -boxInset, (i - before) / along));
+    const pos = place(`BOX_${pad(box)}`, straight, -boxInset, (i - before) / along);
     cells.push({
       id: `BOX_${pad(box)}`,
       zoneIndex: zoneOf(i, pos),

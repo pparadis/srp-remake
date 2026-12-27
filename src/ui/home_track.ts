@@ -3,6 +3,7 @@
 import track from '../../public/tracks/oval16_3lanes.json';
 import { MAIN_LANES, PIT_LANE } from '../game/constants';
 import { must } from '../game/must';
+import { pitBoxViews } from '../game/scenes/rendering/pit_boxes';
 import { CAR_SPRITES } from '../game/systems/spawn_system';
 import { trackOfJson, type TrackCell, type TrackData } from '../game/types/track';
 
@@ -137,18 +138,9 @@ export function renderHomeTrack(
     }
   }
 
-  // The pit boxes, a row of small bays beside the pit lane.
-  for (const box of data.cells.filter((c) => c.box !== undefined)) {
-    lanes.append(
-      svgEl('rect', {
-        class: 'home-box',
-        x: box.pos.x - 23,
-        y: box.pos.y - 12,
-        width: 46,
-        height: 24,
-        rx: 3
-      })
-    );
+  // The pit boxes, a row beside the pit lane that turns with it, open onto it.
+  for (const box of pitBoxViews(data, 0, null)) {
+    lanes.append(svgEl('path', { class: 'home-box', d: pathData(box.walls, false) }));
   }
 
   // Start line across the main lanes in the start/finish zone.

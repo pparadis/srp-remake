@@ -16,8 +16,8 @@ describe('pitBoxViews', () => {
   );
 
   it('writes each number on the infield side of its box, clear of the driving lane', () => {
-    for (const { cell, label } of pitBoxViews(small as unknown as TrackData, 11, null)) {
-      expect(label.y).toBeLessThan(cell.pos.y - 20); // the lane runs below the boxes on the screen
+    for (const { walls, label } of pitBoxViews(small as unknown as TrackData, 11, null)) {
+      expect(label.y).toBeLessThan(Math.min(...walls.map((p) => p.y))); // the lane runs below the boxes on the screen
     }
   });
 });
