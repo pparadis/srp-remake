@@ -276,7 +276,7 @@ describe('RaceSession: solo', () => {
     expect(Math.round(lead.progress - chaser.progress)).toBe(1);
   });
 
-  it('level cars keep their places in the standings as the turn passes (#339)', () => {
+  it('level cars keep their places in the standings as the turn passes (#339) [standings]', () => {
     const session = solo({ botCars: 1 });
     const [me, bot] = session.cars as [Car, Car];
     Object.assign(me, { cellId: 'Z05_L1_00', lapCount: 1 });
