@@ -9,13 +9,15 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
   - Press `F` to toggle forwardIndex overlay (also shows full cell debug text in the HUD); `C` toggles cars+moves.
   - “Copy debug” button copies a JSON snapshot with car + movement context.
   - “Copy bot debug” button copies structured bot decision traces.
-- Sandbox (solo dev tool): open the app with `?sandbox` (add `&seed=N`; `&pos=<base64>` starts from a position), then Quick race.
+- Sandbox (solo dev tool): open the app with `?sandbox` (add `&seed=N`), then Quick race. `&pos=<base64>` opens straight in the race with that position.
   `E` toggles edit mode (bots wait): drag any car to any free cell, press a car to make it the one to play, edit its
   cell, lap, tire, fuel, compound, driver and move points in the panel; targets recompute live. `E` again plays on with
   the normal rules. "Copy as test" copies the position as a vitest case (offered targets as the expectation: edit the
-  wrong entry and it is the failing test), "Copy link" a `?sandbox&pos=` URL, "Load position" takes a "Copy debug"
+  wrong entry and it is the failing test), "Copy link" a `?sandbox&pos=` URL (edit mode), "Load position" takes a "Copy debug"
   snapshot (same car count only). Phaser-free logic in `src/game/race/sandbox.ts`, panel in `src/ui/sandbox_panel.ts`,
-  the e2e spec is `e2e/sandbox.spec.ts`. Plan and decisions: issue #38.
+  the e2e spec is `e2e/sandbox.spec.ts`.
+  To show someone a position (a PR's preview, say), give them a link that is ready to play, no clicks:
+  `npx tsx tools/position_link.ts --base <preview url> --cars Z27_L1_00,Z28_L1_00 --budget 3` (car 1 is the player). Plan and decisions: issue #38.
 - The build version is shown bottom right on the home and lobby screens, not in a race (it sat over the board, on a phone over the bottom kerb), since a home-screen app can run an older copy than the browser (`src/ui/version.ts`): `web <sha> · <build day> ·
 server <sha>`, amber when the server runs another commit (a deploy is pending); a click copies the full commits.
   The web side is `__GIT_SHA__` / `__BUILD_DATE__` (vite `define`), the server side is `/health`'s `sha`.

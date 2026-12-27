@@ -192,6 +192,35 @@ describe('main (solo flow)', () => {
     expect(startGame).not.toHaveBeenCalled();
   });
 
+  it('a sandbox link with a position opens straight in the race, on its track and laps', async () => {
+    startGame.mockReturnValue({ destroy: vi.fn() });
+    const position = JSON.stringify({ trackId: 'oval32_3lanes', raceLaps: 7, cars: [{}, {}] });
+    const url = `/?sandbox&seed=0&pos=${encodeURIComponent(btoa(position))}`;
+    window.history.replaceState({}, '', url);
+    await import('./main');
+    await vi.waitFor(() => expect(startGame).toHaveBeenCalled());
+    expect(document.body.dataset.screen).toBe('race');
+    expect(startGame.mock.calls[0]![1]).toMatchObject({
+      trackId: 'oval32_3lanes',
+      raceLaps: 7,
+      totalCars: 2,
+      seed: 0,
+      sandbox: true,
+      position
+    });
+    expect(window.location.search).toContain('pos='); // a reload opens it again
+  });
+
+  it('a position without ?sandbox, or an unreadable one, opens the home screen', async () => {
+    for (const search of [`?pos=${btoa('{"cars":[{}]}')}`, '?sandbox&pos=%25%25']) {
+      vi.resetModules();
+      window.history.replaceState({}, '', `/${search}`);
+      await import('./main');
+      expect(document.body.dataset.screen).toBe('home');
+    }
+    expect(startGame).not.toHaveBeenCalled();
+  });
+
   it('redirects old ?lobby= links to /lobby/:id', async () => {
     window.history.replaceState({}, '', '/?lobby=abc');
     vi.stubGlobal(
