@@ -95,7 +95,7 @@ describe('hard bot lookahead', () => {
       ],
       12
     );
-    Object.assign(state.cars[0]!, { cellId: 'Z01_L0_00', lapCount: 5, tire: 4, fuel: 6 });
+    Object.assign(state.cars[0]!, { cellId: 'PIT_04', lapCount: 5, tire: 4, fuel: 6 });
     const decision = decideBotAction(ctx, state);
     expect(decision.action).toMatchObject({ type: 'pit' });
   });
@@ -109,7 +109,7 @@ describe('hard bot lookahead', () => {
       ],
       12
     );
-    Object.assign(state.cars[0]!, { cellId: 'Z27_L1_00', lapCount: 4, tire: 5, fuel: 20 });
+    Object.assign(state.cars[0]!, { cellId: 'Z20_L1_00', lapCount: 4, tire: 5, fuel: 20 });
     const action = decideBotAction(ctx, state).action;
     if (action.type !== 'move') throw new Error('expected a move');
     expect(ctx.cellMap.get(action.targetCellId)!.tags).toContain('PIT_ENTRY');

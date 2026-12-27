@@ -360,18 +360,32 @@ describe('RaceSession: solo', () => {
   it('a blocked car whose only move is the pit entry may skip, and the HUD says so (#338)', () => {
     const session = solo();
     expect(hud(session).pitOrSkip).toBe(false);
-    ['Z27_L1_00', 'Z28_L1_00', 'Z29_L2_00'].forEach((cellId, i) => {
+    ['Z20_L1_00', 'Z21_L1_00', 'Z22_L2_00'].forEach((cellId, i) => {
       session.cars[i]!.cellId = cellId;
     });
     const car = session.activeCar;
     car.moveCycle.spent = [rulesFor(session).cycleBudget(car) - 3, 0, 0, 0, 0];
     car.moveCycle.index = 1;
     session.recomputeTargets();
-    expect([...session.validTargets.keys()]).toEqual(['Z28_L0_00']);
+    expect([...session.validTargets.keys()]).toEqual(['PIT_00']);
     expect(session.canSkip()).toBe(true);
     expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: true });
     expect(session.applyLocal({ type: 'skip' })).toBe(true);
-    expect(car.cellId).toBe('Z27_L1_00');
+    expect(car.cellId).toBe('Z20_L1_00');
+  });
+
+  it('a car with another one right ahead of it in the pits can only wait, and the HUD says so (#332)', () => {
+    const session = solo();
+    expect(hud(session).pitLaneBlocked).toBe(false);
+    const car = session.activeCar;
+    Object.assign(car, { cellId: 'BOX_01', pitServiced: true });
+    session.cars[1]!.cellId = 'PIT_06'; // in front of box 2
+    session.recomputeTargets();
+    expect(session.canSkip()).toBe(true);
+    expect(hud(session).pitLaneBlocked).toBe(true);
+    session.cars[1]!.cellId = 'PIT_05'; // beside its own box: in nobody's way
+    session.recomputeTargets();
+    expect(hud(session).pitLaneBlocked).toBe(false);
   });
 
   it('the F overlay adds the cell debug text', () => {
@@ -882,7 +896,7 @@ describe('RaceSession: online', () => {
   it('says who was auto-played; what the turn did comes from the state', () => {
     const { session } = online('host');
     session.applyTurnApplied('L1', 'guest', { type: 'move', targetCellId: 'Z02_L1_00' }, 'timeout');
-    session.applyTurnApplied('L1', 'host', { type: 'pit', targetCellId: 'Z03_L0_00' });
+    session.applyTurnApplied('L1', 'host', { type: 'pit', targetCellId: 'BOX_01' });
     session.applyTurnApplied('L1', 'guest', { type: 'skip' }, 'force_skip');
     session.applyTurnApplied('other', 'host', { type: 'skip' }, 'timeout');
     session.applyTurnApplied('L1', 'nobody', { type: 'skip' }, 'timeout');
@@ -987,7 +1001,7 @@ describe('RaceSession: tap to move', () => {
   it('a pit-box target is flagged, so the card offers a pit stop', () => {
     const session = solo();
     const car = session.activeCar;
-    car.cellId = 'Z01_L0_00'; // PIT_LINE: the boxes are offered next
+    car.cellId = 'PIT_04'; // its own box is offered next
     session.recomputeTargets();
     const [cellId] = firstTarget(session, true);
     session.selectTarget(cellId);

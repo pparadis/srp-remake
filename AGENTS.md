@@ -158,8 +158,12 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
     through the pit lane.
   - A car on the track whose only target is the pit entry may skip (`canSkipTurn` in `race_engine.ts`, #338): nobody is
     forced into a stop. Any other target, a squeeze included, refuses the skip.
-  - Movement in pit lane is limited to 1 step, except if adjacent to a `PIT_BOX` you may target any `PIT_BOX` ahead.
-  - A car in the pit lane takes the first free cell ahead, past the cars in front of it (#249).
+  - One box per car (#332): car N uses box N (`TrackCell.box`), entered diagonally from the driving cell before it and left
+    diagonally onto the driving cell in front of box N+1. Coming in means a stop: no driving past the own box before it.
+  - In the driving lane 1 to `PIT_SPEED` (5) cells a turn (`computePitLaneTargets`), for 0 move points and no wear, never
+    through a car: a car right ahead leaves no target, so the car skips.
+  - Each track has a pit lane of its own shape (`pit` in `tools/track_specs.ts`), and its length makes a stop take the same
+    turns from every box (`validateTrack`).
   - Pit exit can connect to lane 1 (lane adjacency is not enforced for pit exit).
 
 ## Lap Counting
@@ -168,7 +172,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   in ANY lane (the line spans the pit lane too, as in F1). No `START_FINISH` landing requirement.
   - Main lanes: `forwardIndex` wraps (from higher to lower) between two non-pit cells.
   - Pit lane: a move along the pit lane that starts before the `PIT_LINE` cell and lands on or beyond it
-    (`crossesStartLine` in `move_commit_system.ts`; the cell is `Z01_L0_00`, under `Z01_L1_00`). The step from lane 1
+    (`crossesStartLine` in `move_commit_system.ts`; a box has the `forwardIndex` of the driving cell beside it). The step from lane 1
     onto `PIT_ENTRY`, moves from `PIT_LINE` onward and the pit exit onto lane 1 never credit, so a stop credits one lap.
   - A pit-lane crossing can be the race-finishing one (first car to `raceLaps` wins, in order of crossing).
 - Everyone covers the same distance from the start line. The front row starts on the line (`lapCount` 0, already in
@@ -180,8 +184,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - Standings rank by `lapCount`, then further along the lap by lap position (`rankPosition` in `track_index.ts`: unrounded,
   so two cells of one lane never tie, #114); the HUD gap is that difference in whole cells from the line, `+NL` only
   from a full lap. Level cars keep the round's play order, in the live table, the next round and the results alike
-  (`sortCarsByProgress`, #339). Pit cells have their own `forwardIndex` scale, so ranking and gaps use the lane-1 cell of the same
-  zone: the pit entry counts as 27 (before the line), `PIT_LINE` as 0. The bots keep `progressOf` (`forwardIndex`).
+  (`sortCarsByProgress`, #339). Pit cells have their own `forwardIndex` scale, so ranking and gaps project them onto
+  lane 1 (`lapPos`). The bots keep `progressOf` (`forwardIndex`).
 
 ## Bots
 
@@ -239,7 +243,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 ## Common Tasks
 
-1. Regenerate tracks: `npm run gen:tracks` (the specs in `tools/track_specs.ts`; `oval16_3lanes.json` is not rewritten); app icons from `public/icons/icon.svg`: `npm run gen:icons`
+1. Regenerate tracks: `npm run gen:tracks` (the specs in `tools/track_specs.ts`; of `oval16_3lanes.json` only the pit lane is written); app icons from `public/icons/icon.svg`: `npm run gen:icons`
 2. Validate track: `npm run validate:track`
 3. Run tests: `npm test` (frontend), `npm run backend:test` (backend)
 4. Multiplayer: run the backend next to the dev server (`npm --prefix backend run dev`); check it with

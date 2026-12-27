@@ -48,9 +48,9 @@ describe('feedLines', () => {
     expect(lines[1]).toMatchObject({ kind: 'pass', carId: 1 });
   });
 
-  it('says a pass in the pit lane (#249)', () => {
-    const { before, after } = states(['Z01_L0_00', 'Z02_L0_00', 'Z10_L1_00']);
-    after.cars[0]!.cellId = 'Z03_L0_00'; // jumps over car 2 in box Z02
+  it('says a pass of a car standing in its pit box', () => {
+    const { before, after } = states(['PIT_08', 'BOX_05', 'Z10_L1_00']);
+    after.cars[0]!.cellId = 'PIT_12'; // past car 2 in box 5, beside PIT_09
     after.turn.index = 1;
     expect(texts(before, after)).toContain('Car 1 passes Car 2 for P2');
   });
@@ -81,7 +81,7 @@ describe('feedLines', () => {
     const stop = structuredClone(before);
     before.cars[0]!.fuel = 20;
     Object.assign(stop.cars[0]!, {
-      cellId: 'Z03_L0_00',
+      cellId: 'BOX_01',
       tire: 100,
       fuel: 80,
       setup: { ...stop.cars[0]!.setup, compound: 'soft', fuelLoad: 80 }

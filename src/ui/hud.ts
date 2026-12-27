@@ -109,6 +109,8 @@ export interface HudSnapshot {
   boxedIn?: boolean;
   /** The pit entry is the active car's only move, so it may skip instead (#338). */
   pitOrSkip?: boolean;
+  /** The active car is in the pits and a car stands on the cell ahead of it: it can only wait (#332). */
+  pitLaneBlocked?: boolean;
   /** With boxedIn: the car is stuck at the pit exit (squeezes out onto lane 1). */
   pitExitBlocked?: boolean;
   /** Sandbox races only: editing (cars can be dragged anywhere) or playing from the edited position. */
@@ -424,6 +426,9 @@ export function bannerText(s: HudSnapshot): string {
   if (active.carId === s.myCarId && s.canControl && s.pitOrSkip) {
     return 'Boxed in - skip, or go into the pits';
   }
+  if (active.carId === s.myCarId && s.canControl && s.pitLaneBlocked) {
+    return 'Pit lane blocked - skip and wait a turn';
+  }
   if (s.carsMoving && active.carId === s.myCarId) return 'The other cars are moving';
   if (active.carId === s.myCarId) {
     return s.canControl ? 'Your turn - drag your car' : 'Waiting for the server';
@@ -489,7 +494,7 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
   const me = s.cars.find((c) => c.carId === s.myCarId);
   const banner = q(root, 'hud-banner');
   banner.textContent = bannerText(s);
-  banner.className = `hud-banner${s.finished ? ' is-finished' : s.canControl ? (s.boxedIn || s.pitOrSkip ? ' is-mine is-boxed' : ' is-mine') : ''}`;
+  banner.className = `hud-banner${s.finished ? ' is-finished' : s.canControl ? (s.boxedIn || s.pitOrSkip || s.pitLaneBlocked ? ' is-mine is-boxed' : ' is-mine') : ''}`;
 
   q(root, 'hud-card').hidden = !me;
   if (me) {

@@ -102,7 +102,9 @@ describe('pass and return: go around a blocker and rejoin your lane [route-searc
     const wallAhead = delta(START, 'Z22_L1_00');
     const targets = targetsFrom(START, wall);
     expect(targets.size).toBeGreaterThan(0); // the cells in front of the wall are still offered
-    for (const id of targets.keys()) expect(delta(START, id), id).toBeLessThanOrEqual(wallAhead);
+    for (const id of targets.keys()) {
+      if (id !== 'PIT_00') expect(delta(START, id), id).toBeLessThanOrEqual(wallAhead);
+    }
   });
 
   it('offers the free cells beyond a pack in the next lane, as far as the budget reaches (#102)', () => {
@@ -138,7 +140,7 @@ describe('pass and return: go around a blocker and rejoin your lane [route-searc
     const occupied = [BLOCKER, 'Z24_L2_00', 'Z26_L1_00'];
     for (const [id, info] of targetsFrom(START, occupied)) {
       expect(occupied).not.toContain(id);
-      expect(cell(id).laneIndex).not.toBe(0);
+      if (id !== 'PIT_00') expect(cell(id).laneIndex).not.toBe(0); // the pit entry is one cell away
       expect(info.moveSpend ?? 0).toBeLessThanOrEqual(9);
     }
   });

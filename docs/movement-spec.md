@@ -18,7 +18,7 @@ is `src/game/race/race_engine.ts`, shared by solo and the server.
 ## Step Budget
 
 `computeTargets` passes the search one limit, `maxSteps`: the smaller of the car's cap (`moveCap`) and what its cycle has
-left (`getRemainingBudget`). From a pit cell the search itself is cut to one step. See
+left (`getRemainingBudget`). In the pit lane it is not used: `computePitLaneTargets` walks the driving lane instead. See
 [`move-budget`](features.md#move-budget).
 
 ## Price of a lane change
@@ -31,7 +31,7 @@ The rule is [`lane-change-price`](features.md#lane-change-price). How it is comp
 - `searchRoutes` walks breadth-first over pairs (cell, diagonal changes so far) and keeps the cheapest route to each cell:
   the lowest price, then the fewest cells. `price = cells + diagonal changes`.
 - `TargetInfo.distance` is the cells of that route, `moveSpend` its price. `laneChanges` is set from 2 changes on.
-- Moves into, along and out of the pit lane have no route price: `computeMoveSpend` gives 1.
+- Moves into and out of the pit lane have no route price: `computeMoveSpend` gives 1. Moves along it cost 0.
 - The two ovals differ. The big one links a cell to the one diagonally ahead. The small one often links it to the cell
   beside it, so there the same change is a step to the side and one forward.
 
@@ -95,28 +95,30 @@ is one path and the cars on it are the cars passed. The pit lane's `forwardIndex
 
 ## Pit Rules
 
-The rules are [`pit-entry`](features.md#pit-entry) to [`pit-exit-skip`](features.md#pit-exit-skip). The pit lane, cell by
-cell (the zone numbers of `oval16_3lanes`; on `oval32_3lanes` the entry is zone 56 and comes from `Z55_L1_00`):
+The rules are [`pit-entry`](features.md#pit-entry) to [`no-second-stop`](features.md#no-second-stop). The pit lane, cell by
+cell. Each track has its own shape (the `pit` part of its spec in `tools/track_specs.ts`):
 
-| Cell        | Tag         | What it is                                                  |
-| ----------- | ----------- | ----------------------------------------------------------- |
-| `Z27_L1_00` |             | The last inside cell before the entry (the bots' "feeder")  |
-| `Z28_L0_00` | `PIT_ENTRY` | The entry, still before the start line                      |
-| `Z01_L0_00` | `PIT_LINE`  | The start line in the pit lane, beside `START_FINISH`       |
-| `Z02_L0_00` | `PIT_BOX`   | First box                                                   |
-| `Z03_L0_00` | `PIT_BOX`   | Second box                                                  |
-| `Z04_L0_00` |             | The cell just past the last box (`pit-exit-skip` ends here) |
-| `Z05_L0_00` |             |                                                             |
-| `Z06_L0_00` | `PIT_EXIT`  | The exit, which leads to `Z07_L1_00`                        |
+| What it is                                                 | Tag         | `oval16_3lanes` | `oval32_3lanes` |
+| ---------------------------------------------------------- | ----------- | --------------- | --------------- |
+| The last inside cell before the entry (the bots' "feeder") |             | `Z20_L1_00`     | `Z54_L1_00`     |
+| The entry                                                  | `PIT_ENTRY` | `PIT_00`        | `PIT_00`        |
+| The start line in the pit lane                             | `PIT_LINE`  | `PIT_08`        | `PIT_02`        |
+| The cell beside box 1 (box 2 is beside the next, ...)      |             | `PIT_05`        | `PIT_03`        |
+| The exit                                                   | `PIT_EXIT`  | `PIT_21`        | `PIT_16`        |
+| Where it leads                                             |             | `Z14_L1_00`     | `Z16_L1_00`     |
 
-A whole stop, one turn each: entry, line, box, the lost turn, `Z04`, `Z05`, `Z06`, back on lane 1. That is 8 turns, and
-every normal move of it costs 1 point. The boxes are in `trackIndex.pitBoxMaxZone`, the cells in `pitLaneByZone`.
+- The boxes are `BOX_01` to `BOX_11` (tag `PIT_BOX`, `box` the car's number). They are in lane 0 too, with the
+  `forwardIndex` of the driving cell beside them.
+- `next` holds the diagonals: a driving cell leads to the next one and to the box one ahead of it, a box to the driving
+  cell in front of the next box.
+- The driving lane is `5 k + 1` steps long, so the steps in and the steps out always take the same number of turns together.
+- `zoneIndex` is that of the nearest lane-1 cell, so two pit cells can share one.
 
 ## Options
 
-`computeValidTargets` takes four switches, all set by `computeTargets` from the car:
+`computeValidTargets` takes four values, all set by `computeTargets` from the car:
 
-- `allowPitExitSkip` (`Car.pitExitBoost`) and `disallowPitBoxTargets` (`Car.pitServiced`), for the car after its stop;
+- `box` (the car's number) and `disallowPitBoxTargets` (`Car.pitServiced`), for the pit lane;
 - `drafted` and `slingshotReady`, both from `Car.draftTurns`.
 
 ## Laps
@@ -125,8 +127,8 @@ The rule is [`lap-counting`](features.md#lap-counting), and the order of the car
 
 - On the main lanes a crossing is a `forwardIndex` that goes down between two cells.
 - In the pit lane it is a move that starts before the `PIT_LINE` cell and lands on it or beyond.
-- Pit cells have their own `forwardIndex` scale, so for ranking they borrow the lane-1 cell of the same zone (`trackFwd`):
-  on the small oval the entry stands beside 27, the line cell beside 0, the boxes beside 1 and 2.
+- Pit cells have their own `forwardIndex` scale, so for ranking they are projected onto lane 1 like any other cell
+  (`lapPositions`), and `trackFwd` gives the `forwardIndex` of the lane-1 cell of the same zone.
 
 ### Why: F1
 

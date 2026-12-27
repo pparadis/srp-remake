@@ -17,6 +17,10 @@ import type { TrackData } from '../../src/game/types/track';
 export interface Scenario {
   /** the car to play ("you") */
   start: string;
+  /** the number of "you" (its pit box is that number); default 1 */
+  carId?: number;
+  /** "you" has had its service on this visit to the pits */
+  serviced?: true;
   /** every other car, by cell */
   cars: string[];
   /** the move the picture is about */
@@ -38,34 +42,48 @@ export function contextOf(track: TrackData): RaceContext {
 }
 
 /**
- * Car 1 on `start` to play, one more car per entry of `cars`, all humans, seed 0. Car 1 is on soft tires, whose cap is
+ * Car 1 (or `carId`) on `start` to play, one more car per entry of `cars`, all humans, seed 0. Car 1 is on soft tires, whose cap is
  * 9 points a move (the doc's "9-point cap"); hard and medium cap at 8, and a picture that wants them says so in `edit`.
  */
 export function positionOf(
   ctx: RaceContext,
-  s: Pick<Scenario, 'start' | 'cars' | 'edit'>
+  s: Pick<Scenario, 'start' | 'cars' | 'edit' | 'carId' | 'serviced'>
 ): Position {
-  const cells = [s.start, ...s.cars];
+  const you = s.carId ?? 1;
+  // the other cars take the numbers that are left, in order
+  const others = Array.from({ length: s.cars.length + 1 }, (_n, i) => i + 1).filter(
+    (n) => n !== you
+  );
+  const placed = [
+    { carId: you, cell: s.start },
+    ...s.cars.map((cell, i) => ({ carId: others[i]!, cell }))
+  ];
+  const seats = Math.max(...placed.map((p) => p.carId));
   const state = createRace(
     ctx,
-    cells.map((_cell, i) => ({ isBot: false, ownerId: `P${i + 1}` })),
+    Array.from({ length: seats }, (_n, i) => ({ isBot: false, ownerId: `P${i + 1}` })),
     5,
     0
   );
-  cells.forEach((cell, i) => {
+  const shown = new Set(placed.map((p) => p.carId));
+  state.cars = state.cars.filter((c) => shown.has(c.carId));
+  state.turn.order = state.turn.order.filter((id) => shown.has(id));
+  placed.forEach(({ carId, cell }) => {
     // placeCar swaps with whoever stands on the cell: every car ends on its own cell, as each cell is named once
-    const refused = placeCar(ctx, state, i + 1, cell);
+    const refused = placeCar(ctx, state, carId, cell);
     if (refused) throw new Error(refused);
   });
-  const edited = editCar(ctx, state, 1, { compound: 'soft', ...s.edit });
+  const edited = editCar(ctx, state, you, { compound: 'soft', ...s.edit });
   if (edited) throw new Error(edited);
-  if (!setActiveCar(state, 1)) throw new Error('car 1 is not in the play order');
-  return { ctx, state, car: state.cars.find((c) => c.carId === 1)! };
+  if (!setActiveCar(state, you)) throw new Error(`car ${you} is not in the play order`);
+  const car = state.cars.find((c) => c.carId === you)!;
+  if (s.serviced) car.pitServiced = true;
+  return { ctx, state, car };
 }
 
 /**
  * Plays the moves with the engine's own applyAction (a pit box by the pit action, as the game does) and returns the
- * completed laps car 1 has after each. Throws when the engine refuses one (a wrong example).
+ * completed laps "you" has after each. Throws when the engine refuses one (a wrong example).
  */
 export function playMoves(p: Position, targets: string[]): number[] {
   return targets.map((id) => {
@@ -82,7 +100,7 @@ export function playMoves(p: Position, targets: string[]): number[] {
   });
 }
 
-/** What the engine offers car 1 in this position. */
+/** What the engine offers "you" in this position. */
 export function offeredFrom(p: Position): Map<string, TargetInfo> {
   return computeTargets(p.ctx, p.state, p.car);
 }

@@ -12,13 +12,13 @@ function stadium(cx: number, cy: number, straight: number, r: number): Corner[] 
   ];
 }
 
-/** The shape of public/tracks/oval16_3lanes.json (an older, hand-run generator made it), to test this generator. */
+/** public/tracks/oval16_3lanes.json: an older, hand-run generator made its main lanes, this one makes its pit lane. */
 export const OVAL16: TrackSpec = {
   trackId: 'oval16_3lanes',
   corners: stadium(560, 350, 520, 120),
   cellLength: 65,
   laneSpacing: 24,
-  pitInset: 44,
+  pit: { inset: 44, boxInset: 88, boxLength: 52, before: 5, after: 6, firstBox: 0 },
   start: { after: 2, distance: 130 }
 };
 
@@ -28,7 +28,7 @@ const OVAL32: TrackSpec = {
   corners: stadium(908, 388, 1040, 240),
   cellLength: 65,
   laneSpacing: 24,
-  pitInset: 44,
+  pit: { inset: 44, boxInset: 88, boxLength: 65, before: 0, after: 0, firstBox: 3 },
   start: { after: 2, distance: 130 }
 };
 

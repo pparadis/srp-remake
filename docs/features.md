@@ -25,11 +25,12 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`slingshot`](#slingshot)                       | After two such moves in a row, one lane change is free.                                   |
 | **The pit lane**                                |                                                                                           |
 | [`pit-entry`](#pit-entry)                       | You come in from the inside lane, one cell before the entry, and stop there for the turn. |
-| [`pit-lane`](#pit-lane)                         | In the pit lane you move one cell a turn, or jump to a box.                               |
-| [`pit-lane-passing`](#pit-lane-passing)         | Cars in the pit lane can be passed.                                                       |
+| [`pit-lane`](#pit-lane)                         | In the pit lane you drive up to 5 cells a turn.                                           |
+| [`pit-lane-blocked`](#pit-lane-blocked)         | You never drive through a car in the pit lane: you queue, or wait in your box.            |
+| [`own-pit-box`](#own-pit-box)                   | Your pit box is your car's number, and nobody else may use it.                            |
+| [`equal-pit-stop`](#equal-pit-stop)             | With a clear pit lane, a stop takes the same turns from every box.                        |
 | [`pit-stop`](#pit-stop)                         | A stop gives new tires, fuel and a new setup, and costs your next turn.                   |
 | [`no-second-stop`](#no-second-stop)             | One stop each time you come in.                                                           |
-| [`pit-exit-skip`](#pit-exit-skip)               | After the stop you may jump past the remaining boxes.                                     |
 | **The race**                                    |                                                                                           |
 | [`race-size`](#race-size)                       | 1 to 11 cars and 1 to 50 laps.                                                            |
 | [`seeded-grid`](#seeded-grid)                   | The start order is drawn at random for each race.                                         |
@@ -105,7 +106,7 @@ against the code.
   your [budget](#move-budget).
 - When several routes lead there, you pay the cheapest one, and wear tires and fuel for the cells it drives.
 - There is no limit on the number of cars passed. The route may use any lane, even two lanes away.
-- You never drive through a car, except in a [squeeze](#squeeze) and in [the pit lane](#pit-lane-passing).
+- You never drive through a car, except in a [squeeze](#squeeze).
 - Example: one car is just ahead, in your lane. You can reach the cells beyond it by going out and back, for 2 points
   more than the cells. If cars fill all three lanes side by side, nothing beyond them is offered.
 
@@ -229,7 +230,7 @@ for later.
   the [tank is heavy](#heavy-tank). It is worked out again every turn, so it moves with the tank and at a stop.
 - Every turn uses one of the five, a [skip](#skip-only-when-stuck) and the turn lost at a [stop](#pit-stop) too, for 0
   points. A stop does not start a new cycle.
-- A turn inside the pit lane costs 1 point. The free [grid setup](#grid-setup) is not a turn.
+- Driving in the pit lane uses a turn for 0 points; the way in and the way out cost 1. The free [grid setup](#grid-setup) is not a turn.
 - A move may cost at most the smaller of the cap and the points left.
 - Example: medium tires, medium wing, 95% fuel. The budget is 39 - 1 = 38. Four moves of 8 leave 6 for the fifth.
 
@@ -244,7 +245,7 @@ or 3 points left a [`squeeze`](#squeeze) (4 or more) is out of reach.
 and Hard avoid leaving points they can no longer spend (`evaluateNormalTargets`). HUD: `HudCar.cycle`, `remaining` and
 `budget`.
 
-**Tests.** `move_budget_system.test.ts`: five turns, what is left, pit moves cost 1. The budget of each setup is under
+**Tests.** `move_budget_system.test.ts`: five turns, what is left. `pit_lane.test.ts`: the pit lane is free. The budget of each setup is under
 [`compounds`](#compounds).
 
 **Gaps and plans.** `MOVE_CYCLE.budget` (40) is an old reference value: no car has it, and no race uses it as a budget.
@@ -316,8 +317,7 @@ blocked - squeeze out (+2 points per car)".
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: prices, the 3-cell limit, nothing from other pit cells,
 the state after the exit.
 
-**Gaps and plans.** Rare: 12 times in 24 bot races of 25 laps with 11 cars (`feature_reach.test.ts` checks that it comes
-up). #332 keeps it.
+**Gaps and plans.** 38 times in 24 bot races of 25 laps with 11 cars (`feature_reach.test.ts` checks that it comes up).
 
 **When you change it.** Look at the `pit-exit-squeeze` diagram.
 
@@ -331,7 +331,8 @@ says "Boxed in - skip, or go into the pits".
 - A skip is refused while the car has any target, a squeeze included.
 - One exception: on the track, with the pit entry as the only target, the car may skip or go in. This needs a blocked car
   on the last inside cell before the entry with 3 points or fewer (the cheapest squeeze costs 4).
-- In the pit lane there is no exception: a car that went in goes on.
+- In the pit lane there is no exception: a car that can go on goes on. One with a car right ahead of it has no move, so it
+  skips: that is the wait of [`pit-lane-blocked`](#pit-lane-blocked).
 - A skip costs no points, tire or fuel. It uses one of the five turns of the [budget](#move-budget), ends the
   [tow](#drafting) and closes the [grid setup](#grid-setup).
 - A stopped car does not skip: the engine passes its turn ([`pit-stop`](#pit-stop)).
@@ -350,8 +351,7 @@ button. Bots and the autopilot skip only with no target: they take the pit entry
 without, and accepted or refused before the pit entry by the points left).
 
 **Gaps and plans.** The exception never came up in about 78,000 bot turns, so only `feature_reach.test.ts` prints its
-count. The feed says "skips (no moves)" for it too. #332 would make every entry end in a stop, so the choice matters more
-there.
+count. The feed says "skips (no moves)" for it too.
 
 **When you change it.** Check that every blocked car still has either a target or a legal skip. If not, the race hangs.
 
@@ -369,7 +369,7 @@ have a blue dashed ring.
 - Your **next** move then burns 20% less fuel (x0.8) and 10% less tire (x0.9), wherever the car ahead has gone.
 - The game counts such moves in a row. A move that ends elsewhere, a skip or a stop sets the count back to 0. The grid
   setup does not.
-- Moves inside the pit lane and squeezes get no saving. The step from the track onto the pit entry does.
+- Squeezes get no saving, and driving in the pit lane wears nothing anyway. The step from the track onto the pit entry does.
 - Example: hard tires, 5 laps, small oval, 8 cells in the middle lane: 3.8 tire and 5.2 fuel, or 3.4 and 4.2 in the tow.
 
 ![Drafting: the cells where a car is tucked in behind the one ahead, the same on the outer lane's bend, and the tow discount and the slingshot](img/drafting.svg)
@@ -433,7 +433,9 @@ comes up 2.4 times a race on the small oval and 9.4 times on the big one, which 
 
 ## The pit lane
 
-The pit lane is the same on both tracks: entry, start line, two boxes, two plain cells, exit. A whole stop takes 8 turns,
+A driving lane, and beside it a row of 11 boxes, one per car. Every track has a pit lane of its own shape: on the small oval
+the front straight is too short for the boxes, so the lane goes round both bends, as at Martinsville Speedway; on the big
+oval it runs beside the front straight only. A stop with a clear lane takes 8 turns on the small oval and 7 on the big one,
 from the turn you enter to the turn you are back on the track, the lost turn included.
 [The cells one by one](movement-spec.md#pit-rules).
 
@@ -447,9 +449,10 @@ end of a move, so you plan your way in. The card says "Pit this lap", then "Pit 
 - Only from lane 1, only from the cell that leads to the entry, and only when the entry is free.
 - The entry ends your move. No move on the track drives through the pit lane.
 - It costs 1 point, and wears one cell.
+- Coming in always means a stop: you cannot drive past your own [box](#own-pit-box) before the service.
 - A player may come in on the last lap. Normal and Hard bots never do.
 
-![Pit entry: from lane 1 yes; from lane 2 and from two zones away, no](img/pit-entry.svg)
+![Pit entry: from lane 1 yes; from lane 2 and from two cells away, no](img/pit-entry.svg)
 
 **Why.** A stop is a decision that starts a move or two earlier. The entry ends the move because cars used to go through
 the whole pit lane in one move, to get past traffic. #329
@@ -466,71 +469,116 @@ entry).
 cells away, no move through the pit lane in real races.
 
 **Gaps and plans.** Nobody can wait for the entry: when it is taken you play another move, and usually drive past. In
-traffic, 8 Normal bots over 16 laps miss it about 0.5 times a car on the small oval. #332 keeps the entry as it is.
+traffic, 8 Normal bots over 16 laps miss it about 0.6 times a car on the small oval.
 
 **When you change it.** The drawing code has the same limit (`movePath`). Run the "bots that need a stop make it" part of
 `feature_reach.test.ts`. Look at the `pit-entry` diagram.
 
 ### `pit-lane`
 
-**You see.** In the pit lane you crawl, one cell a turn. Just before the boxes you choose one, and at the end you come
-out onto the inside lane.
+**You see.** In the pit lane there is a speed limit: the cells offered reach 5 ahead, for 0 points. At the end you come out
+onto the inside lane.
 
 **The rule.**
 
-- A turn in the pit lane is one cell forward and costs 1 point.
-- When the next cell is a box, free or taken, you may go straight to any free box ahead, for 1 point.
-- Going onto a box is a stop. From the cell before the boxes, a box is the only thing offered while one is free, so
-  coming in means stopping. Only when both boxes are taken do you go past them without a stop.
-- The exit leads to lane 1, for 1 point. If the cell there is taken, see [`pit-exit-squeeze`](#pit-exit-squeeze).
-- Pit moves wear tires and fuel for the cells driven, at the rate of a small move, with no tow. They have no lane factor,
-  except the move out onto lane 1, which wears tires like any inside-lane move ([`lane-trade-off`](#lane-trade-off)).
+- You drive 1 to 5 cells a turn along the driving lane. Going into your box, and pulling out of it, count as one of them.
+- Driving there costs no points and wears nothing, so a car with nothing left still gets to its box.
+- The exit cell ends the move. The next move leads onto lane 1 for 1 point, with the wear of one cell. If the cell there
+  is taken, see [`pit-exit-squeeze`](#pit-exit-squeeze).
 
-![Pit lane: one step; any box ahead from next to a box; the exit onto lane 1](img/pit-lane.svg)
+![Pit lane: up to 5 cells into the own box; out past the next box and on; the exit onto lane 1](img/pit-lane.svg)
 
-**Why.** The slow pit lane is most of the price of a stop. The jump to a box is there for longer pit lanes. Older than
-the issue list.
+**Why.** The slow lane is most of the price of a stop, and a speed limit is what a real one has. It costs no points because
+a stop should cost turns, the same for everyone. Before, a turn there was one cell. #332
 
-**Works with.** [`pit-lane-passing`](#pit-lane-passing), [`pit-stop`](#pit-stop), [`no-second-stop`](#no-second-stop),
-[`pit-exit-skip`](#pit-exit-skip), [`lap-counting`](#lap-counting) (the start line crosses the pit lane).
+**Works with.** [`own-pit-box`](#own-pit-box), [`pit-lane-blocked`](#pit-lane-blocked), [`pit-stop`](#pit-stop),
+[`lap-counting`](#lap-counting) (the start line crosses the pit lane).
 
-**In the code.** The pit part of `computeValidTargets` (`movement_system.ts`), `computeMoveSpend`
-(`move_budget_system.ts`), the cell tags `PIT_ENTRY`, `PIT_LINE`, `PIT_BOX` and `PIT_EXIT` in the track file. Bots:
-`PIT_LANE_CELLS` and `PIT_STOP_MOVES` (`bot_plan.ts`) are what a stop costs them. HUD: a pit target opens the stop
-panel.
+**In the code.** `computePitLaneTargets` (`movement_system.ts`), `PIT_SPEED` (`constants.ts`), the cell tags `PIT_ENTRY`,
+`PIT_LINE`, `PIT_BOX` and `PIT_EXIT` in the track file. Bots: `pitLaneDrive` (`bot_system.ts`) always goes as far as it
+may, and `PIT_LANE_CELLS` and `PIT_STOP_MOVES` (`bot_plan.ts`) are what a stop costs them.
 
-**Tests.** `movement_system.test.ts`: one step, any box from next to a box, out onto lane 1 on the real track.
+**Tests.** `pit_lane.test.ts`: the limit, no price, the exit. `movement_system.test.ts`: out onto lane 1.
 
-**Gaps and plans.** #332 replaces most of this: one box per car, 11 boxes, one move in and one move out.
+**Gaps and plans.** No speeding penalty: the limit cannot be broken.
 
-**When you change it.** Measure the length of a stop again: the bots' two numbers above depend on it. Look at the
-`pit-lane` and `laps` diagrams.
+**When you change it.** The limit decides how long a stop is, and the length of the lane has to fit it
+([`equal-pit-stop`](#equal-pit-stop)). Measure the bots' two numbers again. Look at the `pit-lane` and `laps` diagrams.
 
-### `pit-lane-passing`
+### `pit-lane-blocked`
 
-**You see.** A stopped car does not hold you up: you go past it, to the next free cell or to a free box.
+**You see.** A car in the pit lane is in your way. When it is right ahead, the banner says "Pit lane blocked - skip and wait
+a turn".
 
 **The rule.**
 
-- In the pit lane you may go to the first free cell ahead, however many cars stand before it.
-- It costs 1 point like any pit move, and wears for all the cells driven.
-- It does not apply to the entry, nor to the exit onto the track.
-- Example: both boxes are taken. From the start line cell you go to the first cell after them: 1 point, 3 cells of wear,
-  no stop.
+- One car per cell, and no driving through a car: the cells offered end behind it.
+- You pull out of your box onto the cell in front of the **next** box. A car on that cell blocks you. A car beside your own
+  box does not, nor does one standing in its box.
+- With nothing offered you skip, and try again next turn.
+- Example: car 6 is ready to leave box 6 and car 9 drives by in front of box 7. Car 6 waits.
 
-![Pit lane passing: a free box past a taken one; the first free cell past the cars in front](img/pit-lane-passing.svg)
+![Blocked in the pit lane: a car in front of the next box; a car beside the own box; a queue](img/pit-lane-blocked.svg)
 
-**Why.** One stopped car used to freeze the queue behind it, up to the entry, and kept others from their stop. #249
+**Why.** It is the risk of stopping when everyone stops. It replaces the rule that cars passed each other in the pit lane
+(#249): with a box each, a stopped car stands beside the lane and holds nobody up. #332
 
-**Works with.** [`pit-lane`](#pit-lane), [`pit-exit-skip`](#pit-exit-skip) (the same cell for the stopped car).
+**Works with.** [`skip-only-when-stuck`](#skip-only-when-stuck), [`leader-first`](#leader-first) (who plays first gets the
+cell).
 
-**In the code.** `passTarget` in `computeValidTargets` (`movement_system.ts`). Bots and HUD: nothing of their own.
+**In the code.** `computePitLaneTargets` (`movement_system.ts`). HUD: `HudSnapshot.pitLaneBlocked`.
 
-**Tests.** `movement_system.test.ts` (past a taken box, past a queue), `feature_reach.test.ts` (it comes up over 12 laps).
+**Tests.** `pit_lane.test.ts`: the queue, the pull-out, 11 cars in the pits at once all get served and leave.
+`feature_reach.test.ts`: over 24 bot races of 25 laps with 11 cars and about 780 stops, 106 turns shortened by a car ahead
+and 6 spent waiting.
 
-**Gaps and plans.** #332 replaces it.
+**Gaps and plans.** None known.
 
-**When you change it.** Check that a full pit lane still empties itself. Look at the `pit-lane-passing` diagram.
+**When you change it.** Check that a full pit lane still empties itself: cars only ever wait for one that is further on.
+
+### `own-pit-box`
+
+**You see.** The boxes carry the numbers and colours of the cars. Yours is filled in, and it is the only one offered.
+
+**The rule.**
+
+- Car 6 uses box 6, the whole race. No other car may use it.
+- You enter it from the cell before it, diagonally forward, and it is a stop.
+- Before the service you cannot drive past it. After the service it is not offered again.
+
+**Why.** With two boxes for eleven cars, a stop was a race for a free box. Real teams have their own. #332
+
+**Works with.** [`pit-stop`](#pit-stop), [`no-second-stop`](#no-second-stop), [`race-size`](#race-size) (11 cars, 11 boxes).
+
+**In the code.** `TrackCell.box` in the track file, `TrackIndex.pitBoxes`, `computePitLaneTargets` (`movement_system.ts`).
+Board: `pitBoxViews` (`rendering/pit_boxes.ts`).
+
+**Tests.** `pit_lane.test.ts`: only the own box, taken or free. `track_validation.test.ts`: 11 boxes, each entered and left
+diagonally forward. `feature_reach.test.ts`: every box is used.
+
+**Gaps and plans.** None known.
+
+**When you change it.** More cars than boxes would leave a car with no stop: `validateTrack` wants one per car
+(`MAX_CARS`).
+
+### `equal-pit-stop`
+
+**You see.** Nothing: no car number has an advantage.
+
+**The rule.** With a clear lane, the turns from the entry to the track are the same for all 11 boxes: 8 on the small oval, 7
+on the big one. A box near the entry is quick to reach and slow to leave, and the other way round for the last one.
+
+**Why.** Your number is not something you choose, so it must not decide what a stop costs. #332
+
+**Works with.** [`pit-lane`](#pit-lane): the length of the lane is a whole number of 5-cell moves, plus one.
+
+**In the code.** The `pit` part of each spec in `tools/track_specs.ts`; `validateTrack` refuses another length.
+
+**Tests.** `pit_lane.test.ts` plays the stop of each box on both tracks.
+
+**Gaps and plans.** None known.
+
+**When you change it.** With another `PIT_SPEED` the pit lanes need another length.
 
 ### `pit-stop`
 
@@ -558,23 +606,21 @@ turn", a feed line. Server: refuses a box played as a plain move, or a wrong set
 
 **Tests.** `race_engine.test.ts` (setup, refill, lost turn), `feature_reach.test.ts` (at least one a race over 12 laps).
 
-**Gaps and plans.** On a phone the stop panel overlaps the HUD (#159). #332 keeps the lost turn and makes the way in and
-out shorter.
+**Gaps and plans.** On a phone the stop panel overlaps the HUD (#159).
 
 **When you change it.** The bots weigh a stop with measured numbers (see [`pit-lane`](#pit-lane)). Check that short races
 still have no stop and long ones do (`feature_reach.test.ts`).
 
 ### `no-second-stop`
 
-**You see.** After your stop, the boxes are no longer offered.
+**You see.** After your stop, your box is no longer offered.
 
-**The rule.** Once a car has stopped, boxes are not targets for it until it is back on a main lane. There is no limit on
+**The rule.** Once a car has stopped, its box is not a target for it until it is back on a main lane. There is no limit on
 the number of stops in a race.
 
-**Why.** Without it a car could go from one box to the next. Older than the issue list.
+**Why.** One visit is one service. It dates from the time when a car could go from one box to the next.
 
-**Works with.** [`pit-exit-skip`](#pit-exit-skip) is the way out when the next cell is a box.
-[`pit-stop`](#pit-stop).
+**Works with.** [`pit-stop`](#pit-stop), [`own-pit-box`](#own-pit-box).
 
 **In the code.** `Car.pitServiced`: set by `applyPitStop` (`pit_system.ts`), cleared by `applyMove`
 (`move_commit_system.ts`), read as `disallowPitBoxTargets` (`movement_system.ts`). Bots: no second stop is planned. HUD:
@@ -582,34 +628,9 @@ no pit advice.
 
 **Tests.** `movement_system.test.ts`: no box after the service.
 
-**Gaps and plans.** #332 makes the separate check unnecessary.
+**Gaps and plans.** None known.
 
-**When you change it.** Test a car in the first box with the second one free: it must still have a way out.
-
-### `pit-exit-skip`
-
-**You see.** After the lost turn you leave your box in one move, past the other box.
-
-**The rule.**
-
-- On its first move after the lost turn, a car on a box may go to the cell just past the last box, if it is free.
-- It costs 1 point, and wears for the cells driven: 2 from the first box, 1 from the second.
-- If that cell is taken and the other box is taken too, [`pit-lane-passing`](#pit-lane-passing) offers the first free
-  cell after them. If the other box is empty, a car in the first box has no move: it skips until the way clears.
-
-**Why.** A car in the first box may not enter the second one ([`no-second-stop`](#no-second-stop)), so it would be stuck
-behind an empty box. Older than the issue list.
-
-**Works with.** [`no-second-stop`](#no-second-stop), [`pit-lane-passing`](#pit-lane-passing).
-
-**In the code.** `Car.pitExitBoost`: set by `advancePitPenalty` (`pit_system.ts`), read as `allowPitExitSkip` in
-`computeValidTargets` (`movement_system.ts`); `TrackIndex.pitBoxMaxZone`. Bots and HUD: nothing of their own.
-
-**Tests.** `pit_lap.test.ts`: offered after a stop, not without one.
-
-**Gaps and plans.** The stuck case above has no test. #332 replaces this rule with one move to the pit exit.
-
-**When you change it.** Test both boxes, with the other one free and taken.
+**When you change it.** `pitServiced` is also what lets a car drive on out of its box.
 
 ## The race
 
@@ -714,10 +735,10 @@ lap 1".
   not lose a lap.
 - The first row starts on the line, already in lap 1. The rows behind must first cross it, which only starts lap 1.
   Everybody drives the same distance from the line.
-- In the pit lane the lap counts on the move that reaches or passes the line cell. Going into the entry and out of the
-  exit never count.
+- In the pit lane the lap counts on the move that reaches or passes the line. A box before the line counts it on the way
+  out, a box past it on the way in. Going into the entry and out of the exit never count.
 
-![Laps: the start line in a main lane, in lane 2, behind the line at the start, in the pit lane, a whole stop, and the pit exit](img/laps.svg)
+![Laps: the start line in a main lane, in lane 2, behind the line at the start, in the pit lane, a box before and a box past the line, and the pit exit](img/laps.svg)
 
 **Why.** Cars at the back were once given a lap for a few cells (#14), and every stop silently cost a lap (#15). In
 Formula 1 the line also crosses the pit lane ([details](movement-spec.md#why-f1)).
@@ -732,7 +753,7 @@ first crossing.
 **Tests.** `move_commit_system.test.ts`, `race_engine.test.ts` and `pit_lap.test.ts`: each lane, the pit lane, a whole
 stop, the rows behind the line.
 
-**Gaps and plans.** None known. #332 keeps one lap per stop.
+**Gaps and plans.** None known.
 
 **When you change it.** Laps read `forwardIndex`, all else reads lap position. Never show a negative lap. Look at the
 `laps` diagram.
@@ -744,8 +765,8 @@ stop, the rows behind the line.
 **The rule.**
 
 - More laps completed is ahead. On the same lap, the further lap position is ahead.
-- A car in the pit lane ranks as if it stood on the inside lane beside it. So the entry is still before the line, and a
-  car past the pit's line cell has crossed it.
+- A car in the pit lane, or in its box, ranks by where it stands beside the inside lane. The pit lane's line cell is
+  level with the start line.
 - Level cars (side by side, on the same lap) are listed in the play order of the round, so they do not swap places as
   turns pass.
 
@@ -1119,9 +1140,12 @@ than half.
 
 ## History
 
-What changed, and when. Races played before the 2026-12-25 rules keep their result but have no recap or replay. The
+What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-27: a new pit lane: `own-pit-box`, `pit-lane-blocked` and `equal-pit-stop` come in, `pit-lane` has a speed limit
+  instead of one cell a turn and costs no points. `pit-lane-passing` (cars passed each other) and `pit-exit-skip` (a jump
+  past the other box) are gone. #332
 - 2026-12-27: `skip-only-when-stuck` lets a car skip when the pit entry is its only move. No new rules id: every earlier
   race replays the same, since only a refused action became legal. #338
 - 2026-12-26: `standings` and `finish` list level cars in the round's play order, as `leader-first` already did. No new

@@ -1,7 +1,7 @@
 // Track generator (#175): a track from a closed centre line, so a new shape is data, not a new script.
 //
 // The centre line is lane 1 (the right-hand lane, the one the pit lane sits beside): a polygon whose corners are
-// rounded by a radius. Lanes 2 and 3 are offset to its left, the pit lane to its right, exactly: a straight stays
+// rounded by a radius. Lanes 2 and 3 are offset to its left, the pit lane and its boxes to its right, exactly: a straight stays
 // straight and a bend's radius grows by the offset (or shrinks, when the bend turns left), so an outer lane has more
 // cells in a bend and the same on a straight, like the oval. Cells are `cellLength` apart along each stretch (a
 // straight or a bend), the stretches being cut at the same places in every lane so that side-by-side cells stay in
@@ -9,8 +9,9 @@
 //
 //   npx tsx tools/gen_tracks.ts      writes public/tracks/<trackId>.json for every spec in track_specs.ts
 //
-// `oval16_3lanes.json` is older and stays as it is (the rule goldens and diagrams are made on it); a spec for it,
-// `OVAL16`, is kept so that a test can check this generator against it (positions, zones, pit).
+// The main lanes of `oval16_3lanes.json` are older and stay as they are (the rule goldens and diagrams are made on them);
+// `gen_tracks.ts` only makes its pit lane, from the spec `OVAL16`, and a test checks this generator against its lanes.
+import { MAX_CARS } from '../src/game/race/limits';
 import type { TrackCell, TrackData, TrackTag } from '../src/game/types/track';
 
 export interface Corner {
@@ -20,6 +21,24 @@ export interface Corner {
   r: number;
 }
 
+/**
+ * The pit lane (#332), each track's own: a driving lane beside lane 1 along the straight with the start line, and a row of
+ * boxes beside it on the infield side, one per car. Only a straight too short for the boxes and the way in and out needs
+ * the lane to go round the bends as well (`before`, `after`; 0: it starts or ends with the straight).
+ */
+export interface PitSpec {
+  /** How far the driving lane is to the right of lane 1, and the row of boxes. */
+  inset: number;
+  boxInset: number;
+  /** Distance between two boxes (and two cells of the driving lane beside them). */
+  boxLength: number;
+  /** Cells of the driving lane in the bend before the straight (all of the bend), and in the one after it. */
+  before: number;
+  after: number;
+  /** Cells of the driving lane on the straight before the one beside box 1. */
+  firstBox: number;
+}
+
 export interface TrackSpec {
   trackId: string;
   /** The corners of lane 1 in driving order. Lane 1 is on the right of the car, so a clockwise loop (on screen). */
@@ -27,8 +46,7 @@ export interface TrackSpec {
   /** Wanted distance between two cells of a lane. */
   cellLength: number;
   laneSpacing: number;
-  /** How far the pit lane is to the right of lane 1. */
-  pitInset: number;
+  pit: PitSpec;
   /** The start line is on the straight after corner `after`, `distance` from the end of that corner's bend. */
   start: { after: number; distance: number };
 }
@@ -68,8 +86,6 @@ interface Stretch {
 
 const MIN_LINK_GAIN = 0.75;
 const EPSILON = 1e-6;
-/** The pit lane has this many cells: entry, line, two boxes, two more, exit. */
-const PIT_CELLS = 7;
 
 function cellId(zone: number, lane: number): string {
   return `Z${String(zone).padStart(2, '0')}_L${lane}_00`;
@@ -237,6 +253,92 @@ function placeLane(
   return placed;
 }
 
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * The pit lane of `spec` (the driving lane `PIT_00` to the exit, then the boxes `BOX_01`...). Links it to the lane-1 cells
+ * of `main`: the cell before the one beside the entry leads in, the exit leads to the one after the cell beside it.
+ */
+export function pitCells(spec: TrackSpec, main: TrackCell[]): TrackCell[] {
+  const pieces = piecesOf(spec.corners);
+  const at = pieces.findIndex((p) => p.kind === 'line' && p.after === spec.start.after);
+  const around = (i: number) =>
+    must(pieces[(i + pieces.length) % pieces.length], 'piece of the pit lane');
+  const straight = around(at);
+  const { inset, boxInset, boxLength, before, after, firstBox } = spec.pit;
+  const length = pieceLength(straight, 0);
+  const along = Math.round(length / boxLength);
+  if (firstBox + MAX_CARS - 1 > along) throw new Error('the boxes do not fit on the straight');
+  const round = (p: Vec): Vec => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  const lane: Vec[] = [
+    ...Array.from({ length: before }, (_n, i) => pointOn(around(at - 1), -inset, i / before)),
+    ...Array.from({ length: along }, (_n, i) => pointOn(straight, -inset, i / along)),
+    ...Array.from({ length: after + 1 }, (_n, i) =>
+      pointOn(around(at + 1), -inset, i / Math.max(1, after))
+    )
+  ].map(round);
+
+  const spine = main.filter((c) => c.laneIndex === 1);
+  const beside = (p: Vec) =>
+    spine.reduce((a, b) =>
+      Math.hypot(b.pos.x - p.x, b.pos.y - p.y) < Math.hypot(a.pos.x - p.x, a.pos.y - p.y) ? b : a
+    );
+  const spineCell = (fwd: number) =>
+    must(
+      spine.find((c) => c.forwardIndex === (fwd + spine.length) % spine.length),
+      'lane-1 cell'
+    );
+  const last = lane.length - 1;
+  // the first cell of the driving lane on or past the start line
+  const line = before + Math.ceil((spec.start.distance / length) * along - EPSILON);
+  // The zone beside cell i; one still before the line is never given the first zone after it (it would rank a lap early).
+  const zoneOf = (i: number, pos: Vec) => {
+    const cell = beside(pos);
+    return i < line && cell.forwardIndex < spine.length / 4
+      ? spineCell(-1).zoneIndex
+      : cell.zoneIndex;
+  };
+  const boxOf = (i: number) => i - before - firstBox + 1; // the box beside cell i of the driving lane
+  const cells: TrackCell[] = lane.map((pos, i) => {
+    const tags: TrackTag[] = [];
+    if (i === 0) tags.push('PIT_ENTRY');
+    if (i === line) tags.push('PIT_LINE');
+    if (i === last) tags.push('PIT_EXIT');
+    const next = [i === last ? spineCell(beside(pos).forwardIndex + 1).id : `PIT_${pad(i + 1)}`];
+    // a car pulls in diagonally forward, from the cell before its box
+    const box = boxOf(i + 1);
+    if (box >= 1 && box <= MAX_CARS) next.push(`BOX_${pad(box)}`);
+    return {
+      id: `PIT_${pad(i)}`,
+      zoneIndex: zoneOf(i, pos),
+      laneIndex: 0,
+      forwardIndex: i,
+      pos,
+      next,
+      ...(tags.length > 0 ? { tags } : {})
+    };
+  });
+  for (let box = 1; box <= MAX_CARS; box += 1) {
+    const i = before + firstBox + box - 1;
+    const pos = round(pointOn(straight, -boxInset, (i - before) / along));
+    cells.push({
+      id: `BOX_${pad(box)}`,
+      zoneIndex: zoneOf(i, pos),
+      laneIndex: 0,
+      forwardIndex: i,
+      pos,
+      // and pulls out the same way, onto the cell in front of the next box
+      next: [`PIT_${pad(i + 1)}`],
+      tags: ['PIT_BOX'],
+      box
+    });
+  }
+  spineCell(beside(must(lane[0], 'pit entry')).forwardIndex - 1).next.push('PIT_00');
+  return cells;
+}
+
 export function generateTrack(spec: TrackSpec): TrackData {
   const stretches = stretchesOf(spec);
   const count1 = stretches.map((s) =>
@@ -291,34 +393,7 @@ export function generateTrack(spec: TrackSpec): TrackData {
     });
   });
 
-  // Pit lane: beside lane 1's last cell, then its cells 1 to 6, so the entry is one cell before the line.
-  const pitZones = [spineLen, ...Array.from({ length: PIT_CELLS - 1 }, (_n, i) => i + 1)];
-  pitZones.forEach((zone, i) => {
-    const beside = must(spine[zone - 1], 'cell beside the pit');
-    if (beside.stretch.piece.kind !== 'line') throw new Error('the pit lane is not on a straight');
-    const tags: TrackTag[] = [];
-    if (i === 0) tags.push('PIT_ENTRY');
-    if (i === 1) tags.push('PIT_LINE');
-    if (i === 2 || i === 3) tags.push('PIT_BOX');
-    if (i === PIT_CELLS - 1) tags.push('PIT_EXIT');
-    const pos = pointOn(beside.stretch.piece, -spec.pitInset, beside.t);
-    const rejoin = cellId(PIT_CELLS, 1);
-    const nextZone = pitZones[i + 1];
-    cells.push({
-      id: cellId(zone, 0),
-      zoneIndex: zone,
-      laneIndex: 0,
-      forwardIndex: Math.round((i / (PIT_CELLS - 1)) * (spineLen - 1)),
-      pos: { x: Math.round(pos.x), y: Math.round(pos.y) },
-      next: [nextZone === undefined ? rejoin : cellId(nextZone, 0)],
-      ...(tags.length > 0 ? { tags } : {})
-    });
-  });
-  // The cell before the entry's neighbour leads into the pit.
-  must(
-    cells.find((c) => c.id === cellId(spineLen - 1, 1)),
-    'cell before the pit'
-  ).next.push(cellId(spineLen, 0));
+  cells.push(...pitCells(spec, cells));
 
   return {
     trackId: spec.trackId,

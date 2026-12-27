@@ -37,7 +37,6 @@ function makeCar(carId: number, cellId: string, lapCount = 0): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] }
   };
@@ -236,33 +235,32 @@ describe('buildProgressMap', () => {
   });
 });
 
-// Pit cells have their own forwardIndex scale (entry 0, exit 27); ranking maps them to the lane-1 cell
-// of the same zone: entry beside Z28_L1 (just before the line), Z01_L0 beside Z01_L1 (the line).
+// Pit cells have their own forwardIndex scale; ranking maps them to the lane-1 cell beside them: PIT_07 stands before the
+// line, PIT_08 on it.
 describe('[standings] sortCarsByProgress with pit-lane cars on the real track', () => {
   const ctx = createRaceContext(track as unknown as TrackData);
   const order = (...cars: Car[]) => sortCarsByProgress(cars, ctx.cellMap).map((c) => c.carId);
 
   it('maps pit cells to the lane-1 position beside them', () => {
-    expect(getCellForwardIndex('Z28_L0_00', ctx.cellMap)).toBe(27);
-    expect(getCellForwardIndex('Z01_L0_00', ctx.cellMap)).toBe(0);
-    expect(getCellForwardIndex('Z02_L0_00', ctx.cellMap)).toBe(1);
-    expect(getCellForwardIndex('Z06_L0_00', ctx.cellMap)).toBe(5);
-    expect(getCellForwardIndex('Z07_L1_00', ctx.cellMap)).toBe(6);
+    expect(getCellForwardIndex('PIT_07', ctx.cellMap)).toBe(27);
+    expect(getCellForwardIndex('PIT_08', ctx.cellMap)).toBe(0);
+    expect(getCellForwardIndex('PIT_09', ctx.cellMap)).toBe(1);
+    expect(getCellForwardIndex('Z14_L1_00', ctx.cellMap)).toBe(13);
   });
 
-  it('a car at the pit entry (line not crossed yet) ranks behind one just past the line', () => {
-    expect(order(makeCar(1, 'Z28_L0_00', 1), makeCar(2, 'Z01_L1_00', 2))).toEqual([2, 1]);
+  it('a car in the pit lane that has not crossed the line ranks behind one just past the line', () => {
+    expect(order(makeCar(1, 'PIT_07', 1), makeCar(2, 'Z01_L1_00', 2))).toEqual([2, 1]);
     // even against a car that crossed in the same lap at the line
     expect(
-      order(makeCar(1, 'Z28_L0_00', 1), makeCar(2, 'Z01_L2_00', 2), makeCar(3, 'Z27_L1_00', 1))
+      order(makeCar(1, 'PIT_07', 1), makeCar(2, 'Z01_L2_00', 2), makeCar(3, 'Z27_L1_00', 1))
     ).toEqual([2, 1, 3]);
   });
 
   it('a car that crossed the line in the pit lane ranks like one that crossed on track', () => {
-    expect(order(makeCar(1, 'Z01_L1_00', 2), makeCar(2, 'Z01_L0_00', 2))).toEqual([1, 2]);
-    expect(order(makeCar(1, 'Z01_L0_00', 2), makeCar(2, 'Z28_L1_00', 1))).toEqual([1, 2]);
-    expect(order(makeCar(1, 'Z02_L0_00', 2), makeCar(2, 'Z01_L1_00', 2))).toEqual([1, 2]);
-    expect(order(makeCar(1, 'Z02_L0_00', 2), makeCar(2, 'Z03_L1_00', 2))).toEqual([2, 1]);
+    expect(order(makeCar(1, 'Z01_L1_00', 2), makeCar(2, 'PIT_08', 2))).toEqual([1, 2]);
+    expect(order(makeCar(1, 'PIT_08', 2), makeCar(2, 'Z28_L1_00', 1))).toEqual([1, 2]);
+    expect(order(makeCar(1, 'PIT_09', 2), makeCar(2, 'Z01_L1_00', 2))).toEqual([1, 2]);
+    expect(order(makeCar(1, 'PIT_09', 2), makeCar(2, 'Z03_L1_00', 2))).toEqual([2, 1]);
   });
 });
 
@@ -284,10 +282,12 @@ describe('[standings] sortCarsByProgress by lap position (#114)', () => {
     expect(order(makeCar(1, 'Z03_L3_00'), makeCar(2, 'Z03_L1_00'))).toEqual([1, 2]);
   });
 
-  it('still ranks the pit lane by the lane-1 cell beside it, and laps first', () => {
-    expect(order(makeCar(1, 'Z28_L0_00', 1), makeCar(2, 'Z01_L1_00', 2))).toEqual([2, 1]);
-    expect(order(makeCar(1, 'Z01_L1_00', 2), makeCar(2, 'Z01_L0_00', 2))).toEqual([1, 2]);
-    expect(order(makeCar(1, 'Z02_L0_00', 2), makeCar(2, 'Z03_L1_00', 2))).toEqual([2, 1]);
+  it('ranks the pit lane by where the car stands beside the track, and laps first', () => {
+    expect(order(makeCar(1, 'PIT_07', 1), makeCar(2, 'Z01_L1_00', 2))).toEqual([2, 1]);
+    // PIT_08 is the first pit cell past the line, a little ahead of Z01_L1 on it
+    expect(order(makeCar(1, 'Z01_L1_00', 2), makeCar(2, 'PIT_08', 2))).toEqual([2, 1]);
+    expect(order(makeCar(1, 'PIT_09', 2), makeCar(2, 'PIT_10', 2))).toEqual([2, 1]); // one lane-1 zone, two places
+    expect(order(makeCar(1, 'PIT_09', 2), makeCar(2, 'Z03_L1_00', 2))).toEqual([2, 1]);
     expect(order(makeCar(1, 'Z02_L3_00', 3), makeCar(2, 'Z30_L3_00', 2))).toEqual([1, 2]);
   });
 

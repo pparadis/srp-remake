@@ -35,7 +35,6 @@ export interface Car {
   setup: CarSetup;
   state: CarState;
   pitTurnsRemaining: number;
-  pitExitBoost: boolean;
   pitServiced: boolean;
   moveCycle: MoveCycle;
   // True once the car has played a turn; the grid setup (compound, wing) can only change before that.

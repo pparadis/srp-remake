@@ -50,10 +50,6 @@ interface Reach {
   /** the move passes 2 or more cars: they stand between the start and the target, in the start or the target lane (#102) */
   passesTwoOrMore: number;
   pitStops: number;
-  /** a pit-lane move that goes over a car (#249) */
-  pitLanePasses: number;
-  /** turns that began on the cell before the pit entry with the entry taken (#249: the jam that blocked a stop) */
-  blockedEntries: number;
   /** turns on the track where an open pit entry changes the targets on the track: a move through the pit lane (#329) */
   pitDriveThroughs: number;
 }
@@ -85,8 +81,6 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     laneChanges: 0,
     passesTwoOrMore: 0,
     pitStops: 0,
-    pitLanePasses: 0,
-    blockedEntries: 0,
     pitDriveThroughs: 0
   };
   for (const cars of carCounts) {
@@ -110,10 +104,6 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
             ? computeTargets(ctx, state, car).get(action.targetCellId)
             : undefined;
         const from = ctx.cellMap.get(car.cellId)!;
-        const entry = from.next
-          .map((id) => ctx.cellMap.get(id)!)
-          .find((c) => c.tags?.includes('PIT_ENTRY'));
-        if (entry && state.cars.some((c) => c.cellId === entry.id)) reach.blockedEntries += 1;
         if (
           from.laneIndex !== 0 &&
           trackTargets(ctx, state, car) !== trackTargets(ctx, state, car, true)
@@ -129,19 +119,6 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
           continue;
         }
         if (action.type === 'pit') reach.pitStops += 1;
-        if ((action.type === 'move' || action.type === 'pit') && from.laneIndex === 0) {
-          const target = ctx.cellMap.get(action.targetCellId);
-          const ahead = target ? lapAhead(ctx.trackIndex, from, target) : 0;
-          if (
-            state.cars.some((c) => {
-              const other = ctx.cellMap.get(c.cellId)!;
-              const d = lapAhead(ctx.trackIndex, from, other);
-              return c.carId !== car.carId && other.laneIndex === 0 && d > 0 && d < ahead;
-            })
-          ) {
-            reach.pitLanePasses += 1;
-          }
-        }
         if (action.type !== 'move' || !info) continue;
         reach.moves += 1;
         if (towBefore) reach.inTow += 1;
@@ -171,18 +148,6 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
 }
 
 const pct = (n: number, of: number) => (of === 0 ? 0 : (100 * n) / of);
-
-describe('pit lane passing (#249) [pit-lane-passing]', () => {
-  const seeds = [1, 2, 3];
-  it('cars pass in the pit lane', () => {
-    const reach = play(bigCtx, [8], seeds, 12);
-    console.log(
-      `pit lane, 12 laps, 8 cars: blocked entries ${reach.blockedEntries}, passes ${reach.pitLanePasses}`
-    );
-    // Measured 8 when the rule came in; without it there were 2 (jumps to a box past a taken one).
-    expect(reach.pitLanePasses, 'pit lane passes').toBeGreaterThanOrEqual(4);
-  }, 60_000);
-});
 
 describe.each([
   { name: 'the oval', raceCtx: ctx },
@@ -247,9 +212,13 @@ describe.each([
 
 // #340: both squeezes need a full, long race: none came up in 11-car races of 5 laps or in the 3-lap ones above. Small oval,
 // 11 Normal bots, 25 laps.
-describe('squeezes come up in long races of a full field', () => {
+describe('squeezes and a busy pit lane come up in long races of a full field', () => {
   let onTrack = 0;
   let pitExit = 0;
+  let waits = 0; // turns in the pit lane with a car right ahead: nothing to do but wait (#332)
+  let heldUp = 0; // ... or with one close enough to shorten the move
+  let pitTurns = 0;
+  const stopsOfBox = new Map<number, number>();
   const seeds = 24;
   for (let seed = 1; seed <= seeds; seed += 1) {
     const state = createRace(
@@ -261,6 +230,16 @@ describe('squeezes come up in long races of a full field', () => {
     for (let turn = 0; turn < 600 * MAX_CARS && state.winnerCarId === null; turn += 1) {
       const car = getActiveCar(state);
       const { action, targets } = decideBotAction(ctx, state, 'normal');
+      const from = ctx.cellMap.get(car.cellId)!;
+      if (action.type === 'pit') {
+        stopsOfBox.set(car.carId, (stopsOfBox.get(car.carId) ?? 0) + 1);
+      }
+      if (from.laneIndex === 0 && !from.tags?.includes('PIT_EXIT')) {
+        pitTurns += 1;
+        const clear = computeTargets(ctx, { ...state, cars: [car] }, car).size;
+        if (targets.size === 0) waits += 1;
+        else if (targets.size < clear) heldUp += 1;
+      }
       if (action.type === 'move' && targets.get(action.targetCellId)?.squeezePassed) {
         if (ctx.cellMap.get(car.cellId)!.laneIndex === 0) pitExit += 1;
         else onTrack += 1;
@@ -269,12 +248,26 @@ describe('squeezes come up in long races of a full field', () => {
     }
   }
 
-  // Measured 71 and 12: low floors, they only have to notice that a squeeze stopped happening.
+  // Measured 41 and 38: low floors, they only have to notice that a squeeze stopped happening.
   it('a boxed-in car squeezes past on the track [squeeze]', () => {
     console.log(
       `squeezes over ${seeds} 25-lap races: ${onTrack} on the track, ${pitExit} at the pit exit`
     );
     expect(onTrack, 'squeezes on the track').toBeGreaterThanOrEqual(10);
+  });
+
+  it("cars get in each other's way in the pit lane, now and then [pit-lane-blocked]", () => {
+    console.log(
+      `pit lane over ${seeds} 25-lap races: ${pitTurns} turns, ${heldUp} held up, ${waits} waiting`
+    );
+    expect(heldUp + waits, 'turns lost behind a car in the pit lane').toBeGreaterThanOrEqual(5);
+    expect(pct(waits, pitTurns), 'turns waiting, %').toBeLessThanOrEqual(10);
+  });
+
+  it('every car stops, in its own box [own-pit-box]', () => {
+    const stops = [...stopsOfBox].sort(([a], [b]) => a - b);
+    console.log(`stops by box: ${stops.map(([box, n]) => `${box}: ${n}`).join(', ')}`);
+    expect(stops.map(([box]) => box)).toEqual(Array.from({ length: MAX_CARS }, (_n, i) => i + 1));
   });
 
   it('a car squeezes out of a blocked pit exit [pit-exit-squeeze]', () => {

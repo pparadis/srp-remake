@@ -27,15 +27,13 @@ export function movePath(
   // The pit entry ends a move from the track (#329). A target in the pit lane may be several turns away (a skipped
   // server state), though: its way there runs along the pit lane.
   const throughPit = cellMap.get(toCellId)?.laneIndex === PIT_LANE;
+  // nobody drives through a box: only a car's own one starts or ends a move
+  const closed = new Set(blocked);
+  for (const box of trackIndex.pitBoxes.values()) {
+    if (box.id !== fromCellId && box.id !== toCellId) closed.add(box.id);
+  }
   // the route the engine prices, when its search reaches the target (not pit lane or squeeze moves)
-  const priced = routeCells(
-    trackIndex,
-    fromCellId,
-    toCellId,
-    new Set(blocked),
-    PRICED_MAX_STEPS,
-    throughPit
-  );
+  const priced = routeCells(trackIndex, fromCellId, toCellId, closed, PRICED_MAX_STEPS, throughPit);
   if (priced) return priced;
   const pitEndsRoute = !throughPit && cellMap.get(fromCellId)?.laneIndex !== PIT_LANE;
 
@@ -50,7 +48,7 @@ export function movePath(
     if (pitEndsRoute && cell.laneIndex === PIT_LANE) continue;
     for (const nextId of cell.next) {
       const next = cellMap.get(nextId);
-      if (!next || blocked.has(nextId)) continue;
+      if (!next || closed.has(nextId)) continue;
       if ((next.tags ?? []).includes('PIT_ENTRY') && cell.laneIndex !== INNER_MAIN_LANE) continue;
       if (
         next.laneIndex === PIT_LANE &&

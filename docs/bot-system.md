@@ -117,12 +117,13 @@ pass `"autopilot"` explicitly.
 - **Worth of wear**: a tire or tank that will not last to the flag is worth the crawl it saves (an empty car moves
   4 instead of ~8, so every cell crawled costs a cell of time). Only a move's cost above the average wear per
   cell counts (rounding and lane factors); the average itself is paid for any progress.
-- **Pit stop**: the start line crosses the pit lane, so the lap is not lost (a stop credits it at `Z01_L0_00`); a
-  stop costs the lost turn and the slow one-step pit lane, about 40 cells (`PIT_LANE_CELLS`; 15 to 55 were tried,
-  40 finished races fastest). `stopIsDue` compares that with the crawl it saves and stops on the last pass at the
+- **Pit stop**: the start line crosses the pit lane, so the lap is not lost; a stop costs the lost turn and the
+  speed limit of the pit lane, about 40 cells (`PIT_LANE_CELLS`: 8 turns that cover 22 cells on the small oval, 7 that
+  cover 18 on the big one, #332; 30 to 50 finish races equally fast). `stopIsDue` compares that with the crawl it saves and stops on the last pass at the
   entry that still beats crawling; on the plain setup (hard, Medium wing) it pays from about 9 laps, solo. The entry is
-  reachable only from lane 1 at one cell (the "feeder" cell, `forwardIndex` 26 on `oval16_3lanes`), so a due stop
-  drifts to lane 1 and lands exactly on it; in the pit lane it takes a box.
+  reachable only from lane 1 at one cell (the "feeder" cell, `forwardIndex` 19 on `oval16_3lanes`), so a due stop
+  drifts to lane 1 and lands exactly on it. In the pit lane every bot and the autopilot drives as far as it may (`pitLaneDrive`), into its
+  own box and out again: a car that dawdles holds up the ones behind it.
 - **Pit stop and the lanes** (#289): saving tires pulls a car outside, two lanes from the entry, so a car short of tires drove past
   its stop and ran dry. A due stop replaces the tires, so saving them is then worth nothing extra (the fuel still is: it
   may need another lap), each lane inward earns `innerLaneBonus`, and a move that ends with fewer cells to the
@@ -139,14 +140,14 @@ pass `"autopilot"` explicitly.
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
-  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns, measured) and takes the fastest. On
+  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns; 6 to 8 give the same results, 5 is worse at 20 laps) and takes the fastest. On
   the small oval, up to 20 laps, it picks soft and High wing for most lengths, medium and High at 8, 14 and 15 laps,
   soft and Medium at 9 and 10, and the plain medium pair at 1 and 3. It never picks hard or Low.
   Normal and Hard set up on the grid in `createRace` (the setup cannot change after the first move) and service with
   the same choice at a stop; Easy keeps the setup it is dealt (also at a stop). The model is
   a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
-- **Final lap**: never enters the pit lane. A pit-lane crossing could now finish the race, but the lane is a one-step
-  crawl and the lap is not lost either way, so the rule is kept.
+- **Final lap**: never enters the pit lane. A pit-lane crossing could now finish the race, but the lane is slow
+  and the lap is not lost either way, so the rule is kept.
 
 ### Hard: lookahead with an opponent model (`bot_hard.ts`)
 
@@ -287,6 +288,11 @@ The scripted strategist (car 1; the seed gives it a random slot) against 3 Norma
 
 Against Hard bots, 5 laps: 28 %, 2.45. From pole it still wins (the race is decided by the grid at 3 and 5 laps) but it is
 on pole a quarter of the time; the scripted driver never pits, so from 7 laps it loses by design.
+
+The pit lane of #332 (own boxes, 5 cells a turn), Normal bots, average turns to finish before and after: small oval, 12 laps,
+alone 50.3 and 47.8, with 8 cars 53.5 and 51.8; big oval 92.3 and 90.2, 96.4 and 93.5. Races without a stop are the same to
+the turn. The order of the levels did not change (`tools/bot_bench.ts --laps 5,8,12`: Hard 1.42, Normal 1.67, Easy 2.92,
+Autopilot 4.00, before and after). The tables above are from before it.
 
 The pit-lane lap credit (PR #15, `PIT_LANE_CELLS` 40) and its effect on the older 56-race sets are in the git history
 of this file.

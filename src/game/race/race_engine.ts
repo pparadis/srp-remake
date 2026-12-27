@@ -253,7 +253,7 @@ export function computeTargets(
     occupied,
     maxSteps,
     {
-      allowPitExitSkip: car.pitExitBoost,
+      box: car.carId,
       disallowPitBoxTargets: car.pitServiced,
       // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
       // did so is in its tow for this move, whatever the leader has done since.
@@ -399,7 +399,7 @@ export function applyAction(
     } else {
       if (!check.isPitStop) return { ok: false, reason: 'not_pit_box' };
       if (!resources.isValidSetup(action.setup)) return { ok: false, reason: 'invalid_setup' };
-      // A jump from the entry to a box can pass the pit line cell: that is a lap crossing too.
+      // The way to a box past the start line crosses it: a lap, as on the track.
       if (crossesStartLine(fromCell, targetCell, ctx.trackIndex.pitLineFwd)) {
         car.lapCount = (car.lapCount ?? 0) + 1;
       }

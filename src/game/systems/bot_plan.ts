@@ -25,9 +25,9 @@ const SETUP_CHOICES: readonly CarSetup[] = (['medium', 'hard', 'soft'] as const)
     )
 );
 
-// A pit stop costs about this many cells of racing: the lost turn plus the slow single-step pit
-// lane (entry, box, exit use several moves that each cover 1-5 cells instead of ~8). The lap is
-// not lost: the start line crosses the pit lane, so a lap crossed there counts.
+// A pit stop costs about this many cells of racing (#332): on the small oval 8 turns, the lost one included, cover 22
+// cells of the lap instead of about 62; on the big one 7 turns cover 18 instead of about 55. The lap is not lost: the
+// start line crosses the pit lane, so a lap crossed there counts.
 export const PIT_LANE_CELLS = 40;
 // With an empty tire or tank a car moves 4 instead of ~8 per turn, so every cell it still has to
 // cover that way costs a whole cell of lost time.
@@ -186,7 +186,7 @@ export function sustainableSize(
 }
 
 // What a stop costs a car in turns, measured on the setup sweep (`npx tsx tools/bot_bench.ts --setups`): the lost
-// turn, the single-step pit lane and the laps' worth of rhythm. PIT_LANE_CELLS (about 5 turns of racing) is what
+// turn, the slow pit lane and the laps' worth of rhythm. PIT_LANE_CELLS (about 5 turns of racing) is what
 // the stop timing is weighed with; this is what a whole race on a setup is projected with.
 const PIT_STOP_MOVES = 8;
 

@@ -17,7 +17,7 @@ import { LAP_PANELS, lapsOf } from './laps';
 import { LANE_CHANGE_SCENARIO, laneChangePriceSvg, priceScenario } from './lane_change_price';
 import { hashText } from './lock';
 import { PASS_AND_RETURN_SCENARIO } from './pass_and_return';
-import { PIT_ENTRY_PANELS, PIT_LANE_PANELS } from './pit_lane';
+import { PIT_BLOCKED_PANELS, PIT_ENTRY_PANELS, PIT_LANE_PANELS } from './pit_lane';
 import { offeredFrom, positionOf, targetOf } from './scenario';
 import { PIT_EXIT_CASES, SQUEEZE_SPEC, squeezeParts } from './squeeze';
 import type { StripSpec } from './strip';
@@ -130,11 +130,11 @@ describe('squeeze diagrams show the Squeeze rules', () => {
       Offers,
       Offers
     ];
-    expect(one.get('Z08_L1_00')).toMatchObject({ distance: 2, moveSpend: 4, squeezePassed: 1 });
-    expect(one.get('Z09_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
-    expect(one.has('Z10_L1_00')).toBe(false);
-    expect(two.get('Z09_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
-    expect(squeezeParts(two.get('Z09_L1_00')!).laneChange).toBe(0);
+    expect(one.get('Z15_L1_00')).toMatchObject({ distance: 2, moveSpend: 4, squeezePassed: 1 });
+    expect(one.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
+    expect(one.has('Z17_L1_00')).toBe(false);
+    expect(two.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
+    expect(squeezeParts(two.get('Z16_L1_00')!).laneChange).toBe(0);
   });
   it('rejects a squeeze price that is less than its parts', () => {
     expect(() =>
@@ -157,16 +157,22 @@ describe('pit diagrams show the Pit rules', () => {
   const offers = (panels: StripSpec[]) => panels.map((p) => offeredFrom(positionOf(ctx, p)));
   it('entry: only from lane 1, only at distance 1', () => {
     const [fromLane1, fromLane2, fromFar] = offers(PIT_ENTRY_PANELS);
-    expect(fromLane1!.has('Z28_L0_00')).toBe(true);
-    expect(fromLane2!.has('Z28_L0_00')).toBe(false);
-    expect(fromFar!.has('Z28_L0_00')).toBe(false);
-    for (const o of [fromLane1!, fromLane2!, fromFar!]) expect(o.has('Z01_L0_00')).toBe(false);
+    expect(fromLane1!.has('PIT_00')).toBe(true);
+    expect(fromLane2!.has('PIT_00')).toBe(false);
+    expect(fromFar!.has('PIT_00')).toBe(false);
+    for (const o of [fromLane1!, fromLane2!, fromFar!]) expect(o.has('PIT_01')).toBe(false);
   });
-  it('in the pit lane: one step, any box ahead from next to a box, the exit onto lane 1', () => {
-    const [step, boxes, exit] = offers(PIT_LANE_PANELS);
-    expect([...step!.keys()].filter((id) => id.includes('_L0_'))).toEqual(['Z01_L0_00']);
-    expect([...boxes!.keys()].sort()).toEqual(['Z02_L0_00', 'Z03_L0_00']);
-    expect([...exit!.keys()]).toEqual(['Z07_L1_00']);
+  it('in the pit lane: up to 5 cells, into the own box only, out past the next one, the exit onto lane 1', () => {
+    const [inwards, outwards, exit] = offers(PIT_LANE_PANELS);
+    expect([...inwards!.keys()]).toEqual(['PIT_07', 'PIT_08', 'PIT_09', 'BOX_06']);
+    expect([...outwards!.keys()]).toEqual(['PIT_11', 'PIT_12', 'PIT_13', 'PIT_14', 'PIT_15']);
+    expect([...exit!.keys()]).toEqual(['Z14_L1_00']);
+  });
+  it('blocked: only by a car on the cell ahead', () => {
+    const [blocked, beside, queue] = offers(PIT_BLOCKED_PANELS);
+    expect(blocked!.size).toBe(0);
+    expect(beside!.has('PIT_11')).toBe(true);
+    expect([...queue!.keys()]).toEqual(['PIT_07', 'PIT_08']);
   });
 });
 
@@ -180,9 +186,10 @@ describe('laps diagram shows the Laps rules', () => {
   it('a car dealt behind the line begins at -1 and its first crossing only reaches 0', () => {
     expect(laps[2]).toEqual([-1, 0]);
   });
-  it('a whole stop credits one lap: the entry does not, the line does, the box does not; the exit never does', () => {
-    expect(laps[4]).toEqual([0, 0, 1, 1]);
-    expect(laps[5]).toEqual([1, 1]);
+  it('a stop credits one lap, from a box before the line on the way out, from one past it on the way in; the exit never does', () => {
+    expect(laps[4]).toEqual([0, 0, 1]);
+    expect(laps[5]).toEqual([0, 1, 1]);
+    expect(laps[6]).toEqual([1, 1]);
   });
 });
 

@@ -6,8 +6,8 @@ export interface TrackIndex {
   track: TrackData;
   cellMap: Map<string, TrackCell>;
   spineLen: number;
-  pitBoxMaxZone: number | null;
-  pitLaneByZone: Map<number, string>;
+  // The cell of each pit box, by car number (#332).
+  pitBoxes: Map<number, TrackCell>;
   // forwardIndex of the pit cell tagged PIT_LINE (where the start line crosses the pit lane), or null.
   pitLineFwd: number | null;
   // Lane-1 forwardIndex of each zone: the main-lane position beside a pit cell (see trackFwd).
@@ -34,8 +34,8 @@ export function lane1FwdByZoneOf(cellMap: Map<string, TrackCell>): Map<number, n
 
 /**
  * forwardIndex of a cell on the scale used for ranking and gaps. Pit cells carry their own
- * forwardIndex scale (entry 0, exit 27), so they are mapped to the lane-1 cell of the same zone:
- * the entry stands beside the last cell before the line (27), the pit line cell beside the line (0).
+ * forwardIndex scale (0 at the entry), so they are mapped to the lane-1 cell of the same zone: the one beside them, never
+ * past the start line for a cell before the PIT_LINE one.
  */
 export function trackFwd(cell: TrackCell, lane1FwdByZone: Map<number, number>): number {
   return cell.laneIndex === PIT_LANE
@@ -51,19 +51,13 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
       ? spineCells.length
       : Math.max(1, Math.max(...track.cells.map((c) => c.forwardIndex ?? 0)) + 1);
 
-  let pitBoxMaxZone: number | null = null;
-  const pitLaneByZone = new Map<number, string>();
+  const pitBoxes = new Map<number, TrackCell>();
   let pitLineFwd: number | null = null;
   for (const cell of track.cells) {
     if (cell.laneIndex === PIT_LANE && (cell.tags ?? []).includes('PIT_LINE')) {
       pitLineFwd = cell.forwardIndex;
     }
-    if (cell.laneIndex === PIT_LANE) {
-      pitLaneByZone.set(cell.zoneIndex, cell.id);
-    }
-    if ((cell.tags ?? []).includes('PIT_BOX') && cell.laneIndex === PIT_LANE) {
-      if (pitBoxMaxZone == null || cell.zoneIndex > pitBoxMaxZone) pitBoxMaxZone = cell.zoneIndex;
-    }
+    if (cell.box !== undefined) pitBoxes.set(cell.box, cell);
   }
 
   const laneLength = new Map<number, number>();
@@ -71,16 +65,16 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
     laneLength.set(cell.laneIndex, (laneLength.get(cell.laneIndex) ?? 0) + 1);
   }
 
+  const lane1FwdByZone = lane1FwdByZoneOf(cellMap);
   return {
     track,
     cellMap,
     spineLen,
-    pitBoxMaxZone,
-    pitLaneByZone,
+    pitBoxes,
     pitLineFwd,
-    lane1FwdByZone: lane1FwdByZoneOf(cellMap),
+    lane1FwdByZone,
     laneLength,
-    lapPos: lapPositions(track, spineCells)
+    lapPos: lapPositions(track, spineCells, lane1FwdByZone)
   };
 }
 
@@ -88,9 +82,14 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
  * Each main-lane cell's position along the lap, in lane-1 cells from the start line (0 to spineLen, not rounded): its
  * `pos` projected onto the lane-1 line. Side-by-side cells read the same; two cells of one lane never do (#114), unlike
  * `forwardIndex`, which the generator rounds. Rounded to 0.1 so level cells compare equal (`pos` is whole pixels); the
- * smallest step in a lane is 0.65. Pit cells (and a track without lane-1 geometry) fall back to `forwardIndex`.
+ * smallest step in a lane is 0.65. Pit cells are projected the same way, so a car in the pits ranks where it stands (#332).
+ * A track without lane-1 geometry falls back to `forwardIndex` (pit cells: that of the lane-1 cell of their zone).
  */
-function lapPositions(track: TrackData, spineCells: TrackCell[]): Map<string, number> {
+function lapPositions(
+  track: TrackData,
+  spineCells: TrackCell[],
+  lane1FwdByZone: Map<number, number>
+): Map<string, number> {
   const spine = [...spineCells].sort((a, b) => a.forwardIndex - b.forwardIndex);
   const n = spine.length;
   const project = (cell: TrackCell): number => {
@@ -111,10 +110,7 @@ function lapPositions(track: TrackData, spineCells: TrackCell[]): Map<string, nu
   };
   const usable = n >= 3 && spine.every((c) => c.pos);
   return new Map(
-    track.cells.map((c) => [
-      c.id,
-      usable && c.laneIndex !== PIT_LANE && c.pos ? project(c) : c.forwardIndex
-    ])
+    track.cells.map((c) => [c.id, usable && c.pos ? project(c) : trackFwd(c, lane1FwdByZone)])
   );
 }
 
@@ -131,12 +127,10 @@ export function cellsAlongLane(trackIndex: TrackIndex, from: TrackCell, to: Trac
 export const DIAGONAL_MIN_GAIN = 0.5;
 
 /**
- * A cell's place along the lap for ranking and gaps: its lap position on a main lane (unrounded, so two cells of one
- * lane never tie), and for a pit cell that of the lane-1 cell of the same zone (their own forwardIndex is another
- * scale), as `trackFwd` does for forwardIndex (#114).
+ * A cell's place along the lap for ranking and gaps: its lap position (unrounded, so two cells of one lane never tie,
+ * #114), in the pit lane too.
  */
 export function rankPosition(trackIndex: TrackIndex, cell: TrackCell): number {
-  if (cell.laneIndex === PIT_LANE) return trackFwd(cell, trackIndex.lane1FwdByZone);
   return trackIndex.lapPos.get(cell.id) ?? cell.forwardIndex;
 }
 

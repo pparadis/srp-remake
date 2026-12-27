@@ -42,12 +42,12 @@ describe('renderHomeTrack', () => {
     );
     expect(links).toEqual([
       [
-        { x: 820, y: 470 },
-        { x: 755, y: 426 }
+        { x: 755, y: 230 },
+        { x: 820, y: 274 }
       ], // lane 1 -> PIT_ENTRY
       [
-        { x: 365, y: 426 },
-        { x: 300, y: 470 }
+        { x: 300, y: 274 },
+        { x: 365, y: 230 }
       ] // PIT_EXIT -> lane 1
     ]);
   });
@@ -61,7 +61,7 @@ describe('renderHomeTrack', () => {
       [0, 'home-pit']
     ] as const) {
       const expected = TRACK.cells
-        .filter((c) => c.laneIndex === lane)
+        .filter((c) => c.laneIndex === lane && !c.box)
         .sort((a, b) => a.forwardIndex - b.forwardIndex)
         .map((c) => c.pos);
       expect(pathPoints(svg.querySelector(`#${id}`)!.getAttribute('d')!)).toEqual(expected);
@@ -85,13 +85,14 @@ describe('renderHomeTrack', () => {
     }
   });
 
-  it('puts the start line across all lanes of the start zone, the pit lane included', () => {
+  it('puts the start line across the main lanes of the start zone, and draws the pit boxes', () => {
     renderHomeTrack(svg);
     const line = svg.querySelector('line.home-start')!;
-    const ys = TRACK.cells.filter((c) => c.zoneIndex === 1).map((c) => c.pos.y);
+    const ys = TRACK.cells.filter((c) => c.zoneIndex === 1 && c.laneIndex > 0).map((c) => c.pos.y);
     expect(Number(line.getAttribute('x1'))).toBe(690);
     expect(Number(line.getAttribute('y1'))).toBeLessThanOrEqual(Math.min(...ys));
     expect(Number(line.getAttribute('y2'))).toBeGreaterThanOrEqual(Math.max(...ys));
+    expect(q('rect.home-box')).toHaveLength(11);
   });
 
   it('runs three cars along paths that exist, at their own speeds, the first one also through the pits', () => {
@@ -115,7 +116,7 @@ describe('renderHomeTrack', () => {
     const lap = pathPoints(svg.querySelector('#home-pit-lap')!.getAttribute('d')!);
     const pit = laneCells(TRACK, 0).map((c) => c.pos);
     expect(lap.slice(-pit.length)).toEqual(pit);
-    const rejoin = TRACK.cells.find((c) => c.id === 'Z07_L1_00')!.pos;
+    const rejoin = TRACK.cells.find((c) => c.id === 'Z14_L1_00')!.pos;
     expect(lap[0]).toEqual(rejoin); // starts where the pit exit rejoins lane 1
     expect(lap.filter((p) => p.x === rejoin.x && p.y === rejoin.y)).toHaveLength(2); // once per lap
     expect(lap).toHaveLength(laneCells(TRACK, 1).length + pitLapPoints(TRACK)!.length);

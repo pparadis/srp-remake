@@ -1,104 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 1175" width="840" height="1175">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 928" width="840" height="928">
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0b0f14"/><rect width="3" height="7" fill="#5aa9ff" opacity="0.5"/></pattern></defs>
-<rect x="0" y="0" width="840" height="1175" fill="#0b0f14"/>
+<rect x="0" y="0" width="840" height="928" fill="#0b0f14"/>
 <text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Pit exit squeeze: out through a blocked exit</text>
 <text x="40" y="70" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">On the PIT_EXIT cell with no normal target: squeeze along lane 1, +2 per car passed.</text>
 <text x="40" y="88" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The pit lane has its own forwardIndex scale: its dots do not compare with lane 1.</text>
-<rect x="40" y="108" width="760" height="384.2" rx="10" fill="#111821" stroke="#2a3642"/>
+<rect x="40" y="108" width="760" height="260.9" rx="10" fill="#111821" stroke="#2a3642"/>
 <text x="60" y="136" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">A car stands on the cell the exit leads to</text>
 <text x="60" y="154" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">From the exit cell you may squeeze along lane 1, at most 3 cells, never back into the pit lane.</text>
-<polyline points="129.5,436.2 244.9,392.2 360.4,348.3" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
-<polyline points="99.8,358.1 215.2,314.1 330.6,270.1 446.0,226.2 563.4,214.0 671.2,262.4 740.2,358.1" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
-<circle cx="129.5" cy="436.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="129.5" y="440.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">18</text>
-<circle cx="244.9" cy="392.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="244.9" y="396.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">23</text>
-<circle cx="360.4" cy="348.3" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="360.4" y="352.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
-<circle cx="99.8" cy="358.1" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="99.8" y="362.1" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
-<circle cx="215.2" cy="314.1" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="215.2" y="318.1" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
-<circle cx="330.6" cy="270.1" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="330.6" y="274.1" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="446" cy="226.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="446" y="230.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
-<circle cx="563.4" cy="214" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="563.4" y="218" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
-<circle cx="671.2" cy="262.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="671.2" y="266.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
-<circle cx="740.2" cy="358.1" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="740.2" y="362.1" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+<polyline points="153.8,312.9 226.8,297.5" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="115.6,238.7 231.0,214.0 354.3,220.2 477.7,226.3 601.0,232.5 724.4,238.7" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="153.8" cy="312.9" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="153.8" y="316.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">20</text>
+<circle cx="226.8" cy="297.5" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="226.8" y="301.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">21</text>
+<circle cx="115.6" cy="238.7" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="115.6" y="242.7" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">11</text>
+<circle cx="231" cy="214" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="231" y="218" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">12</text>
+<circle cx="354.3" cy="220.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="354.3" y="224.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">13</text>
+<circle cx="477.7" cy="226.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="477.7" y="230.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">14</text>
+<circle cx="601" cy="232.5" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="601" y="236.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">15</text>
+<circle cx="724.4" cy="238.7" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="724.4" y="242.7" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">16</text>
 <text x="60" y="186" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
 <text x="180" y="186" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
-<circle cx="563.4" cy="214" r="21" fill="#0b0f14"/>
-<circle cx="563.4" cy="214" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
-<text x="563.4" y="219" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
-<circle cx="671.2" cy="262.4" r="21" fill="#0b0f14"/>
-<circle cx="671.2" cy="262.4" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
-<text x="671.2" y="267.4" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="740.2" cy="358.1" r="21" fill="#0b0f14"/>
-<circle cx="740.2" cy="358.1" r="21" fill="#0b0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="740.2" y="364.1" fill="#ff6b6b" font-size="18" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">×</text>
-<rect x="426" y="212.2" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
-<text x="446" y="230.2" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
-<rect x="338.4" y="333.3" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
-<text x="360.4" y="352.3" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
-<text x="60" y="516.2" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z08_L1_00: 2 cells, 1 car passed</text>
-<rect x="60" y="526.2" width="110" height="36" rx="4" fill="#59636e" />
-<text x="115" y="549.2" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2 cells</text>
-<rect x="173" y="526.2" width="110" height="36" rx="4" fill="#ff6b6b" />
-<text x="228" y="549.2" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+2 (1 car)</text>
-<text x="301" y="551.2" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 4</text>
-<text x="60" y="582.2" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z09_L1_00: 3 cells, 1 car passed</text>
-<rect x="60" y="592.2" width="166.5" height="36" rx="4" fill="#59636e" />
-<text x="143.3" y="615.2" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3 cells</text>
-<rect x="229.5" y="592.2" width="110" height="36" rx="4" fill="#ff6b6b" />
-<text x="284.5" y="615.2" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+2 (1 car)</text>
-<text x="357.5" y="617.2" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 5</text>
-<rect x="40" y="674.2" width="760" height="384.2" rx="10" fill="#111821" stroke="#2a3642"/>
-<text x="60" y="702.2" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Two cars in a row</text>
-<text x="60" y="720.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Only the cell beyond both is free: it passes both.</text>
-<polyline points="129.5,1002.4 244.9,958.4 360.4,914.5" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
-<polyline points="99.8,924.3 215.2,880.3 330.6,836.3 446.0,792.4 563.4,780.2 671.2,828.6 740.2,924.3" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
-<circle cx="129.5" cy="1002.4" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="129.5" y="1006.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">18</text>
-<circle cx="244.9" cy="958.4" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="244.9" y="962.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">23</text>
-<circle cx="360.4" cy="914.5" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="360.4" y="918.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
-<circle cx="99.8" cy="924.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="99.8" y="928.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
-<circle cx="215.2" cy="880.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="215.2" y="884.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
-<circle cx="330.6" cy="836.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="330.6" y="840.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="446" cy="792.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="446" y="796.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
-<circle cx="563.4" cy="780.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="563.4" y="784.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
-<circle cx="671.2" cy="828.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="671.2" y="832.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
-<circle cx="740.2" cy="924.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="740.2" y="928.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
-<text x="60" y="752.2" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
-<text x="180" y="752.2" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
-<circle cx="671.2" cy="828.6" r="21" fill="#0b0f14"/>
-<circle cx="671.2" cy="828.6" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
-<text x="671.2" y="833.6" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
-<circle cx="740.2" cy="924.3" r="21" fill="#0b0f14"/>
-<circle cx="740.2" cy="924.3" r="21" fill="#0b0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="740.2" y="930.3" fill="#ff6b6b" font-size="18" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">×</text>
-<rect x="426" y="778.4" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
-<text x="446" y="796.4" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
-<rect x="543.4" y="766.2" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
-<text x="563.4" y="784.2" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
-<rect x="338.4" y="899.5" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
-<text x="360.4" y="918.5" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
-<text x="60" y="1082.4" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z09_L1_00: 3 cells, 2 cars passed</text>
-<rect x="60" y="1092.4" width="166.5" height="36" rx="4" fill="#59636e" />
-<text x="143.3" y="1115.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3 cells</text>
-<rect x="229.5" y="1092.4" width="223" height="36" rx="4" fill="#ff6b6b" />
-<text x="341" y="1115.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+4 (2 cars)</text>
-<text x="470.5" y="1117.4" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 7</text>
+<circle cx="477.7" cy="226.3" r="21" fill="#0b0f14"/>
+<circle cx="477.7" cy="226.3" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="477.7" y="231.3" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
+<circle cx="601" cy="232.5" r="21" fill="#0b0f14"/>
+<circle cx="601" cy="232.5" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="601" y="237.5" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
+<circle cx="724.4" cy="238.7" r="21" fill="#0b0f14"/>
+<circle cx="724.4" cy="238.7" r="21" fill="#0b0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="724.4" y="244.7" fill="#ff6b6b" font-size="18" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">×</text>
+<rect x="334.3" y="206.2" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
+<text x="354.3" y="224.2" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
+<rect x="204.8" y="282.5" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="226.8" y="301.5" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="60" y="392.9" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z15_L1_00: 2 cells, 1 car passed</text>
+<rect x="60" y="402.9" width="110" height="36" rx="4" fill="#59636e" />
+<text x="115" y="425.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2 cells</text>
+<rect x="173" y="402.9" width="110" height="36" rx="4" fill="#ff6b6b" />
+<text x="228" y="425.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+2 (1 car)</text>
+<text x="301" y="427.9" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 4</text>
+<text x="60" y="458.9" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z16_L1_00: 3 cells, 1 car passed</text>
+<rect x="60" y="468.9" width="166.5" height="36" rx="4" fill="#59636e" />
+<text x="143.3" y="491.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3 cells</text>
+<rect x="229.5" y="468.9" width="110" height="36" rx="4" fill="#ff6b6b" />
+<text x="284.5" y="491.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+2 (1 car)</text>
+<text x="357.5" y="493.9" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 5</text>
+<rect x="40" y="550.9" width="760" height="260.9" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="578.9" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Two cars in a row</text>
+<text x="60" y="596.9" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Only the cell beyond both is free: it passes both.</text>
+<polyline points="153.8,755.7 226.8,740.4" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="115.6,681.5 231.0,656.9 354.3,663.0 477.7,669.2 601.0,675.4 724.4,681.5" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="153.8" cy="755.7" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="153.8" y="759.7" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">20</text>
+<circle cx="226.8" cy="740.4" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="226.8" y="744.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">21</text>
+<circle cx="115.6" cy="681.5" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="115.6" y="685.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">11</text>
+<circle cx="231" cy="656.9" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="231" y="660.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">12</text>
+<circle cx="354.3" cy="663" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="354.3" y="667" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">13</text>
+<circle cx="477.7" cy="669.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="477.7" y="673.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">14</text>
+<circle cx="601" cy="675.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="601" y="679.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">15</text>
+<circle cx="724.4" cy="681.5" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="724.4" y="685.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">16</text>
+<text x="60" y="628.9" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
+<text x="180" y="628.9" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
+<circle cx="601" cy="675.4" r="21" fill="#0b0f14"/>
+<circle cx="601" cy="675.4" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="601" y="680.4" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<circle cx="724.4" cy="681.5" r="21" fill="#0b0f14"/>
+<circle cx="724.4" cy="681.5" r="21" fill="#0b0f14" stroke="#ff6b6b" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="724.4" y="687.5" fill="#ff6b6b" font-size="18" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">×</text>
+<rect x="334.3" y="649" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
+<text x="354.3" y="667" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
+<rect x="457.7" y="655.2" width="40" height="28" rx="6" fill="#59636e" stroke="#a9b6c3"/>
+<text x="477.7" y="673.2" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">car</text>
+<rect x="204.8" y="725.4" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="226.8" y="744.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="60" y="835.7" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z16_L1_00: 3 cells, 2 cars passed</text>
+<rect x="60" y="845.7" width="166.5" height="36" rx="4" fill="#59636e" />
+<text x="143.3" y="868.7" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3 cells</text>
+<rect x="229.5" y="845.7" width="223" height="36" rx="4" fill="#ff6b6b" />
+<text x="341" y="868.7" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+4 (2 cars)</text>
+<text x="470.5" y="870.7" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 7</text>
 </svg>

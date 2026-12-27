@@ -28,6 +28,12 @@ describe('headingOf', () => {
     }
   });
 
+  it('a car in a pit box points along the row of boxes, on both ends too', () => {
+    for (const cell of track.cells.filter((c) => c.box !== undefined)) {
+      expect(headingOf(cell, cellMap), cell.id).toEqual({ x: -1, y: 0 });
+    }
+  });
+
   it('points along the travel direction on the straights and never backwards', () => {
     for (const cell of track.cells) {
       const h = headingOf(cell, cellMap);

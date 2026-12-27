@@ -19,7 +19,6 @@ function makeCar(id: number): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: createMoveCycle()
   };

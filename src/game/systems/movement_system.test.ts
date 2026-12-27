@@ -3,7 +3,6 @@ import { computeSqueezeTargets, computeValidTargets } from './movement_system';
 import { buildTrackIndex } from './track_index';
 import type { TrackData } from '../types/track';
 import track from '../../../public/tracks/oval16_3lanes.json';
-import oval32Json from '../../../public/tracks/oval32_3lanes.json';
 import { parseTrack } from '../../validation/track_schema';
 
 function makeTrack(): TrackData {
@@ -366,7 +365,7 @@ describe('computeValidTargets', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
-      'Z06_L0_00',
+      'PIT_21',
       occupied,
       1,
       {},
@@ -380,7 +379,7 @@ describe('computeValidTargets', () => {
         }
       }
     );
-    expect(targets.has('Z07_L1_00')).toBe(true);
+    expect(targets.has('Z14_L1_00')).toBe(true);
   });
 
   it('disallows sideways lane change with no forward progress [no-sideways-change]', () => {
@@ -405,33 +404,11 @@ describe('computeValidTargets', () => {
     expect(targets.has('Z02_L1_00')).toBe(true);
   });
 
-  it('allows selecting any PIT_BOX when adjacent to pit boxes [pit-lane]', () => {
-    const occupied = new Set<string>();
-    const targets = computeValidTargets(
-      buildTrackIndex(track as TrackData),
-      'Z01_L0_00',
-      occupied,
-      9,
-      {},
-      {
-        tireRate: 0.5,
-        fuelRate: 0.45,
-        setup: {
-          compound: 'soft',
-          psi: { fl: 23, fr: 23, rl: 21, rr: 21 },
-          wing: 'medium' as const
-        }
-      }
-    );
-    expect(targets.has('Z02_L0_00')).toBe(true);
-    expect(targets.has('Z03_L0_00')).toBe(true);
-  });
-
   it('only allows pit entry at distance 1 [pit-entry]', () => {
     const occupied = new Set<string>();
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
-      'Z26_L1_00',
+      'Z19_L1_00',
       occupied,
       9,
       {},
@@ -445,19 +422,18 @@ describe('computeValidTargets', () => {
         }
       }
     );
-    expect(targets.has('Z28_L0_00')).toBe(false);
-    expect(targets.has('Z01_L0_00')).toBe(false);
+    expect(targets.has('PIT_00')).toBe(false);
+    expect(targets.has('PIT_01')).toBe(false);
   });
 
   it('disallows pit box targets after service [no-second-stop]', () => {
     const occupied = new Set<string>();
-    occupied.add('Z02_L0_00');
     const targets = computeValidTargets(
       buildTrackIndex(track as TrackData),
-      'Z02_L0_00',
+      'PIT_00',
       occupied,
       1,
-      { allowPitExitSkip: true, disallowPitBoxTargets: true },
+      { box: 1, disallowPitBoxTargets: true },
       {
         tireRate: 0.5,
         fuelRate: 0.45,
@@ -468,7 +444,7 @@ describe('computeValidTargets', () => {
         }
       }
     );
-    expect(targets.has('Z03_L0_00')).toBe(false);
+    expect([...targets.keys()]).toEqual(['PIT_01', 'PIT_02', 'PIT_03', 'PIT_04', 'PIT_05']);
   });
 
   it('blocks farther targets in target lane when intermediate cells are occupied', () => {
@@ -1117,45 +1093,45 @@ describe('computeSqueezeTargets (pit exit blocked) [pit-exit-squeeze]', () => {
       wing: 'medium' as const
     }
   };
-  const exitCell = 'Z06_L0_00';
+  const exitCell = 'PIT_21';
   const normal = (from: string, occ: Set<string>, max = 9) =>
     computeValidTargets(index, from, occ, max, {}, costs);
   const squeeze = (from: string, occ: Set<string>, max = 9) =>
     computeSqueezeTargets(index, from, occ, max, costs);
 
-  it('is boxed in with Z07_L1_00 taken and squeezes onto lane 1 with the surcharge', () => {
-    const occ = new Set([exitCell, 'Z07_L1_00']);
+  it('is boxed in with Z14_L1_00 taken and squeezes onto lane 1 with the surcharge', () => {
+    const occ = new Set([exitCell, 'Z14_L1_00']);
     expect(normal(exitCell, occ).size).toBe(0);
     const t = squeeze(exitCell, occ);
-    expect([...t.keys()].sort()).toEqual(['Z08_L1_00', 'Z09_L1_00']);
-    expect(t.get('Z08_L1_00')).toMatchObject({
+    expect([...t.keys()].sort()).toEqual(['Z15_L1_00', 'Z16_L1_00']);
+    expect(t.get('Z15_L1_00')).toMatchObject({
       distance: 2,
       moveSpend: 4,
       squeezePassed: 1,
       isPitTrigger: false
     });
-    expect(t.get('Z09_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
+    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
   });
 
   it('counts every car on the path and never lands on one', () => {
-    const occ = new Set([exitCell, 'Z07_L1_00', 'Z08_L1_00']);
+    const occ = new Set([exitCell, 'Z14_L1_00', 'Z15_L1_00']);
     const t = squeeze(exitCell, occ);
-    expect([...t.keys()]).toEqual(['Z09_L1_00']);
-    expect(t.get('Z09_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
+    expect([...t.keys()]).toEqual(['Z16_L1_00']);
+    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
     expect(squeeze(exitCell, occ, 6).size).toBe(0);
   });
 
   it('never offers pit cells, other lanes or cells beyond 3 away', () => {
-    const t = squeeze(exitCell, new Set([exitCell, 'Z07_L1_00', 'Z09_L1_00']));
-    expect([...t.keys()]).toEqual(['Z08_L1_00']);
+    const t = squeeze(exitCell, new Set([exitCell, 'Z14_L1_00', 'Z16_L1_00']));
+    expect([...t.keys()]).toEqual(['Z15_L1_00']);
     for (const id of t.keys()) expect(index.cellMap.get(id)!.laneIndex).toBe(1);
   });
 
   it('offers nothing from other pit cells and nothing when the exit is free', () => {
-    expect(squeeze('Z05_L0_00', new Set(['Z05_L0_00', exitCell])).size).toBe(0);
-    expect(squeeze('Z02_L0_00', new Set(['Z02_L0_00', 'Z03_L0_00'])).size).toBe(0);
+    expect(squeeze('PIT_20', new Set(['PIT_20', exitCell])).size).toBe(0);
+    expect(squeeze('BOX_06', new Set(['BOX_06', 'PIT_11'])).size).toBe(0);
     const free = new Set([exitCell]);
-    expect([...normal(exitCell, free).keys()]).toEqual(['Z07_L1_00']);
+    expect([...normal(exitCell, free).keys()]).toEqual(['Z14_L1_00']);
     expect(squeeze(exitCell, free).size).toBe(0);
   });
 });
@@ -1259,7 +1235,7 @@ describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
   });
 
   it('never discounts in the pit lane', () => {
-    const pit = targets('Z28_L0_00', [], { drafted: true });
+    const pit = targets('PIT_00', [], { drafted: true });
     expect(pit.size).toBeGreaterThan(0);
     for (const t of pit.values()) expect(t.drafted).toBeUndefined();
   });
@@ -1354,32 +1330,5 @@ describe('no same-zone lane change (#108) [no-sideways-change]', () => {
     const t = computeSqueezeTargets(index, startCell, wall, 9, costs);
     expect(t.size).toBeGreaterThan(0);
     for (const id of t.keys()) expect(index.cellMap.get(id)!.zoneIndex).not.toBe(12);
-  });
-});
-
-describe('pit lane passing (#249) [pit-lane-passing]', () => {
-  const pitCosts = {
-    tireRate: 0.5,
-    fuelRate: 0.45,
-    setup: {
-      compound: 'soft' as const,
-      psi: { fl: 23, fr: 23, rl: 21, rr: 21 },
-      wing: 'medium' as const
-    }
-  };
-  const oval32 = parseTrack(oval32Json);
-  const index = buildTrackIndex(oval32);
-  // The jam of #249: car 4 in box Z02, car 8 on the line Z01, car 2 on the entry Z56.
-  const jam = new Set(['Z56_L0_00', 'Z01_L0_00', 'Z02_L0_00']);
-  const from = (cell: string) => computeValidTargets(index, cell, jam, 4, {}, pitCosts);
-
-  it('jumps past an occupied box to a free one', () => {
-    expect([...from('Z01_L0_00').keys()]).toEqual(['Z03_L0_00']);
-  });
-
-  it('takes the first free cell past the cars in front: the walk wears, the pit lane costs 1', () => {
-    const targets = from('Z56_L0_00');
-    expect([...targets.keys()]).toEqual(['Z03_L0_00']);
-    expect(targets.get('Z03_L0_00')).toMatchObject({ distance: 3, moveSpend: 1 });
   });
 });

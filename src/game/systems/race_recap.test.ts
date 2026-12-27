@@ -66,7 +66,9 @@ describe('raceRecap (#169)', () => {
     for (const car of recap.cars) {
       expect(car.moves.length).toBeGreaterThan(5);
       for (const move of car.moves) {
-        expect(move.moveSpend).toBeGreaterThan(0);
+        // driving in the pit lane is free (#332)
+        const free = ctx.cellMap.get(move.fromCellId)?.laneIndex === 0;
+        expect(move.moveSpend).toBeGreaterThanOrEqual(free ? 0 : 1);
         expect(move.carId).toBe(car.carId);
       }
       expect(car.pitStops).toHaveLength(car.moves.filter((m) => m.pit).length);

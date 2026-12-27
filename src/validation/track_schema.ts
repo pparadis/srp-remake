@@ -15,7 +15,8 @@ const cellSchema = z.object({
   next: z.array(z.string().min(1)),
   tags: z
     .array(z.enum(['START_FINISH', 'PIT_ENTRY', 'PIT_BOX', 'PIT_EXIT', 'PIT_LINE']))
-    .exactOptional()
+    .exactOptional(),
+  box: z.number().int().min(1).exactOptional()
 });
 
 export const trackSchema = z.object({

@@ -134,7 +134,6 @@ export function spawnCars(
       setup: structuredClone(setup),
       state: 'ACTIVE',
       pitTurnsRemaining: 0,
-      pitExitBoost: false,
       pitServiced: false,
       draftTurns: 0,
       slingshots: 0,

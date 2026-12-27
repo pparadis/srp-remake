@@ -19,7 +19,6 @@ function makeCar(): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] }
   };
@@ -81,7 +80,7 @@ describe('pitSystem', () => {
     expect(car.state).toBe('ACTIVE');
   });
 
-  it('advances pit penalty and sets exit boost', () => {
+  it('advances the pit penalty and frees the car', () => {
     const car = makeCar();
     car.pitTurnsRemaining = 1;
     car.state = 'PITTING';
@@ -89,18 +88,15 @@ describe('pitSystem', () => {
     expect(advanced).toBe(true);
     expect(car.pitTurnsRemaining).toBe(0);
     expect(car.state).toBe('ACTIVE');
-    expect(car.pitExitBoost).toBe(true);
   });
 
   it('keeps pitting state when penalty remains', () => {
     const car = makeCar();
     car.pitTurnsRemaining = 2;
     car.state = 'PITTING';
-    car.pitExitBoost = false;
     const advanced = advancePitPenalty(car);
     expect(advanced).toBe(true);
     expect(car.pitTurnsRemaining).toBe(1);
     expect(car.state).toBe('PITTING');
-    expect(car.pitExitBoost).toBe(false);
   });
 });

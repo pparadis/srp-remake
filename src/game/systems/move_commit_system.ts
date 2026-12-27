@@ -14,7 +14,7 @@ function clamp01to100(value: number) {
 /**
  * True when a move from `fromCell` to `targetCell` crosses the start line, which spans every lane.
  * Main lanes: forwardIndex wraps. Pit lane: the move starts before the PIT_LINE cell and lands on or
- * beyond it (pit forwardIndex rises along the pit lane, so a jump to a box over the line counts); the
+ * beyond it (pit forwardIndex rises along the pit lane, and a box has that of the lane beside it); the
  * move from lane 1 onto the pit entry and the pit exit onto lane 1 never count.
  */
 export function crossesStartLine(
@@ -44,7 +44,6 @@ export function applyMove(
 ) {
   if (crossesStartLine(fromCell, targetCell, pitLineFwd)) car.lapCount = (car.lapCount ?? 0) + 1;
   car.cellId = targetCell.id;
-  car.pitExitBoost = false;
   if (targetCell.laneIndex !== PIT_LANE) {
     car.pitServiced = false;
   }

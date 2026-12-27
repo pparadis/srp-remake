@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 1568" width="840" height="1568">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 2092" width="840" height="2092">
 <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0b0f14"/><rect width="3" height="7" fill="#5aa9ff" opacity="0.5"/></pattern></defs>
-<rect x="0" y="0" width="840" height="1568" fill="#0b0f14"/>
+<rect x="0" y="0" width="840" height="2092" fill="#0b0f14"/>
 <text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Laps: where the start line counts</text>
 <text x="40" y="70" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Each panel plays its moves with the engine; &quot;laps&quot; is the completed laps after each.</text>
 <text x="40" y="88" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The pit lane has its own forwardIndex scale: its dots do not compare with lane 1.</text>
@@ -85,98 +85,188 @@
 <text x="358.3" y="614" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
 <text x="358.3" y="648" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps -1</text>
 <text x="605.3" y="648" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0 +1</text>
-<rect x="40" y="702" width="760" height="261.6" rx="10" fill="#111821" stroke="#2a3642"/>
+<rect x="40" y="702" width="760" height="345.2" rx="10" fill="#111821" stroke="#2a3642"/>
 <text x="60" y="730" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">In the pit lane the line is the PIT_LINE cell</text>
-<text x="60" y="748" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Landing on Z01_L0_00 (under the start line) crosses it, as in F1.</text>
-<polyline points="358.2,891.6 481.7,891.6 605.2,891.6" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
-<polyline points="234.8,808.0 358.3,808.0 481.8,808.0 605.3,808.0" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
-<circle cx="358.2" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="358.2" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
-<circle cx="481.7" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="481.7" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="605.2" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="605.2" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
-<circle cx="234.8" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="234.8" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">26</text>
-<circle cx="358.3" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="358.3" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
-<circle cx="481.8" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="481.8" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
-<circle cx="605.3" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="605.3" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<text x="60" y="748" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Landing on PIT_08 (beside the start line) or driving over it crosses the line, as in F1.</text>
+<polyline points="222.4,891.6 321.2,891.6 420.0,891.6 518.8,891.6 617.6,891.6" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="222.4,808.0 345.9,808.0 469.4,808.0 592.9,808.0" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="222.4" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="222.4" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
+<rect x="198.4" y="955.2" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="222.4" y="1009.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 1</text>
+<circle cx="321.2" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="321.2" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
+<rect x="297.2" y="955.2" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="321.2" y="1009.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 2</text>
+<circle cx="420" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="420" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<rect x="396.0" y="955.2" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="420" y="1009.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 3</text>
+<circle cx="518.8" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="518.8" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
+<rect x="494.8" y="955.2" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="518.8" y="1009.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 4</text>
+<circle cx="617.6" cy="891.6" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="617.6" y="895.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+<rect x="593.6" y="955.2" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="617.6" y="1009.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 5</text>
+<circle cx="222.4" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="222.4" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">26</text>
+<circle cx="345.9" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="345.9" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
+<circle cx="469.4" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="469.4" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
+<circle cx="592.9" cy="808" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="592.9" y="812" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
 <text x="60" y="780" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
 <text x="180" y="780" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
-<line x1="420" y1="778.0000000000003" x2="420" y2="921.6000000000005" stroke="#ffe066" stroke-width="3" stroke-dasharray="6 4"/>
-<text x="420" y="772" fill="#ffe066" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">start line</text>
-<line x1="382.2" y1="891.6" x2="455.7" y2="891.6" stroke="#e6edf3" stroke-width="4"/>
-<polygon points="461.7,891.6 455.7,897.0 455.7,886.2" fill="#e6edf3"/>
-<circle cx="435.2" cy="891.6" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="435.2" y="895.6" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
-<rect x="336.2" y="876.6" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
-<text x="358.2" y="895.6" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
-<text x="358.2" y="929.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
-<text x="481.7" y="929.6" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1 +1</text>
-<rect x="40" y="983.6" width="760" height="261.6" rx="10" fill="#111821" stroke="#2a3642"/>
-<text x="60" y="1011.6" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">A whole stop credits one lap: entering does not, the line does, the box does not</text>
-<text x="60" y="1029.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z27_L1_00 to the entry (before the line), to the line, then the box.</text>
-<polyline points="358.2,1173.2 481.7,1173.2 605.2,1173.2" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
-<polyline points="234.8,1089.6 358.3,1089.6 481.8,1089.6 605.3,1089.6" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
-<circle cx="358.2" cy="1173.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="358.2" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
-<circle cx="481.7" cy="1173.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="481.7" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="605.2" cy="1173.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="605.2" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
-<circle cx="234.8" cy="1089.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="234.8" y="1093.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">26</text>
-<circle cx="358.3" cy="1089.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="358.3" y="1093.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
-<circle cx="481.8" cy="1089.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="481.8" y="1093.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
-<circle cx="605.3" cy="1089.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="605.3" y="1093.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
-<text x="60" y="1061.6" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
-<text x="180" y="1061.6" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
-<line x1="420" y1="1059.6000000000004" x2="420" y2="1203.2000000000005" stroke="#ffe066" stroke-width="3" stroke-dasharray="6 4"/>
-<text x="420" y="1053.6" fill="#ffe066" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">start line</text>
-<line x1="254.6" y1="1103.1" x2="336.7" y2="1158.6" stroke="#e6edf3" stroke-width="4"/>
-<polygon points="341.7,1162.0 333.7,1163.1 339.7,1154.2" fill="#e6edf3"/>
-<circle cx="309.1" cy="1139.9" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="309.1" y="1143.9" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
-<line x1="382.2" y1="1173.2" x2="455.7" y2="1173.2" stroke="#e6edf3" stroke-width="4"/>
-<polygon points="461.7,1173.2 455.7,1178.6 455.7,1167.8" fill="#e6edf3"/>
-<circle cx="435.2" cy="1173.2" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="435.2" y="1177.2" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
-<line x1="505.7" y1="1173.2" x2="579.2" y2="1173.2" stroke="#e6edf3" stroke-width="4"/>
-<polygon points="585.2,1173.2 579.2,1178.6 579.2,1167.8" fill="#e6edf3"/>
-<circle cx="558.7" cy="1173.2" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="558.7" y="1177.2" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
-<rect x="212.8" y="1074.6" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
-<text x="234.8" y="1093.6" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
-<text x="234.8" y="1127.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
-<text x="358.2" y="1211.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
-<text x="481.7" y="1211.2" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1 +1</text>
-<text x="605.2" y="1211.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
-<rect x="40" y="1265.2" width="760" height="282" rx="10" fill="#111821" stroke="#2a3642"/>
-<text x="60" y="1293.2" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The pit exit onto lane 1 never credits</text>
-<text x="60" y="1311.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Landing on forwardIndex 6 is not a wrap.</text>
-<polyline points="245.9,1475.2 368.9,1464.9" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
-<polyline points="238.9,1391.9 361.9,1381.6 485.0,1371.2 601.1,1391.9" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
-<circle cx="245.9" cy="1475.2" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="245.9" y="1479.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">23</text>
-<circle cx="368.9" cy="1464.9" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
-<text x="368.9" y="1468.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
-<circle cx="238.9" cy="1391.9" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="238.9" y="1395.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
-<circle cx="361.9" cy="1381.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="361.9" y="1385.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
-<circle cx="485" cy="1371.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="485" y="1375.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
-<circle cx="601.1" cy="1391.9" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
-<text x="601.1" y="1395.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
-<text x="60" y="1343.2" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
-<text x="180" y="1343.2" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
-<line x1="387.6" y1="1449.8" x2="464.8" y2="1387.5" stroke="#e6edf3" stroke-width="4"/>
-<polygon points="469.4,1383.8 468.1,1391.7 461.4,1383.3" fill="#e6edf3"/>
-<circle cx="438.8" cy="1408.5" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="438.8" y="1412.5" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
-<rect x="346.9" y="1449.9" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
-<text x="368.9" y="1468.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
-<text x="368.9" y="1502.9" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
-<text x="485" y="1409.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
+<line x1="444.7000000000001" y1="778.0000000000003" x2="444.7000000000001" y2="1005.2000000000005" stroke="#ffe066" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="444.7" y="772" fill="#ffe066" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">start line</text>
+<line x1="345.2" y1="891.6" x2="394.0" y2="891.6" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="400.0,891.6 394.0,897.0 394.0,886.2" fill="#e6edf3"/>
+<circle cx="385.8" cy="891.6" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="385.8" y="895.6" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<line x1="444.0" y1="891.6" x2="492.8" y2="891.6" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="498.8,891.6 492.8,897.0 492.8,886.2" fill="#e6edf3"/>
+<circle cx="484.6" cy="891.6" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="484.6" y="895.6" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
+<rect x="299.2" y="876.6" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="321.2" y="895.6" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="321.2" y="929.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
+<text x="518.8" y="929.6" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1 +1</text>
+<rect x="40" y="1067.2" width="760" height="345.2" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="1095.2" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">A box before the line: the stop does not credit, pulling out over the line does</text>
+<text x="60" y="1113.2" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Car 2 on the small oval, whose boxes 1 to 3 stand before the line.</text>
+<polyline points="222.4,1256.8 321.2,1256.8 420.0,1256.8 518.8,1256.8 617.6,1256.8" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="222.4,1173.2 345.9,1173.2 469.4,1173.2 592.9,1173.2" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="222.4" cy="1256.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="222.4" y="1260.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
+<rect x="198.4" y="1320.4" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="222.4" y="1374.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 1</text>
+<circle cx="321.2" cy="1256.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="321.2" y="1260.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
+<rect x="297.2" y="1320.4" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="321.2" y="1374.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 2</text>
+<circle cx="420" cy="1256.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="420" y="1260.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<rect x="396.0" y="1320.4" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="420" y="1374.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 3</text>
+<circle cx="518.8" cy="1256.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="518.8" y="1260.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
+<rect x="494.8" y="1320.4" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="518.8" y="1374.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 4</text>
+<circle cx="617.6" cy="1256.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="617.6" y="1260.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+<rect x="593.6" y="1320.4" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="617.6" y="1374.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 5</text>
+<circle cx="222.4" cy="1173.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="222.4" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">26</text>
+<circle cx="345.9" cy="1173.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="345.9" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
+<circle cx="469.4" cy="1173.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="469.4" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
+<circle cx="592.9" cy="1173.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="592.9" y="1177.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<text x="60" y="1145.2" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
+<text x="180" y="1145.2" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
+<line x1="444.7000000000001" y1="1143.2000000000005" x2="444.7000000000001" y2="1370.4000000000005" stroke="#ffe066" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="444.7" y="1137.2" fill="#ffe066" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">start line</text>
+<line x1="240.7" y1="1272.3" x2="301.4" y2="1323.6" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="305.9,1327.5 297.9,1327.7 304.8,1319.5" fill="#e6edf3"/>
+<circle cx="283.4" cy="1308.4" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="283.4" y="1312.4" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<line x1="339.5" y1="1324.9" x2="400.2" y2="1273.6" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="404.7,1269.7 403.6,1277.7 396.7,1269.5" fill="#e6edf3"/>
+<circle cx="382.2" cy="1288.8" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="382.2" y="1292.8" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
+<line x1="444.0" y1="1256.8" x2="492.8" y2="1256.8" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="498.8,1256.8 492.8,1262.2 492.8,1251.4" fill="#e6edf3"/>
+<circle cx="484.6" cy="1256.8" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="484.6" y="1260.8" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
+<rect x="200.4" y="1241.8" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="222.4" y="1260.8" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="222.4" y="1294.8" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
+<text x="321.2" y="1390.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
+<text x="518.8" y="1294.8" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1 +1</text>
+<rect x="40" y="1432.4" width="760" height="345.2" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="1460.4" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">A box past the line: the move into it credits, pulling out does not</text>
+<text x="60" y="1478.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Car 5: one stop is one lap, whichever box is yours.</text>
+<polyline points="160.6,1622.0 259.4,1622.0 358.3,1622.0 457.0,1622.0 555.8,1622.0 654.7,1622.0" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="185.4,1538.4 308.9,1538.4 432.4,1538.4 555.9,1538.4 679.4,1538.4" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="160.6" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="160.6" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
+<rect x="136.6" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="160.6" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 2</text>
+<circle cx="259.5" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="259.5" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<rect x="235.4" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="259.5" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 3</text>
+<circle cx="358.3" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="358.3" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
+<rect x="334.3" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="358.3" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 4</text>
+<circle cx="457.1" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="457.1" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+<rect x="433.0" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="457.1" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 5</text>
+<circle cx="555.8" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="555.8" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">10</text>
+<rect x="531.8" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="555.8" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 6</text>
+<circle cx="654.7" cy="1622" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="654.7" y="1626" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">11</text>
+<rect x="630.7" y="1685.6" width="48.0" height="40.0" rx="4" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="654.7" y="1739.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">box 7</text>
+<circle cx="185.4" cy="1538.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="185.4" y="1542.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">27</text>
+<circle cx="308.9" cy="1538.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="308.9" y="1542.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">0</text>
+<circle cx="432.4" cy="1538.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="432.4" y="1542.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<circle cx="555.9" cy="1538.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="555.9" y="1542.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
+<circle cx="679.4" cy="1538.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="679.4" y="1542.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
+<text x="60" y="1510.4" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
+<text x="180" y="1510.4" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
+<line x1="284.1500000000001" y1="1508.4000000000005" x2="284.1500000000001" y2="1735.6000000000006" stroke="#ffe066" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="284.2" y="1502.4" fill="#ffe066" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">start line</text>
+<line x1="283.4" y1="1622.0" x2="332.3" y2="1622.0" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="338.3,1622.0 332.3,1627.4 332.3,1616.6" fill="#e6edf3"/>
+<circle cx="324.1" cy="1622" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="324.1" y="1626" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<line x1="376.6" y1="1637.5" x2="437.2" y2="1688.8" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="441.8,1692.7 433.7,1692.9 440.7,1684.7" fill="#e6edf3"/>
+<circle cx="419.3" cy="1673.6" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="419.3" y="1677.6" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
+<line x1="475.4" y1="1690.1" x2="536.0" y2="1638.8" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="540.6,1634.9 539.5,1642.9 532.5,1634.7" fill="#e6edf3"/>
+<circle cx="518.1" cy="1654" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="518.1" y="1658" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
+<line x1="579.8" y1="1622.0" x2="628.7" y2="1622.0" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="634.7,1622.0 628.7,1627.4 628.7,1616.6" fill="#e6edf3"/>
+<circle cx="620.5" cy="1622" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="620.5" y="1626" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
+<rect x="237.5" y="1607" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="259.5" y="1626" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="259.5" y="1660" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 0</text>
+<text x="457.1" y="1755.6" fill="#5fd38a" font-size="11" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1 +1</text>
+<text x="654.7" y="1660" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
+<rect x="40" y="1797.6" width="760" height="274.2" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="1825.6" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The pit exit onto lane 1 never credits</text>
+<text x="60" y="1843.6" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The lap was counted in the pit lane.</text>
+<polyline points="274.5,1999.8 348.0,1986.9" fill="none" stroke="#9aa7b3" stroke-width="2" opacity="0.3"/>
+<polyline points="238.9,1924.3 355.0,1903.6 478.1,1914.0 601.1,1924.3" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="274.5" cy="1999.8" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="274.5" y="2003.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">20</text>
+<circle cx="348" cy="1986.9" r="20" fill="#0b0f14" stroke="#9aa7b3" stroke-width="1.5"/>
+<text x="348" y="1990.9" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">21</text>
+<circle cx="238.9" cy="1924.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="238.9" y="1928.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">11</text>
+<circle cx="355" cy="1903.6" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="355" y="1907.6" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">12</text>
+<circle cx="478.1" cy="1914" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="478.1" y="1918" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">13</text>
+<circle cx="601.1" cy="1924.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="601.1" y="1928.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">14</text>
+<text x="60" y="1875.6" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
+<text x="180" y="1875.6" fill="#9aa7b3" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pit lane</text>
+<line x1="368.9" y1="1975.2" x2="455.4" y2="1926.7" stroke="#e6edf3" stroke-width="4"/>
+<polygon points="460.6,1923.7 458.0,1931.4 452.8,1922.0" fill="#e6edf3"/>
+<circle cx="426.3" cy="1943" r="10" fill="#0b0f14" stroke="#e6edf3" stroke-width="2"/><text x="426.3" y="1947" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<rect x="326" y="1971.9" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="348" y="1990.9" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<text x="348" y="2024.9" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
+<text x="478.1" y="1952" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">laps 1</text>
 </svg>

@@ -47,7 +47,7 @@ For each candidate move `m`:
 2. Simulate post-move state:
    - Updated `cellId`
    - Updated `tire` / `fuel`
-   - Updated pit state (`pitServiced`, `pitExitBoost`, etc.)
+   - Updated pit state (`pitServiced`, etc.)
 3. Compute next-turn legal targets from simulated state.
 4. Compute best next-turn score `S_next(m)` from those targets.
 5. Final score:

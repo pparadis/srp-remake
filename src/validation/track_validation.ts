@@ -1,5 +1,6 @@
 import type { TrackData } from '../game/types/track';
-import { MAIN_LANES, PIT_LANE } from '../game/constants';
+import { MAIN_LANES, PIT_LANE, PIT_SPEED } from '../game/constants';
+import { MAX_CARS } from '../game/race/limits';
 import { must } from '../game/must';
 
 /** The closest two cells may be (the lanes are 24 apart on the bundled tracks). */
@@ -18,6 +19,8 @@ export function validateTrack(track: TrackData): string[] {
     const laneArr = byLane.get(cell.laneIndex) ?? [];
     laneArr.push(cell);
     byLane.set(cell.laneIndex, laneArr);
+    // pit cells carry the zone beside them, which two of them may share
+    if (cell.laneIndex === PIT_LANE) continue;
     const key = `${cell.zoneIndex}:${cell.laneIndex}`;
     if (byZoneLane.has(key)) errors.push(`duplicate zone/lane pair: ${key}`);
     byZoneLane.set(key, cell);
@@ -134,35 +137,62 @@ export function validateTrack(track: TrackData): string[] {
     }
   }
 
-  // Pit lane chain check (no branches, linear sequence).
-  const pitCells = (byLane.get(PIT_LANE) ?? []).map((c) => c.id);
-  const pitSet = new Set(pitCells);
-  for (const id of pitCells) {
-    const cell = byId.get(id);
-    const pitNext = (cell?.next ?? []).filter((n) => pitSet.has(n));
-    if (pitNext.length > 1) errors.push(`pit cell ${id} has multiple pit next links`);
+  // The driving lane of the pits: one chain from PIT_ENTRY to PIT_EXIT, forwardIndex rising by one.
+  const pitCells = byLane.get(PIT_LANE) ?? [];
+  const isBox = (c: (typeof cells)[number]) => (c.tags ?? []).includes('PIT_BOX');
+  const driving = new Set(pitCells.filter((c) => !isBox(c)).map((c) => c.id));
+  for (const id of driving) {
+    const ahead = (byId.get(id)?.next ?? []).filter((n) => driving.has(n));
+    if (ahead.length > 1) errors.push(`pit cell ${id} has multiple pit next links`);
   }
-
-  // Pit lane length and connectivity (entry -> exit).
   if (pitEntry.length === 1 && pitExit.length === 1) {
-    const entryId = must(pitEntry[0], 'pit entry').id;
     const exitId = must(pitExit[0], 'pit exit').id;
     const visited = new Set<string>();
-    let current = entryId;
-    let steps = 0;
-    while (!visited.has(current) && pitSet.has(current)) {
+    let current = must(pitEntry[0], 'pit entry').id;
+    while (!visited.has(current) && driving.has(current)) {
+      const cell = must(byId.get(current), 'pit cell');
+      if (cell.forwardIndex !== visited.size) {
+        errors.push(
+          `pit forwardIndex on ${current}: expected ${visited.size}, got ${cell.forwardIndex}`
+        );
+      }
       visited.add(current);
-      steps += 1;
-      if (current === exitId) break;
-      const cell = byId.get(current);
-      const nextPit = (cell?.next ?? []).find((n) => pitSet.has(n));
-      if (!nextPit) break;
-      current = nextPit;
+      const ahead = cell.next.find((n) => driving.has(n));
+      if (current === exitId || !ahead) break;
+      current = ahead;
     }
     if (current !== exitId) {
       errors.push('pit chain does not reach PIT_EXIT from PIT_ENTRY');
-    } else if (steps !== pitCells.length) {
-      errors.push(`pit lane length mismatch: chain has ${steps}, pit lane has ${pitCells.length}`);
+    } else if (visited.size !== driving.size) {
+      errors.push(
+        `pit lane length mismatch: chain has ${visited.size}, pit lane has ${driving.size}`
+      );
+    } else if ((visited.size - 1) % PIT_SPEED !== 1) {
+      // steps from the entry to a box and from the box to the exit, each rounded up to whole turns
+      errors.push(
+        `pit lane of ${visited.size} cells: with a limit of ${PIT_SPEED} the boxes do not cost the same turns`
+      );
+    }
+  }
+
+  // One box per car (#332): entered from the cell before it, left onto the cell in front of the next one.
+  const boxes = pitCells.filter(isBox);
+  const numbers = boxes.map((c) => c.box ?? 0).sort((a, b) => a - b);
+  if (numbers.length !== MAX_CARS || numbers.some((n, i) => n !== i + 1)) {
+    errors.push(`expected boxes 1 to ${MAX_CARS}, got ${numbers.join(', ')}`);
+  }
+  for (const box of boxes) {
+    const into = cells.filter((c) => c.next.includes(box.id));
+    const out = box.next.map((id) => byId.get(id));
+    if (
+      into.length !== 1 ||
+      out.length !== 1 ||
+      !driving.has(into[0]?.id ?? '') ||
+      !driving.has(out[0]?.id ?? '') ||
+      into[0]?.forwardIndex !== box.forwardIndex - 1 ||
+      out[0]?.forwardIndex !== box.forwardIndex + 1
+    ) {
+      errors.push(`box ${box.id} is not entered and left diagonally forward`);
     }
   }
 
