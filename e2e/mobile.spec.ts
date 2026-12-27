@@ -1,5 +1,12 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { collectErrors, playMyTurn, quickRace, setLobbySettings, startRace } from './support/game';
+import {
+  collectErrors,
+  playMyTurn,
+  quickRace,
+  setLobbySettings,
+  startRace,
+  waitForRace
+} from './support/game';
 
 // A phone: touch, mobile viewport, landscape. Layout and pixels need a real browser (issue #49).
 const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13 landscape'];
@@ -146,6 +153,7 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
   const at: Record<number, string> = { 1: 'Z05_L1_00', 2: 'Z07_L1_00', 3: 'Z20_L3_00' };
   const position = {
     ...snap,
+    raceLaps: 3,
     activeCarId: 1,
     cars: snap.cars.map((car) => ({
       ...car,
@@ -154,9 +162,7 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
     }))
   };
   await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
-  await tid(page, 'home-quick').click();
-  await setLobbySettings(page, { bots: 2, laps: 3 });
-  await startRace(page);
+  await waitForRace(page); // a position link opens straight in the race
 
   // the cars are drawn where the position puts them, not on the grid
   const token = await page.evaluate(() => window.__srp!.tokenScreenPos(1));
@@ -197,9 +203,7 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
     }))
   };
   await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(once)))}`);
-  await tid(page, 'home-quick').click();
-  await setLobbySettings(page, { bots: 2, laps: 3 });
-  await startRace(page);
+  await waitForRace(page); // a position link opens straight in the race
   await expect(tid(page, 'hud-draft-short')).toHaveText('» DRAFT 1/2');
   await expect(tid(page, 'hud-draft')).not.toHaveClass(/is-ready/);
   const once2 = await page.evaluate(() =>
