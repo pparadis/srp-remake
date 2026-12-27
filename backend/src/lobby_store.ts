@@ -13,7 +13,7 @@ import { logAction, startRaceLog, type RaceLog } from '../../src/game/race/race_
 import { must } from '../../src/game/must';
 import { MAX_SEED, normalizeSeed } from '../../src/game/systems/bot_style';
 import type { BotPolicy } from '../../src/game/systems/bot_system';
-import { MAX_RACE_LAPS } from '../../src/game/race/limits';
+import { MAX_CARS, MAX_RACE_LAPS } from '../../src/game/race/limits';
 import { finishOrder } from '../../src/game/systems/race_recap';
 import {
   forfeitUnfinished,
@@ -73,15 +73,15 @@ function normalizeSettings(
       `Unknown trackId "${trackId}" (available: ${knownTrackIds().join(', ')}).`
     );
   }
-  let humanCars = clampInt(input?.humanCars ?? base.humanCars, 0, 11);
-  let botCars = clampInt(input?.botCars ?? base.botCars, 0, 11);
+  let humanCars = clampInt(input?.humanCars ?? base.humanCars, 0, MAX_CARS);
+  let botCars = clampInt(input?.botCars ?? base.botCars, 0, MAX_CARS);
 
   if (humanCars + botCars === 0) {
     humanCars = 1;
     botCars = 0;
   }
 
-  let totalCars = clampInt(input?.totalCars ?? humanCars + botCars, 1, 11);
+  let totalCars = clampInt(input?.totalCars ?? humanCars + botCars, 1, MAX_CARS);
   humanCars = Math.min(humanCars, totalCars);
   botCars = Math.min(botCars, totalCars - humanCars);
   totalCars = humanCars + botCars;

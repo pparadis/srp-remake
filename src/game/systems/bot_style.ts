@@ -59,7 +59,7 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   // (measured: Hard with a seeded quirky style lost its edge over Normal; with an inner lane of 0.6 it only ties it,
   // #148).
   adaptive: { ...BASE, key: 'adaptive', label: 'Adaptive', shareWeight: 0, innerLane: 0.9 },
-  // front-loads the cycle (9-9-9-9-4), takes tire risks, will pass when it is cheap
+  // front-loads the cycle (8-8-8-8-3 on hard tires), takes tire risks, will pass when it is cheap
   pusher: {
     ...BASE,
     key: 'pusher',
@@ -72,7 +72,7 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     paceWeight: 12,
     paceReserve: -0.06
   },
-  // even spend (8-8-8-8-8: the share weight outweighs a cell of progress), inner lane, few lane changes
+  // even spend (7 a move on hard tires: the share weight outweighs a cell of progress), inner lane, few lane changes
   steady: {
     ...BASE,
     key: 'steady',

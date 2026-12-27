@@ -9,6 +9,7 @@ import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
 import { lapAhead, rankPosition } from '../systems/track_index';
 import { playBenchRace, runBench } from './bot_bench';
+import { MAX_CARS } from './limits';
 import {
   applyAction,
   canSkipTurn,
@@ -242,6 +243,43 @@ describe.each([
     );
     expect(long.pitStops / long.races, 'pit stops per race').toBeGreaterThanOrEqual(1);
   }, 30_000); // four 12-lap races: about 1.3 s plain, over 5 s with coverage on
+});
+
+// #340: both squeezes need a full, long race: none came up in 11-car races of 5 laps or in the 3-lap ones above. Small oval,
+// 11 Normal bots, 25 laps.
+describe('squeezes come up in long races of a full field', () => {
+  let onTrack = 0;
+  let pitExit = 0;
+  const seeds = 24;
+  for (let seed = 1; seed <= seeds; seed += 1) {
+    const state = createRace(
+      ctx,
+      Array.from({ length: MAX_CARS }, (_slot, i) => ({ isBot: true, ownerId: `B${i}` })),
+      25,
+      seed
+    );
+    for (let turn = 0; turn < 600 * MAX_CARS && state.winnerCarId === null; turn += 1) {
+      const car = getActiveCar(state);
+      const { action, targets } = decideBotAction(ctx, state, 'normal');
+      if (action.type === 'move' && targets.get(action.targetCellId)?.squeezePassed) {
+        if (ctx.cellMap.get(car.cellId)!.laneIndex === 0) pitExit += 1;
+        else onTrack += 1;
+      }
+      if (!applyAction(ctx, state, action).ok) throw new Error('bot action refused');
+    }
+  }
+
+  // Measured 71 and 12: low floors, they only have to notice that a squeeze stopped happening.
+  it('a boxed-in car squeezes past on the track [squeeze]', () => {
+    console.log(
+      `squeezes over ${seeds} 25-lap races: ${onTrack} on the track, ${pitExit} at the pit exit`
+    );
+    expect(onTrack, 'squeezes on the track').toBeGreaterThanOrEqual(10);
+  });
+
+  it('a car squeezes out of a blocked pit exit [pit-exit-squeeze]', () => {
+    expect(pitExit, 'squeezes out of the pit exit').toBeGreaterThanOrEqual(1);
+  });
 });
 
 // #148: tire and fuel have to matter at any race length. Bot-only races again, the lineup a field would be

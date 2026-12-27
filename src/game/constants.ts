@@ -50,8 +50,9 @@ export const SETUP_LIMITS = {
   psi: { min: 15, max: 35 }
 } as const;
 /**
- * Reference 5-move cycle used to size the cycle budget (Medium wing, hard compound).
- * `moves` and `budget` are the denominator for per-cycle distance planning in `bot_plan.ts`.
+ * The move cycle: `moves` turns share one budget of move points.
+ * A car's own budget comes from its tires, wing and tank (`cycleBudget` in `resource_system.ts`); no car has exactly
+ * `budget`, which is only the default for callers that name none (`getRemainingBudget`, the sandbox).
  */
 export const MOVE_CYCLE = { moves: 5, budget: 40 } as const;
 /**
@@ -113,7 +114,7 @@ export const NORMAL_MOVE_POINTS = 8;
 export const LANE_TIRE_INNER = 1.05;
 /** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (`lane_trade_off.ts`). */
 export const LANE_PAYBACK = 0.8;
-/** Fuel load above which the cycle budget is penalised by one cell (simulates the grip cost of a heavy tank). */
+/** Fuel load above which the cycle budget loses one move point (simulates the grip cost of a heavy tank). */
 export const HEAVY_FUEL = 70;
 /** Minimum selectable fuel load at setup (pit modal lower bound). */
 export const FUEL_LOAD_MIN = 40;
@@ -125,7 +126,7 @@ export const FUEL_LOAD_STEP = 5;
  * A car ends a move in the slipstream when it lands within `DRAFT_RANGE` cells directly
  * behind another car in its lane. While drafting, the next move applies `DRAFT_FUEL_FACTOR`
  * and `DRAFT_TIRE_FACTOR` to wear. After `DRAFT_SLINGSHOT_TURNS` consecutive drafted moves
- * the car earns a free lane-change past the leader (no +1 surcharge).
+ * a lane change skips its +1 move point surcharge (the slingshot), whether the car it followed is still there or not.
  */
 export const DRAFT_RANGE = 2;
 /** Fuel wear multiplier while in a tow (< 1 = cheaper). */
