@@ -35,6 +35,7 @@ import { PERSONALITIES, personalityOf, type PersonalityKey } from '../systems/bo
 import { finishOrder } from '../systems/race_recap';
 import {
   applyAction,
+  canSkipTurn,
   computeTargets,
   createRace,
   createRaceContext,
@@ -348,12 +349,12 @@ export class RaceSession {
     );
   }
 
-  /** Skip is only for a car with no move at all. */
+  /** Skip is only for a car with no move, or with the pit entry as its only one (#338). */
   canSkip(): boolean {
     return (
       !this.finished &&
       !this.editing &&
-      this.validTargets.size === 0 &&
+      canSkipTurn(this.ctx, this.activeCar, this.validTargets) &&
       this.activeCar.state === 'ACTIVE' &&
       this.canControlActiveCar()
     );
@@ -941,6 +942,7 @@ export class RaceSession {
       cars: ordered.map((car) => this.hudCar(car)),
       ...(this.sandbox ? { sandbox: this.editing ? ('edit' as const) : ('play' as const) } : {}),
       boxedIn: [...this.validTargets.values()].some((t) => t.squeezePassed !== undefined),
+      pitOrSkip: this.validTargets.size > 0 && this.canSkip(),
       pitExitBlocked: this.cellMap.get(this.activeCar.cellId)?.tags?.includes('PIT_EXIT') ?? false,
       hover:
         hoverCell && target && view.showCarsAndMoves

@@ -1558,7 +1558,7 @@ export class RaceScene extends Phaser.Scene {
       this.addLog('Not your turn/car.');
       return;
     }
-    if (this.validTargets.size !== 0 || this.activeCar.state !== 'ACTIVE') return;
+    if (!this.session.canSkip()) return;
     this.applyLocalAction({ type: 'skip' });
   }
 

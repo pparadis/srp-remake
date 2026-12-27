@@ -11,6 +11,7 @@ import { lapAhead, rankPosition } from '../systems/track_index';
 import { playBenchRace, runBench } from './bot_bench';
 import {
   applyAction,
+  canSkipTurn,
   computeTargets,
   createRace,
   createRaceContext,
@@ -40,6 +41,8 @@ interface Reach {
   endedTucked: number;
   slingshots: number;
   squeezes: number;
+  /** turns on the track with the pit entry as the only move, when a player may skip (#338) */
+  pitOrSkips: number;
   /** a same-lane pass round a blocker, or a zig-zag: a route with 2 or more lane changes */
   multiLaneChange: number;
   laneChanges: number;
@@ -76,6 +79,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     endedTucked: 0,
     slingshots: 0,
     squeezes: 0,
+    pitOrSkips: 0,
     multiLaneChange: 0,
     laneChanges: 0,
     passesTwoOrMore: 0,
@@ -115,6 +119,8 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
         ) {
           reach.pitDriveThroughs += 1;
         }
+        const targets = computeTargets(ctx, state, car);
+        if (targets.size > 0 && canSkipTurn(ctx, car, targets)) reach.pitOrSkips += 1;
         const towBefore = (car.draftTurns ?? 0) >= 1;
         const result = applyAction(ctx, state, action);
         if (!result.ok) {
@@ -189,7 +195,7 @@ describe.each([
     console.log(
       `${name}: reach over ${reach.races} races, ${reach.moves} moves: ` +
         `in tow ${pct(reach.inTow, reach.moves).toFixed(1)}%, ended tucked ${pct(reach.endedTucked, reach.moves).toFixed(1)}%, ` +
-        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race, squeezes ${reach.squeezes}, ` +
+        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race, squeezes ${reach.squeezes}, pit entry or skip ${reach.pitOrSkips}, ` +
         `multi lane change ${reach.multiLaneChange}, passes 2+ cars ${reach.passesTwoOrMore}, lane changes ${pct(reach.laneChanges, reach.moves).toFixed(1)}%, ` +
         `pit stops ${(reach.pitStops / reach.races).toFixed(1)}/race`
     );

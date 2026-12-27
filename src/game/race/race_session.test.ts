@@ -357,6 +357,23 @@ describe('RaceSession: solo', () => {
     expect(hud(session).boxedIn).toBe(false);
   });
 
+  it('a blocked car whose only move is the pit entry may skip, and the HUD says so (#338)', () => {
+    const session = solo();
+    expect(hud(session).pitOrSkip).toBe(false);
+    ['Z27_L1_00', 'Z28_L1_00', 'Z29_L2_00'].forEach((cellId, i) => {
+      session.cars[i]!.cellId = cellId;
+    });
+    const car = session.activeCar;
+    car.moveCycle.spent = [rulesFor(session).cycleBudget(car) - 3, 0, 0, 0, 0];
+    car.moveCycle.index = 1;
+    session.recomputeTargets();
+    expect([...session.validTargets.keys()]).toEqual(['Z28_L0_00']);
+    expect(session.canSkip()).toBe(true);
+    expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: true });
+    expect(session.applyLocal({ type: 'skip' })).toBe(true);
+    expect(car.cellId).toBe('Z27_L1_00');
+  });
+
   it('the F overlay adds the cell debug text', () => {
     const session = solo();
     session.recomputeTargets();
