@@ -6,6 +6,7 @@ import {
   HEAVY_FUEL,
   INNER_MAIN_LANE,
   OUTER_MAIN_LANE,
+  PIT_LANE,
   type Compound
 } from '../constants';
 import { must } from '../must';
@@ -944,6 +945,10 @@ export class RaceSession {
       ...(this.sandbox ? { sandbox: this.editing ? ('edit' as const) : ('play' as const) } : {}),
       boxedIn: [...this.validTargets.values()].some((t) => t.squeezePassed !== undefined),
       pitOrSkip: this.validTargets.size > 0 && this.canSkip(),
+      pitLaneBlocked:
+        this.validTargets.size === 0 &&
+        this.activeCar.state === 'ACTIVE' &&
+        this.cellMap.get(this.activeCar.cellId)?.laneIndex === PIT_LANE,
       pitExitBlocked: this.cellMap.get(this.activeCar.cellId)?.tags?.includes('PIT_EXIT') ?? false,
       hover:
         hoverCell && target && view.showCarsAndMoves

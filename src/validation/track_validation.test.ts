@@ -117,7 +117,7 @@ describe('trackValidation', () => {
     {
       name: 'forward index outside spine range',
       mutate: (copy: TrackData) => {
-        getCell(copy, 'Z02_L0_00').forwardIndex = 999;
+        getCell(copy, 'PIT_09').forwardIndex = 999;
       },
       expected: 'forwardIndex 999 out of spine range'
     },
@@ -145,7 +145,7 @@ describe('trackValidation', () => {
     {
       name: 'pit line in a main lane',
       mutate: (copy: TrackData) => {
-        getCell(copy, 'Z01_L0_00').laneIndex = 1;
+        getCell(copy, 'PIT_08').laneIndex = 1;
       },
       expected: 'PIT_LINE must be in lane 0'
     },
@@ -153,7 +153,7 @@ describe('trackValidation', () => {
       name: 'pit line on the pit entry',
       mutate: (copy: TrackData) => {
         removeTag(copy, 'PIT_LINE');
-        getCell(copy, 'Z28_L0_00').tags = ['PIT_ENTRY', 'PIT_LINE'];
+        getCell(copy, 'PIT_00').tags = ['PIT_ENTRY', 'PIT_LINE'];
       },
       expected: 'PIT_LINE cannot be the PIT_ENTRY cell'
     },
@@ -194,23 +194,54 @@ describe('trackValidation', () => {
     {
       name: 'pit lane branching',
       mutate: (copy: TrackData) => {
-        getCell(copy, 'Z02_L0_00').next = ['Z03_L0_00', 'Z04_L0_00'];
+        getCell(copy, 'PIT_02').next = ['PIT_03', 'PIT_04'];
       },
       expected: 'has multiple pit next links'
     },
     {
       name: 'pit chain disconnected from exit',
       mutate: (copy: TrackData) => {
-        getCell(copy, 'Z03_L0_00').next = ['Z07_L1_00'];
+        getCell(copy, 'PIT_03').next = ['Z14_L1_00'];
       },
       expected: 'pit chain does not reach PIT_EXIT from PIT_ENTRY'
     },
     {
       name: 'pit chain length mismatch',
       mutate: (copy: TrackData) => {
-        getCell(copy, 'Z03_L0_00').next = ['Z05_L0_00'];
+        getCell(copy, 'PIT_02').next = ['PIT_04'];
       },
       expected: 'pit lane length mismatch'
+    },
+    {
+      name: 'a pit box missing',
+      mutate: (copy: TrackData) => {
+        copy.cells = copy.cells.filter((c) => c.box !== 11);
+        getCell(copy, 'PIT_14').next = ['PIT_15'];
+      },
+      expected: 'expected boxes 1 to 11'
+    },
+    {
+      name: 'a pit box left onto the cell beside it',
+      mutate: (copy: TrackData) => {
+        getCell(copy, 'BOX_06').next = ['PIT_10'];
+      },
+      expected: 'box BOX_06 is not entered and left diagonally forward'
+    },
+    {
+      name: 'a pit lane one cell longer: the boxes would not cost the same',
+      mutate: (copy: TrackData) => {
+        const exit = getCell(copy, 'PIT_21');
+        delete exit.tags;
+        copy.cells.push({
+          ...exit,
+          id: 'PIT_22',
+          forwardIndex: 22,
+          tags: ['PIT_EXIT'],
+          pos: { x: 400, y: 250 }
+        });
+        exit.next = ['PIT_22'];
+      },
+      expected: 'the boxes do not cost the same turns'
     },
     {
       name: 'invalid lane change skipping an adjacent lane',

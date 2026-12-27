@@ -122,7 +122,6 @@ interface SnapshotCar {
   tire: number;
   fuel: number;
   pitTurnsRemaining: number;
-  pitExitBoost: boolean;
   pitServiced: boolean;
   setup: Car['setup'];
   budgetLeft?: number;
@@ -189,7 +188,6 @@ export function restorePosition(
       tire: sc.tire,
       fuel: sc.fuel,
       pitTurnsRemaining: sc.pitTurnsRemaining,
-      pitExitBoost: sc.pitExitBoost,
       pitServiced: sc.pitServiced,
       setup,
       ...(sc.draftTurns !== undefined ? { draftTurns: sc.draftTurns } : {}),

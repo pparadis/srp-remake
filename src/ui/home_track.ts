@@ -33,9 +33,9 @@ function pathData(pts: Point[], closed: boolean): string {
   return `M ${pts.map((p) => `${p.x} ${p.y}`).join(' L ')}${closed ? ' Z' : ''}`;
 }
 
-/** The lane's cells in driving order. */
+/** The lane's cells in driving order (the pit lane: its driving lane, without the boxes). */
 export function laneCells(data: TrackData, laneIndex: number): TrackCell[] {
-  return data.cells.filter((c) => c.laneIndex === laneIndex).sort(byForward);
+  return data.cells.filter((c) => c.laneIndex === laneIndex && c.box === undefined).sort(byForward);
 }
 
 /**
@@ -137,10 +137,26 @@ export function renderHomeTrack(
     }
   }
 
-  // Start line across every lane (the pit lane too) in the start/finish zone.
+  // The pit boxes, a row of small bays beside the pit lane.
+  for (const box of data.cells.filter((c) => c.box !== undefined)) {
+    lanes.append(
+      svgEl('rect', {
+        class: 'home-box',
+        x: box.pos.x - 23,
+        y: box.pos.y - 12,
+        width: 46,
+        height: 24,
+        rx: 3
+      })
+    );
+  }
+
+  // Start line across the main lanes in the start/finish zone.
   const start = data.cells.find((c) => c.tags?.includes('START_FINISH'));
   if (start) {
-    const zone = data.cells.filter((c) => c.zoneIndex === start.zoneIndex);
+    const zone = data.cells.filter(
+      (c) => c.zoneIndex === start.zoneIndex && c.laneIndex !== PIT_LANE
+    );
     const zy = zone.map((c) => c.pos.y);
     const zx = zone.map((c) => c.pos.x);
     lanes.append(

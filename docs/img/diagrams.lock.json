@@ -3,11 +3,11 @@
   "blockers.png": "1cd33b2e026547",
   "pass-and-return.png": "05b8b7b3c0bc3e",
   "squeeze.png": "0b736e6ce00aa2",
-  "pit-exit-squeeze.png": "10407d60297a9f",
-  "pit-entry.png": "1dbfa420483b70",
-  "pit-lane.png": "064d4ea1990679",
-  "pit-lane-passing.png": "1b4241bdf8e207",
-  "laps.png": "06c94aa681779c",
+  "pit-exit-squeeze.png": "10d1f1976568b4",
+  "pit-entry.png": "078e735e9e73e4",
+  "pit-lane.png": "15aac705e1cedb",
+  "pit-lane-blocked.png": "0e3feea56d8522",
+  "laps.png": "1336973ed94217",
   "drafting.png": "1badde7900b34b",
   "move-size.png": "1499264f867027"
 }

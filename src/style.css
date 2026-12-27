@@ -1377,6 +1377,13 @@ body[data-screen='home'] #screen-home {
   stroke-dasharray: 10 8;
 }
 
+#screen-home .home-box {
+  fill: none;
+  stroke: #b87cff;
+  stroke-width: 2;
+  opacity: 0.7;
+}
+
 #screen-home .home-start {
   stroke: #e6eef6;
   stroke-width: 4;

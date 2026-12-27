@@ -1,5 +1,6 @@
-// Diagrams: the pit rules (docs/movement-spec.md, "Pit Rules"): where you may enter, how far you move in the pit lane,
-// the jump to a box, and the exit. Each cell the rule is about shows what `computeTargets` offers there, or a cross.
+// Diagrams: the pit rules (docs/movement-spec.md, "Pit Rules"): where you may enter, driving up to the speed limit into
+// your own box and out of it, the exit, and a car in the way. Each cell the rule is about shows what `computeTargets`
+// offers there, or a cross.
 import type { RaceContext } from '../../src/game/race/race_engine';
 import type { TrackCell } from '../../src/game/types/track';
 import { drawStrip, type StripSpec } from './strip';
@@ -13,84 +14,103 @@ function pitAhead(c: TrackCell, s: TrackCell): boolean {
   return pitCell(c) && c.forwardIndex > s.forwardIndex;
 }
 const SIDE = 'The pit lane has its own forwardIndex scale: its dots do not compare with lane 1.';
+const FREE = 'Each cell shows the move points the engine asks (0 inside the pit lane), or a cross.';
 
 export const PIT_ENTRY_PANELS: StripSpec[] = [
   {
-    title: 'Entry: from lane 1, in the zone before the entry',
-    note: 'Z28_L0_00 is the PIT_ENTRY cell.',
-    start: 'Z27_L1_00',
+    title: 'Entry: from lane 1, on the cell before the entry',
+    note: 'The dot 0 of the pit lane is the PIT_ENTRY cell. It ends your move.',
+    start: 'Z20_L1_00',
     cars: [],
-    zones: [26, 27, 28, 1],
+    zones: [18, 19, 20, 21, 22],
     lanes: [1, 0],
     mark: pitCell
   },
   {
     title: 'Not from lane 2 (or 3): only lane 1 leads into the pit',
     note: 'The entry is a step away, but not from this lane.',
-    start: 'Z27_L2_00',
+    start: 'Z21_L2_00',
     cars: [],
-    zones: [26, 27, 28, 1],
+    zones: [18, 19, 20, 21, 22],
     lanes: [2, 1, 0],
     mark: pitCell
   },
   {
-    title: 'Not from two zones away: the entry is taken at distance 1',
-    note: 'No multi-zone jump into the pit.',
-    start: 'Z26_L1_00',
+    title: 'Not from two cells away: the entry is taken at distance 1',
+    note: 'No longer move ends in the pits.',
+    start: 'Z19_L1_00',
     cars: [],
-    zones: [26, 27, 28, 1],
+    zones: [18, 19, 20, 21, 22],
     lanes: [1, 0],
     mark: pitCell
   }
 ];
 
+const STRAIGHT = [28, 1, 2, 3, 4, 5, 6, 7];
+
 export const PIT_LANE_PANELS: StripSpec[] = [
   {
-    title: 'In the pit lane you move one step',
-    note: 'Z01_L0_00 is the PIT_LINE cell, under the start line.',
-    start: 'Z28_L0_00',
+    title: 'Car 6 comes in: up to 5 cells, into its own box and no further',
+    note: 'A box is entered from the cell before it. The other boxes are never offered.',
+    start: 'PIT_06',
+    carId: 6,
     cars: [],
-    zones: [28, 1, 2, 3, 4, 5],
+    zones: STRAIGHT,
     lanes: [1, 0],
     mark: pitAhead
   },
   {
-    title: 'Next to a PIT_BOX you may target any box ahead',
-    note: 'Z02_L0_00 and Z03_L0_00 are boxes; the cells after them are still one step only.',
-    start: 'Z01_L0_00',
+    title: 'After the service it pulls out onto the cell in front of the next box, and drives on',
+    note: 'Up to 5 cells again, the pull-out included.',
+    start: 'BOX_06',
+    carId: 6,
+    serviced: true,
     cars: [],
-    zones: [28, 1, 2, 3, 4, 5],
+    zones: STRAIGHT,
     lanes: [1, 0],
     mark: pitAhead
   },
   {
     title: 'The exit leads back onto lane 1',
-    note: 'Z06_L0_00 is the PIT_EXIT cell: one step, onto lane 1.',
-    start: 'Z06_L0_00',
+    note: 'The last cell of the pit lane is the PIT_EXIT cell: one step, onto lane 1.',
+    start: 'PIT_21',
     cars: [],
-    zones: [4, 5, 6, 7, 8, 9],
+    zones: [12, 13, 14, 15, 16],
     lanes: [1, 0],
-    mark: (c) => c.zoneIndex > 6
+    mark: (c) => c.laneIndex === 1 && c.zoneIndex > 13
   }
 ];
 
-// Cars in the pit lane pass each other (#249). The jam of the issue: boxes Z02 and the line Z01 taken.
-export const PIT_PASSING_PANELS: StripSpec[] = [
+export const PIT_BLOCKED_PANELS: StripSpec[] = [
   {
-    title: 'From next to a taken box you still reach a free one',
-    note: 'The car in Z02 is in its box: the jump goes past it.',
-    start: 'Z01_L0_00',
-    cars: ['Z02_L0_00'],
-    zones: [28, 1, 2, 3, 4, 5],
+    title: 'A car in front of box 7 blocks car 6 in its box',
+    note: 'Nothing is offered: car 6 skips, and waits a turn.',
+    start: 'BOX_06',
+    carId: 6,
+    serviced: true,
+    cars: ['PIT_11'],
+    zones: STRAIGHT,
     lanes: [1, 0],
     mark: pitAhead
   },
   {
-    title: 'From the entry, the first free pit cell ahead, past the cars between',
-    note: 'Z01_L0_00 and Z02_L0_00 are taken: the move lands on Z03_L0_00 (still one move point).',
-    start: 'Z28_L0_00',
-    cars: ['Z01_L0_00', 'Z02_L0_00'],
-    zones: [28, 1, 2, 3, 4, 5],
+    title: 'A car beside its own box does not',
+    note: 'Car 6 pulls out in front of it.',
+    start: 'BOX_06',
+    carId: 6,
+    serviced: true,
+    cars: ['PIT_10'],
+    zones: STRAIGHT,
+    lanes: [1, 0],
+    mark: pitAhead
+  },
+  {
+    title: 'Coming in, you queue behind the car ahead',
+    note: 'You never drive through a car in the pit lane.',
+    start: 'PIT_06',
+    carId: 6,
+    cars: ['PIT_09'],
+    zones: STRAIGHT,
     lanes: [1, 0],
     mark: pitAhead
   }
@@ -111,26 +131,16 @@ function stack(ctx: RaceContext, title: string, intro: string[], panels: StripSp
 export function pitEntrySvg(ctx: RaceContext) {
   return stack(
     ctx,
-    'Pit entry: from lane 1, one zone before',
+    'Pit entry: from lane 1, one cell before',
     ['Each pit cell shows what the engine offers, or a cross.', SIDE],
     PIT_ENTRY_PANELS
   );
 }
 
 export function pitLaneSvg(ctx: RaceContext) {
-  return stack(
-    ctx,
-    'In the pit lane: one step, the box jump, the exit',
-    ['Each cell shows what the engine offers, or a cross.', SIDE],
-    PIT_LANE_PANELS
-  );
+  return stack(ctx, 'In the pit lane: in, out and the exit', [FREE, SIDE], PIT_LANE_PANELS);
 }
 
-export function pitPassingSvg(ctx: RaceContext) {
-  return stack(
-    ctx,
-    'Pit lane passing: a jam cannot block the entry',
-    ['Each cell shows what the engine offers, or a cross.', SIDE],
-    PIT_PASSING_PANELS
-  );
+export function pitBlockedSvg(ctx: RaceContext) {
+  return stack(ctx, 'Blocked in the pit lane', [FREE, SIDE], PIT_BLOCKED_PANELS);
 }

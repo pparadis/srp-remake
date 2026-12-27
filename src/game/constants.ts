@@ -28,6 +28,12 @@ export const REG_SEASON_CARS = 'seasonCars';
 export const PIT_LANE = 0;
 /** Lane indices of the three main racing lanes (inner = 1, middle = 2, outer = 3). */
 export const MAIN_LANES = [1, 2, 3] as const;
+/**
+ * Pit speed limit (#332): the most cells a car drives along the pit lane in one turn. The pit lane of every track is a
+ * multiple of this plus one cells long, so that with a clear lane every box costs the same number of turns
+ * (`validateTrack` checks it).
+ */
+export const PIT_SPEED = 5;
 /** Inner-most main racing lane (closest to pit exit). */
 export const INNER_MAIN_LANE = MAIN_LANES[0];
 /** Middle main racing lane. */

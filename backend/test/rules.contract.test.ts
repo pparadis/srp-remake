@@ -88,7 +88,7 @@ test('malformed turn payloads are a 400, not a server error', async (t) => {
   const target = legalMove(raceState);
   assert.equal(target.type, 'move');
 
-  const noSetup = await submit({ type: 'pit', targetCellId: 'Z02_L0_00' }, 'no-setup');
+  const noSetup = await submit({ type: 'pit', targetCellId: 'BOX_01' }, 'no-setup');
   const noTarget = await submit({ type: 'move' }, 'no-target');
   const badType = await submit({ type: 'teleport', targetCellId: 'Z02_L1_00' }, 'bad-type');
 
@@ -147,9 +147,9 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
     url: `/api/v1/lobbies/${lobbyId}/start`,
     payload: { playerToken: created.playerToken }
   });
-  // Park the host's worn car in the pit lane, one step before the first pit box.
+  // Park the host's worn car in the pit lane, on the cell before its own box (still behind the start line).
   const hostCar = store.getLobby(lobbyId)!.race!.engine.cars[0]!;
-  Object.assign(hostCar, { cellId: 'Z01_L0_00', tire: 20, fuel: 25 });
+  Object.assign(hostCar, { cellId: 'PIT_04', lapCount: -1, tire: 20, fuel: 25 });
   const setup = {
     compound: 'hard',
     psi: { fl: 22, fr: 22, rl: 20, rr: 20 },
@@ -163,7 +163,7 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
         playerToken: created.playerToken,
         clientCommandId,
         revision,
-        action: { type: 'pit', targetCellId: 'Z02_L0_00', setup: payloadSetup }
+        action: { type: 'pit', targetCellId: 'BOX_01', setup: payloadSetup }
       }
     });
 
@@ -178,13 +178,13 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
   const car = lobby.raceState.cars[0]!;
   assert.deepEqual(
     [car.cellId, car.tire, car.fuel, car.pitServiced, car.setup.compound, car.setup.wing],
-    ['Z02_L0_00', 100, 100, true, 'hard', 'medium']
+    ['BOX_01', 100, 100, true, 'hard', 'medium']
   );
   // The stop cost the host a turn, and the bot leads, so it plays first each round: host (pit), bot, then bot again
   // and the host's turn served in the pit, then bot. Without the lost turn the revision would be 3.
   assert.equal(lobby.revision, 4);
   assert.equal(lobby.raceState.activeSeatIndex, 0);
-  assert.deepEqual([car.state, car.pitTurnsRemaining, car.pitExitBoost], ['ACTIVE', 0, true]);
+  assert.deepEqual([car.state, car.pitTurnsRemaining], ['ACTIVE', 0]);
 });
 
 test('reset: only the host may reset, only a naturally finished lobby, and a reset lobby races again', async (t) => {
@@ -401,7 +401,7 @@ test('a pit stop fits fresh tires and refuels to the load, and never takes fuel 
       payload: { playerToken: created.playerToken }
     });
     Object.assign(store.getLobby(lobbyId)!.race!.engine.cars[0]!, {
-      cellId: 'Z01_L0_00',
+      cellId: 'PIT_04',
       tire: 20,
       fuel: fuelBefore
     });
@@ -414,7 +414,7 @@ test('a pit stop fits fresh tires and refuels to the load, and never takes fuel 
         revision: 0,
         action: {
           type: 'pit',
-          targetCellId: 'Z02_L0_00',
+          targetCellId: 'BOX_01',
           setup: { ...MEDIUM_SETUP, fuelLoad: load }
         }
       }

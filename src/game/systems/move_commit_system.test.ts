@@ -20,7 +20,6 @@ function makeCar(): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] }
   };
@@ -201,9 +200,8 @@ describe('applyMove lap counting [lap-counting]', () => {
     expect(car.fuel).toBe(100);
   });
 
-  it('records move spend in cycle and clears pit exit boost', () => {
+  it('records move spend in cycle', () => {
     const car = makeCar();
-    car.pitExitBoost = true;
     const fromCell = makeCell('A', 5);
     const toCell = makeCell('B', 6);
     applyMove(
@@ -215,6 +213,5 @@ describe('applyMove lap counting [lap-counting]', () => {
     );
     expect(car.moveCycle.spent[0]).toBe(3);
     expect(car.moveCycle.index).toBe(1);
-    expect(car.pitExitBoost).toBe(false);
   });
 });

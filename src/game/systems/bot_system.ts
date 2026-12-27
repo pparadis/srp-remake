@@ -390,14 +390,31 @@ export function pickBotMove(
   return { cellId: selected.cellId, info: selected.info };
 }
 
-export function decideBotActionWithTrace(
+/**
+ * In the pit lane every bot and the autopilot drives as far as it may (#332): there is one lane, and a car that dawdles
+ * holds up the ones behind it. Its own box is always the furthest target. Elsewhere `targets` as they are.
+ */
+function pitLaneDrive(
   targets: Map<string, TargetInfo>,
+  cellMap: Map<string, TrackCell>
+): Map<string, TargetInfo> {
+  const entries = [...targets].filter(([id]) => {
+    const cell = cellMap.get(id);
+    return cell?.laneIndex === PIT_LANE && !(cell.tags ?? []).includes('PIT_ENTRY');
+  });
+  if (entries.length === 0) return targets;
+  return new Map([entries.reduce((a, b) => (b[1].distance > a[1].distance ? b : a))]);
+}
+
+export function decideBotActionWithTrace(
+  allTargets: Map<string, TargetInfo>,
   car: Car,
   cellMap: Map<string, TrackCell>,
   resources: ResourceRules,
   policy: BotPolicy = 'normal',
   plan?: BotPlanContext
 ): BotDecisionResult {
+  const targets = pitLaneDrive(allTargets, cellMap);
   // "hard" ranks its candidates with the Normal score; the lookahead lives in raceEngine.
   const trace =
     policy === 'autopilot'

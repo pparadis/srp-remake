@@ -38,7 +38,6 @@ function car(overrides: Partial<Car> = {}): Car {
     setup: { compound: 'soft', psi: { fl: 23, fr: 23, rl: 21, rr: 21 }, wing: 'medium' as const },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
     ...overrides
@@ -47,10 +46,10 @@ function car(overrides: Partial<Car> = {}): Car {
 
 describe('plan context', () => {
   it('finds the one lane-1 cell a stop can start from', () => {
-    expect(plan(5)).toMatchObject({ raceLaps: 5, spineLen: 28, feederFwd: 26 });
-    expect(cellsToFeeder(cell('Z19_L1_00'), plan(5))).toBe(8);
-    expect(cellsToFeeder(cell('Z27_L1_00'), plan(5))).toBe(0);
-    expect(cellsToFeeder(cell('Z28_L1_00'), plan(5))).toBe(27);
+    expect(plan(5)).toMatchObject({ raceLaps: 5, spineLen: 28, feederFwd: 19 });
+    expect(cellsToFeeder(cell('Z12_L1_00'), plan(5))).toBe(8);
+    expect(cellsToFeeder(cell('Z20_L1_00'), plan(5))).toBe(0);
+    expect(cellsToFeeder(cell('Z21_L1_00'), plan(5))).toBe(27);
   });
 
   it('knows the final lap', () => {
@@ -82,29 +81,29 @@ describe('forwardGain', () => {
   });
   it('wraps around the line and falls back to distance in the pit lane or without a plan', () => {
     expect(forwardGain(cell('Z27_L1_00'), cell('Z03_L1_00'), 4, plan(5))).toBe(4);
-    expect(forwardGain(cell('Z27_L1_00'), cell('Z28_L0_00'), 1, plan(5))).toBe(1);
+    expect(forwardGain(cell('Z20_L1_00'), cell('PIT_00'), 1, plan(5))).toBe(1);
     expect(forwardGain(cell('Z01_L3_00'), cell('Z10_L3_00'), 9, undefined)).toBe(9);
   });
 });
 
 describe('stop planning', () => {
   it('is not due in a race the tires and tank can finish', () => {
-    expect(stopIsDue(car({ cellId: 'Z27_L1_00', lapCount: 1 }), cell('Z27_L1_00'), plan(5))).toBe(
+    expect(stopIsDue(car({ cellId: 'Z20_L1_00', lapCount: 1 }), cell('Z20_L1_00'), plan(5))).toBe(
       false
     );
   });
   it('is not due when the stop would cost more than the crawl it saves', () => {
     // 6 laps on soft tires: a short crawl at the end is cheaper than the stop.
-    const worn = car({ cellId: 'Z27_L1_00', lapCount: 4, tire: 5, fuel: 30 });
-    expect(stopIsDue(worn, cell('Z27_L1_00'), plan(6))).toBe(false);
+    const worn = car({ cellId: 'Z20_L1_00', lapCount: 4, tire: 5, fuel: 30 });
+    expect(stopIsDue(worn, cell('Z20_L1_00'), plan(6))).toBe(false);
   });
   it('is due on the last pass that still beats crawling, never on the final lap or once serviced', () => {
-    const worn = car({ cellId: 'Z27_L1_00', lapCount: 4, tire: 5, fuel: 20 });
-    expect(stopIsDue(worn, cell('Z27_L1_00'), plan(12))).toBe(true);
-    expect(stopIsDue({ ...worn, lapCount: 11 }, cell('Z27_L1_00'), plan(12))).toBe(false);
-    expect(stopIsDue({ ...worn, pitServiced: true }, cell('Z27_L1_00'), plan(12))).toBe(false);
+    const worn = car({ cellId: 'Z20_L1_00', lapCount: 4, tire: 5, fuel: 20 });
+    expect(stopIsDue(worn, cell('Z20_L1_00'), plan(12))).toBe(true);
+    expect(stopIsDue({ ...worn, lapCount: 11 }, cell('Z20_L1_00'), plan(12))).toBe(false);
+    expect(stopIsDue({ ...worn, pitServiced: true }, cell('Z20_L1_00'), plan(12))).toBe(false);
     // plenty left for another lap: wait for a later pass
-    expect(stopIsDue({ ...worn, tire: 60, fuel: 60 }, cell('Z27_L1_00'), plan(12))).toBe(false);
+    expect(stopIsDue({ ...worn, tire: 60, fuel: 60 }, cell('Z20_L1_00'), plan(12))).toBe(false);
   });
 });
 
@@ -123,16 +122,19 @@ describe('progress of a car in the pit lane', () => {
     progressOf(car({ cellId: id, lapCount }), cell(id), plan(5));
 
   it('equals the progress of the lane-1 cell beside it', () => {
-    expect(at('Z28_L0_00', 1)).toBe(at('Z28_L1_00', 1));
-    expect(at('Z01_L0_00', 2)).toBe(at('Z01_L1_00', 2));
-    expect(at('Z05_L0_00', 2)).toBe(at('Z05_L2_00', 2));
+    expect(at('PIT_08', 2)).toBe(at('Z01_L1_00', 2));
+    expect(at('BOX_04', 2)).toBe(at('Z01_L1_00', 2)); // beside PIT_08
+    expect(at('PIT_10', 2)).toBe(at('Z03_L1_00', 2));
   });
 
-  it('a pit stop never makes progress jump: entry -> line cell is one cell, the lap is credited at the line', () => {
-    // lapCount rises 1 -> 2 exactly when the car lands on the line cell
-    expect(at('Z01_L0_00', 2) - at('Z28_L0_00', 1)).toBe(1);
-    expect(at('Z02_L0_00', 2) - at('Z01_L0_00', 2)).toBe(1);
-    expect(at('Z07_L1_00', 2) - at('Z06_L0_00', 2)).toBe(1);
+  it('never goes back along the lane, and the lap is credited at the line', () => {
+    const lane = [...ctx.cellMap.values()]
+      .filter((c) => c.laneIndex === 0 && c.box === undefined)
+      .sort((a, b) => a.forwardIndex - b.forwardIndex);
+    const line = cell('PIT_08').forwardIndex;
+    const along = lane.map((c) => at(c.id, c.forwardIndex < line ? 1 : 2));
+    along.slice(1).forEach((p, i) => expect(p).toBeGreaterThanOrEqual(along[i]!));
+    expect(at('Z14_L1_00', 2)).toBeGreaterThan(at('PIT_21', 2));
   });
 });
 

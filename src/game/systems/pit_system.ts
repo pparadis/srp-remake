@@ -16,7 +16,6 @@ export function applyPitStop(
   resources.pitService(car, setup);
   car.state = 'PITTING';
   car.pitTurnsRemaining = 1;
-  car.pitExitBoost = false;
   car.pitServiced = true;
 }
 
@@ -24,8 +23,5 @@ export function advancePitPenalty(car: Car) {
   if (car.pitTurnsRemaining <= 0) return false;
   car.pitTurnsRemaining -= 1;
   car.state = car.pitTurnsRemaining > 0 ? 'PITTING' : 'ACTIVE';
-  if (car.pitTurnsRemaining === 0) {
-    car.pitExitBoost = true;
-  }
   return true;
 }

@@ -15,7 +15,6 @@ function car(carId: number, overrides: Partial<PublicRaceCar> = {}): PublicRaceC
     setup: { compound: 'soft', psi: { fl: 23, fr: 23, rl: 21, rr: 21 }, wing: 'medium' as const },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 2, spent: [5, 4, 0, 0, 0] },
     seatIndex: carId - 1,

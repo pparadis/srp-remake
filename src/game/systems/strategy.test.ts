@@ -25,7 +25,6 @@ function car(over: Partial<Car> = {}): Car {
     setup: { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' as const },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
     ...over
@@ -62,8 +61,8 @@ describe('stintEstimate', () => {
 
 describe('cellsToPitEntry', () => {
   it('counts cells to the lane-1 feeder next to PIT_ENTRY', () => {
-    expect(cellsToPitEntry(cell('Z19_L1_00'), plan(5))).toBe(8);
-    expect(cellsToPitEntry(cell('Z27_L1_00'), plan(5))).toBe(0);
+    expect(cellsToPitEntry(cell('Z12_L1_00'), plan(5))).toBe(8);
+    expect(cellsToPitEntry(cell('Z20_L1_00'), plan(5))).toBe(0);
   });
 });
 
@@ -79,16 +78,16 @@ describe('pitAdvice', () => {
   });
 
   it('advises pit-soon on the last pass and pit-now once the entry is within a move', () => {
-    const far = car({ ...hungry, cellId: 'Z05_L1_00', lapCount: 1 });
+    const far = car({ ...hungry, cellId: 'Z02_L1_00', lapCount: 1 });
     expect(pitAdvice(far, cell(far.cellId), plan(8))).toBe('pit-soon');
-    const near = car({ ...hungry, cellId: 'Z22_L1_00', lapCount: 1 });
+    const near = car({ ...hungry, cellId: 'Z15_L1_00', lapCount: 1 });
     expect(pitAdvice(near, cell(near.cellId), plan(8))).toBe('pit-now');
   });
 
   it('never advises a stop on the final lap or after one', () => {
-    const last = car({ ...hungry, lapCount: 4, cellId: 'Z22_L1_00' });
+    const last = car({ ...hungry, lapCount: 4, cellId: 'Z15_L1_00' });
     expect(pitAdvice(last, cell(last.cellId), plan(5))).toBe('no-need');
-    const done = car({ ...hungry, pitServiced: true, lapCount: 1, cellId: 'Z22_L1_00' });
+    const done = car({ ...hungry, pitServiced: true, lapCount: 1, cellId: 'Z15_L1_00' });
     expect(pitAdvice(done, cell(done.cellId), plan(5))).toBe('no-need');
   });
 

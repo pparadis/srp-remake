@@ -12,13 +12,15 @@ description: Tracks and rule diagrams guide: the track list and Track select, th
   `BootScene`, which loads that JSON. Uploads, saved recaps and the replay use the race's own `trackId`.
 - Track generator in `tools/`; track validation in `src/validation/`. `tools/gen_track.ts` (#175) builds a track from
   a closed centre line: a polygon of `corners` rounded by a radius is lane 1 (the right-hand lane, clockwise on screen
-  or not), lanes 2 and 3 are exact offsets to its left and the pit lane an offset to its right (7 cells, the entry one
-  cell before the line, boxes on its 3rd and 4th). Cells are `cellLength` apart on each stretch (a straight, a bend),
+  or not), lanes 2 and 3 are exact offsets to its left and the pit lane an offset to its right: a driving lane and
+  a row of 11 boxes (`pit` in the spec, `pitCells`). Each track gets the pit lane its layout needs: beside the straight
+  with the start line, and round the bends only when that straight is too short (`before` / `after` cells in the bends).
+  The driving lane must be 5 k + 1 steps long, or the boxes do not cost the same turns (`validateTrack` says so). Cells are `cellLength` apart on each stretch (a straight, a bend),
   the stretches being cut alike in every lane so the straights stay in line; an outer lane has more cells in a bend,
   like the oval. A track is a spec in `tools/track_specs.ts` and `npm run gen:tracks` writes its JSON (a test fails on a
   stale file); a lane that does not fit in a bend, a start line off the straight or corners too close for their radii
-  throw. `validateTrack` also rejects two cells closer than 20. `oval16_3lanes.json` is older (its script is gone) and stays
-  as it is, since the rule goldens and diagrams are made on it; `OVAL16` in the specs rebuilds it, and a test compares
+  throw. `validateTrack` also rejects two cells closer than 20. `oval16_3lanes.json` is older (its script is gone): its main lanes
+  stay as they are (`gen:tracks` writes only its pit lane), since the rule goldens and diagrams are made on it; `OVAL16` in the specs rebuilds it, and a test compares
   positions, zones, tags and the pit. `oval32_3lanes` is the same oval twice as big (56 cells a lap). A bigger track is
   a longer lap, not smaller cells: cars and cells keep their size, the camera fits the whole board, and the baked track
   texture is capped by `trackBakeScale` (`rendering/track_bake.ts`): the iOS canvas limit (`MAX_TRACK_TEXTURE_PIXELS`)

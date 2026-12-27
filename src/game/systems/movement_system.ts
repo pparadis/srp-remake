@@ -6,6 +6,7 @@ import {
   MIDDLE_MAIN_LANE,
   OUTER_MAIN_LANE,
   PIT_LANE,
+  PIT_SPEED,
   DRAFT_FUEL_FACTOR,
   DRAFT_TIRE_FACTOR,
   SQUEEZE_SURCHARGE_PER_CAR,
@@ -35,7 +36,8 @@ export interface TargetInfo {
 }
 
 interface MovementOptions {
-  allowPitExitSkip?: boolean;
+  // The car's number, which is its pit box, and whether it has had its service on this visit (no box then).
+  box?: number;
   disallowPitBoxTargets?: boolean;
   // The car ended its last move tucked in behind a car (not where it stands now: the leader has moved on by then).
   drafted?: boolean;
@@ -265,70 +267,19 @@ export function computeValidTargets(
   options: MovementOptions = {},
   costs: MovementCostContext
 ): Map<string, TargetInfo> {
-  const { track, cellMap } = trackIndex;
+  const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
   if (!startCell) return new Map();
-  const startIsPitLane = startCell.laneIndex === PIT_LANE;
+  if (startCell.laneIndex === PIT_LANE && !(startCell.tags ?? []).includes('PIT_EXIT')) {
+    return computePitLaneTargets(trackIndex, startCell, occupied, options);
+  }
+  const startIsPitLane = startCell.laneIndex === PIT_LANE; // the pit exit: one step, onto lane 1
   const effectiveMaxSteps = startIsPitLane ? 1 : maxSteps;
 
   const routes = searchRoutes(trackIndex, startCell, occupied, effectiveMaxSteps);
-  // Fewest steps per cell (pit-lane rules below add to it), in discovery order.
+  // Fewest steps per cell, in discovery order.
   const dist = new Map<string, number>([[startCellId, 0]]);
   for (const [id, route] of routes) dist.set(id, route.minSteps);
-
-  let pitBoxAdjacent = false;
-  if (startIsPitLane) {
-    for (const [id, d] of dist.entries()) {
-      if (d !== 1) continue;
-      const c = cellMap.get(id);
-      if (c && (c.tags ?? []).includes('PIT_BOX')) {
-        pitBoxAdjacent = true;
-        break;
-      }
-    }
-  }
-
-  // Pit lane passing (#249): the first free pit-lane cell ahead, however many cars stand between, and the jump to a box
-  // applies when the next cell is a box, free or not.
-  let passTarget: string | null = null;
-  if (startIsPitLane) {
-    let current: TrackCell | undefined = startCell;
-    let walked = 0;
-    for (let first = true; walked <= track.cells.length; first = false) {
-      const nextSame: TrackCell | undefined = current?.next
-        .map((id) => cellMap.get(id))
-        .find((c) => c && c.laneIndex === PIT_LANE);
-      if (!nextSame) break;
-      walked += 1;
-      if (first && (nextSame.tags ?? []).includes('PIT_BOX')) pitBoxAdjacent = true;
-      if (!occupied.has(nextSame.id)) {
-        passTarget = nextSame.id;
-        dist.set(nextSame.id, walked);
-        break;
-      }
-      current = nextSame;
-    }
-  }
-
-  if (startIsPitLane && pitBoxAdjacent) {
-    const visited = new Set<string>();
-    let current: TrackCell | undefined = startCell;
-    let steps = 0;
-    const maxWalk = track.cells.length + 1;
-    while (current && !visited.has(current.id) && steps < maxWalk) {
-      visited.add(current.id);
-      const nextSame: TrackCell | undefined = current.next
-        .map((id) => cellMap.get(id))
-        .find((c) => c && c.laneIndex === PIT_LANE);
-      if (!nextSame) break;
-      steps += 1;
-      if ((nextSame.tags ?? []).includes('PIT_BOX')) {
-        const prev = dist.get(nextSame.id);
-        if (prev == null || steps < prev) dist.set(nextSame.id, steps);
-      }
-      current = nextSame;
-    }
-  }
 
   // Drafting: the car ended its last move tucked in behind a car (see draftSystem); never in the pit lane.
   const drafted = options.drafted === true && !startIsPitLane;
@@ -347,14 +298,6 @@ export function computeValidTargets(
       continue;
     }
     const isPitEntryTarget = (cell.tags ?? []).includes('PIT_ENTRY');
-    const isPitBox = (cell.tags ?? []).includes('PIT_BOX');
-    const passing = cellId === passTarget;
-    if (d > effectiveMaxSteps) {
-      if (!passing && !(startIsPitLane && pitBoxAdjacent && isPitBox)) continue;
-    }
-    if (startIsPitLane && cell.laneIndex === PIT_LANE && d > 1) {
-      if (!passing && (!pitBoxAdjacent || !isPitBox)) continue;
-    }
     // Main-lane moves are priced by their cheapest route (lane changes included); the pit lane keeps the plain walk.
     const route: Route | undefined =
       !startIsPitLane && cell.laneIndex !== PIT_LANE ? routes.get(cellId) : undefined;
@@ -384,7 +327,6 @@ export function computeValidTargets(
       moveSpend > steps;
     if (slingshot) moveSpend -= 1;
     if (moveSpend > maxSteps) continue;
-    if (options.disallowPitBoxTargets && isPitBox) continue;
 
     const { tireCost, fuelCost } = computeCosts(
       trackIndex,
@@ -399,7 +341,7 @@ export function computeValidTargets(
       moveSpend,
       tireCost,
       fuelCost,
-      isPitTrigger: isPitBox
+      isPitTrigger: false
     };
     if (route && route.laneChanges >= 2) info.laneChanges = route.laneChanges;
     if (drafted) info.drafted = true;
@@ -410,36 +352,39 @@ export function computeValidTargets(
     targets.set(cellId, info);
   }
 
-  if (options.allowPitExitSkip && startIsPitLane && (startCell.tags ?? []).includes('PIT_BOX')) {
-    const lastPitBoxZone = trackIndex.pitBoxMaxZone;
-    if (lastPitBoxZone == null) return targets;
-    const exitZone = lastPitBoxZone + 1;
-    const exitCellId = trackIndex.pitLaneByZone.get(exitZone);
-    if (exitCellId && !occupied.has(exitCellId)) {
-      const exitCell = cellMap.get(exitCellId);
-      if (exitCell) {
-        const distance = Math.max(1, exitZone - startCell.zoneIndex);
-        const moveSpend = computeMoveSpend(distance, startCell.laneIndex, exitCell.laneIndex);
-        const { tireCost, fuelCost } = computeCosts(
-          trackIndex,
-          distance,
-          moveSpend,
-          exitCell.laneIndex,
-          costs
-        );
-        if (moveSpend <= maxSteps) {
-          targets.set(exitCellId, {
-            distance,
-            moveSpend,
-            tireCost,
-            fuelCost,
-            isPitTrigger: false
-          });
-        }
-      }
-    }
-  }
+  return targets;
+}
 
+/**
+ * The pit lane (#332): up to `PIT_SPEED` cells along the driving lane, never through a car. A car that has not had its
+ * service yet may go into its own box (`options.box`), from the cell before it, and no further than that cell: coming in
+ * means a stop. After the service it pulls out onto the cell in front of the next box and drives to the exit, which ends
+ * the move. At pit speed a car wears nothing and spends no move points, so no box is dearer than another.
+ */
+function computePitLaneTargets(
+  trackIndex: TrackIndex,
+  startCell: TrackCell,
+  occupied: Set<string>,
+  options: MovementOptions
+): Map<string, TargetInfo> {
+  const { cellMap } = trackIndex;
+  const box = options.disallowPitBoxTargets ? undefined : trackIndex.pitBoxes.get(options.box ?? 0);
+  const targets = new Map<string, TargetInfo>();
+  const add = (id: string, distance: number, isPitTrigger: boolean) =>
+    targets.set(id, { distance, moveSpend: 0, tireCost: 0, fuelCost: 0, isPitTrigger });
+  let current = startCell;
+  for (let distance = 1; distance <= PIT_SPEED; distance += 1) {
+    if (box && current.next.includes(box.id)) {
+      if (!occupied.has(box.id)) add(box.id, distance, true);
+      break;
+    }
+    const ahead = current.next
+      .map((id) => cellMap.get(id))
+      .find((c) => c?.laneIndex === PIT_LANE && c.box === undefined);
+    if (!ahead || occupied.has(ahead.id)) break;
+    add(ahead.id, distance, false);
+    current = ahead;
+  }
   return targets;
 }
 

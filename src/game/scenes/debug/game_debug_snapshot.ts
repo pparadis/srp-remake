@@ -58,7 +58,6 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
         tire: car.tire,
         fuel: car.fuel,
         pitTurnsRemaining: car.pitTurnsRemaining,
-        pitExitBoost: car.pitExitBoost,
         pitServiced: car.pitServiced,
         setup: car.setup,
         budgetLeft: getRemainingBudget(car.moveCycle, resources.cycleBudget(car)),
@@ -108,7 +107,6 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
       maxSteps: inPitLane ? 1 : maxSteps,
       tireRate,
       fuelRate,
-      allowPitExitSkip: activeCar.pitExitBoost,
       disallowPitBoxTargets,
       occupied: Array.from(occupied),
       validTargets: serializedTargets

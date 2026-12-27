@@ -13,6 +13,8 @@ export interface TrackCell {
   pos: Vec2;
   next: string[];
   tags?: TrackTag[];
+  /** On a PIT_BOX: the number of the car it belongs to (#332). */
+  box?: number;
 }
 
 export interface TrackData {

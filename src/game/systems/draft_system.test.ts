@@ -43,8 +43,8 @@ describe('draftAhead [drafting]', () => {
   });
 
   it('never drafts in the pit lane', () => {
-    expect(at('Z02_L0_00', 'Z03_L0_00')).toBeNull();
-    expect(at('Z01_L1_00', 'Z02_L0_00')).toBeNull();
+    expect(at('PIT_09', 'PIT_10')).toBeNull();
+    expect(at('Z01_L1_00', 'PIT_09')).toBeNull();
   });
 
   it('ignores the cell the car itself stands on', () => {

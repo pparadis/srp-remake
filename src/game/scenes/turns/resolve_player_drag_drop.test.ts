@@ -34,7 +34,6 @@ function makeCar(overrides: Partial<Car> = {}): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: true,
     pitServiced: true,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
     ...overrides
@@ -76,7 +75,7 @@ function makeOkValidation(moveSpend: number, isPitStop = false): MoveValidationR
 
 describe('resolvePlayerDragDrop', () => {
   it('hands a normal move to the engine without touching the car', () => {
-    const car = makeCar({ cellId: 'A', pitExitBoost: true, pitServiced: true });
+    const car = makeCar({ cellId: 'A', pitServiced: true });
     const fromCell = makeCell('A', 1, 10, 20);
     const toCell = makeCell('B', 2, 100, 200);
     const token = makeToken(15, 25);
@@ -102,7 +101,7 @@ describe('resolvePlayerDragDrop', () => {
     expect(onOpenPitModal).not.toHaveBeenCalled();
     expect(token.x).toBe(100);
     expect(token.y).toBe(200);
-    expect(car).toMatchObject({ cellId: 'A', pitExitBoost: true, pitServiced: true });
+    expect(car).toMatchObject({ cellId: 'A', pitServiced: true });
   });
 
   it('a tap hands the move over and leaves the token on its cell, for the board to glide', () => {

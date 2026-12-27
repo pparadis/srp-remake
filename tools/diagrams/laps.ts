@@ -1,9 +1,11 @@
 // Diagram: where a lap is counted (docs/movement-spec.md, "Laps"). The start line spans every lane, the pit lane too:
 // each panel plays a few moves with the engine's applyAction and prints the completed laps after each, so a move that
 // credits a lap (or one that must not) is read off the engine, not typed.
+import { PIT_LANE } from '../../src/game/constants';
 import type { RaceContext } from '../../src/game/race/race_engine';
 import { lapCountAtSpawn } from '../../src/game/systems/lap_progress';
 import { movePath } from '../../src/game/systems/move_path';
+import type { TrackCell } from '../../src/game/types/track';
 import { drawRoute, stepsOf } from './route';
 import { drawYou } from './marks';
 import { playMoves, positionOf } from './scenario';
@@ -14,6 +16,8 @@ export interface LapPanel {
   title: string;
   note: string;
   start: string;
+  /** the number of the car, which is its pit box; default 1 */
+  carId?: number;
   /** the moves played one after the other, as target cells */
   moves: string[];
   zones: number[];
@@ -53,28 +57,40 @@ export const LAP_PANELS: LapPanel[] = [
   },
   {
     title: 'In the pit lane the line is the PIT_LINE cell',
-    note: 'Landing on Z01_L0_00 (under the start line) crosses it, as in F1.',
-    start: 'Z28_L0_00',
-    moves: ['Z01_L0_00'],
+    note: 'Landing on PIT_08 (beside the start line) or driving over it crosses the line, as in F1.',
+    start: 'PIT_06',
+    moves: ['PIT_08'],
+    carId: 8,
     zones: ZONES,
     lanes: [1, 0],
     laps: 0
   },
   {
-    title: 'A whole stop credits one lap: entering does not, the line does, the box does not',
-    note: 'Z27_L1_00 to the entry (before the line), to the line, then the box.',
-    start: 'Z27_L1_00',
-    moves: ['Z28_L0_00', 'Z01_L0_00', 'Z02_L0_00'],
+    title: 'A box before the line: the stop does not credit, pulling out over the line does',
+    note: 'Car 2 on the small oval, whose boxes 1 to 3 stand before the line.',
+    start: 'PIT_05',
+    moves: ['BOX_02', 'PIT_08'],
+    carId: 2,
     zones: ZONES,
+    lanes: [1, 0],
+    laps: 0
+  },
+  {
+    title: 'A box past the line: the move into it credits, pulling out does not',
+    note: 'Car 5: one stop is one lap, whichever box is yours.',
+    start: 'PIT_07',
+    moves: ['BOX_05', 'PIT_11'],
+    carId: 5,
+    zones: [28, 1, 2, 3, 4],
     lanes: [1, 0],
     laps: 0
   },
   {
     title: 'The pit exit onto lane 1 never credits',
-    note: 'Landing on forwardIndex 6 is not a wrap.',
-    start: 'Z06_L0_00',
-    moves: ['Z07_L1_00'],
-    zones: [5, 6, 7, 8],
+    note: 'The lap was counted in the pit lane.',
+    start: 'PIT_21',
+    moves: ['Z14_L1_00'],
+    zones: [12, 13, 14, 15],
     lanes: [1, 0],
     laps: 1
   }
@@ -88,6 +104,7 @@ export function lapsOf(ctx: RaceContext, p: LapPanel): number[] {
   const pos = positionOf(ctx, {
     start: p.start,
     cars: [],
+    ...(p.carId ? { carId: p.carId } : {}),
     edit: { lapCount: p.laps ?? lapCountAtSpawn(start.forwardIndex) }
   });
   return [pos.car.lapCount ?? 0, ...playMoves(pos, p.moves)];
@@ -98,14 +115,15 @@ function drawLapPanel(ctx: RaceContext, p: LapPanel, y: number): { svg: string; 
   const { svg, bend, height } = bendPanel(ctx, p, 40, y, 760, 52);
   const parts = [svg];
   // the start line: just before zone 1, across every lane (the pit lane too)
-  const z1 = [...bend.cellPos].find(([id]) => ctx.cellMap.get(id)!.zoneIndex === 1);
-  if (z1) {
-    const lane = ctx.cellMap.get(z1[0])!.laneIndex;
-    const before = [...bend.cellPos].find(([id]) => {
-      const c = ctx.cellMap.get(id)!;
-      return c.laneIndex === lane && p.zones.indexOf(c.zoneIndex) === p.zones.indexOf(1) - 1;
-    });
-    const lx = before ? (before[1].x + z1[1].x) / 2 : z1[1].x - 30;
+  // between the last cell before it and the first one on it or past it, over all the lanes drawn
+  const past = (c: TrackCell) =>
+    c.laneIndex === PIT_LANE
+      ? c.forwardIndex >= (ctx.trackIndex.pitLineFwd ?? 0)
+      : c.forwardIndex < ctx.trackIndex.spineLen / 2;
+  const xs = (after: boolean) =>
+    [...bend.cellPos].filter(([id]) => past(ctx.cellMap.get(id)!) === after).map(([, c]) => c.x);
+  if (p.zones.includes(1)) {
+    const lx = (Math.max(...xs(false)) + Math.min(...xs(true))) / 2;
     const ys = [...bend.cellPos.values()].map((c) => c.y);
     parts.push(
       `<line x1="${lx}" y1="${Math.min(...ys) - 30}" x2="${lx}" y2="${Math.max(...ys) + 30}" stroke="${COLORS.target}" stroke-width="3" stroke-dasharray="6 4"/>`
@@ -127,12 +145,17 @@ function drawLapPanel(ctx: RaceContext, p: LapPanel, y: number): { svg: string; 
     const c = bend.cellPos.get(id)!;
     const gained = i > 0 && laps[i]! > laps[i - 1]!;
     parts.push(
-      text(c.x, c.y + 38, `laps ${laps[i]}${gained ? ' +1' : ''}`, {
-        size: 11,
-        bold: gained,
-        anchor: 'middle',
-        color: gained ? COLORS.good : COLORS.muted
-      })
+      text(
+        c.x,
+        c.y + (ctx.cellMap.get(id)!.box === undefined ? 38 : 50),
+        `laps ${laps[i]}${gained ? ' +1' : ''}`,
+        {
+          size: 11,
+          bold: gained,
+          anchor: 'middle',
+          color: gained ? COLORS.good : COLORS.muted
+        }
+      )
     );
   });
   return { svg: parts.join('\n'), height };

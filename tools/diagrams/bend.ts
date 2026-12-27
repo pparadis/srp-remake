@@ -55,7 +55,8 @@ export function drawBend(
   const cells = new Map<string, TrackCell>();
   for (const c of trackIndex.track.cells) {
     if (!lanes.includes(c.laneIndex) || !zones.includes(c.zoneIndex)) continue;
-    const key = `${c.zoneIndex}:${c.laneIndex}`;
+    // several pit cells can stand beside one lane-1 cell
+    const key = c.laneIndex === PIT_LANE ? c.id : `${c.zoneIndex}:${c.laneIndex}`;
     if (!cells.has(key)) cells.set(key, c);
   }
   // Zone numbers differ per lane, so a main lane also gets every cell level with the stretch (by lap position): lane 2
@@ -79,9 +80,8 @@ export function drawBend(
       cells.set(`${c.zoneIndex}:${c.laneIndex}`, c);
     }
   }
-  // each lane's cells in driving order (the pit lane in the order of `zones`)
-  const order = (c: TrackCell) =>
-    c.laneIndex === PIT_LANE ? zones.indexOf(c.zoneIndex) : along(c);
+  // each lane's cells in driving order (the pit lane by its own forwardIndex)
+  const order = (c: TrackCell) => (c.laneIndex === PIT_LANE ? c.forwardIndex : along(c));
   const turned = turnToTravel([...cells.values()], zones, lanes);
   const xs = [...turned.values()].map((p) => p.x);
   const ys = [...turned.values()].map((p) => p.y);
@@ -107,9 +107,9 @@ export function drawBend(
   const laneCells = (lane: number) =>
     [...cells.values()].filter((c) => c.laneIndex === lane).sort((a, b) => order(a) - order(b));
   for (const lane of byLane) {
-    const pts = laneCells(lane).map(
-      (c) => `${cellPos.get(c.id)!.x.toFixed(1)},${cellPos.get(c.id)!.y.toFixed(1)}`
-    );
+    const pts = laneCells(lane)
+      .filter((c) => c.box === undefined)
+      .map((c) => `${cellPos.get(c.id)!.x.toFixed(1)},${cellPos.get(c.id)!.y.toFixed(1)}`);
     if (pts.length > 1) {
       parts.push(
         `<polyline points="${pts.join(' ')}" fill="none" stroke="${COLORS.lane[lane]!}" stroke-width="2" opacity="0.3"/>`
@@ -119,6 +119,14 @@ export function drawBend(
   for (const lane of byLane) {
     for (const c of laneCells(lane)) {
       const p = cellPos.get(c.id)!;
+      if (c.box !== undefined) {
+        const w = r * 2.4;
+        parts.push(
+          `<rect x="${(p.x - w / 2).toFixed(1)}" y="${(p.y - r).toFixed(1)}" width="${w.toFixed(1)}" height="${(2 * r).toFixed(1)}" rx="4" fill="${COLORS.bg}" stroke="${COLORS.lane[lane]!}" stroke-width="1.5"/>`
+        );
+        parts.push(text(p.x, p.y + 34, `box ${c.box}`, { anchor: 'middle', size: 11 }));
+        continue;
+      }
       parts.push(
         circle(p.x, p.y, r, `fill="${COLORS.bg}" stroke="${COLORS.lane[lane]!}" stroke-width="1.5"`)
       );

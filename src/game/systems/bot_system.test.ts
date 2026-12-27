@@ -50,7 +50,6 @@ function makeCar(overrides: Partial<Car> = {}): Car {
     },
     state: 'ACTIVE',
     pitTurnsRemaining: 0,
-    pitExitBoost: false,
     pitServiced: false,
     moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
     ...overrides

@@ -62,24 +62,19 @@ describe('movePath', () => {
     expect(laneChanges(path)).toBe(2); // out and back; it stays in its lane until the pull-out
   });
 
-  it('follows the pit lane: entry, a jump to a box past the line, and the exit onto lane 1', () => {
-    expect(movePath(idx, 'Z27_L1_00', 'Z28_L0_00')).toEqual(['Z27_L1_00', 'Z28_L0_00']);
-    expect(movePath(idx, 'Z28_L0_00', 'Z04_L0_00')).toEqual([
-      'Z28_L0_00',
-      'Z01_L0_00',
-      'Z02_L0_00',
-      'Z03_L0_00',
-      'Z04_L0_00'
-    ]);
-    expect(movePath(idx, 'Z06_L0_00', 'Z07_L1_00')).toEqual(['Z06_L0_00', 'Z07_L1_00']);
+  it('follows the pit lane: entry, into the box, out past the next one, and the exit onto lane 1', () => {
+    expect(movePath(idx, 'Z20_L1_00', 'PIT_00')).toEqual(['Z20_L1_00', 'PIT_00']);
+    expect(movePath(idx, 'PIT_07', 'BOX_06')).toEqual(['PIT_07', 'PIT_08', 'PIT_09', 'BOX_06']);
+    expect(movePath(idx, 'BOX_06', 'PIT_13')).toEqual(['BOX_06', 'PIT_11', 'PIT_12', 'PIT_13']);
+    expect(movePath(idx, 'PIT_21', 'Z14_L1_00')).toEqual(['PIT_21', 'Z14_L1_00']);
   });
 
   it('draws no move on the track through the pit lane (#329)', () => {
     const inPit = (path: string[]) => path.filter((id) => idx.cellMap.get(id)!.laneIndex === 0);
-    const past = new Set(['Z06_L1_00']);
-    expect(inPit(movePath(idx, 'Z27_L1_00', 'Z07_L1_00', past))).toEqual([]);
+    const past = new Set(['Z13_L1_00']);
+    expect(inPit(movePath(idx, 'Z20_L1_00', 'Z14_L1_00', past))).toEqual([]);
     // two turns in one server state: the car did drive along the pit lane
-    expect(inPit(movePath(idx, 'Z27_L1_00', 'Z02_L0_00'))).toHaveLength(3);
+    expect(inPit(movePath(idx, 'Z20_L1_00', 'PIT_02'))).toHaveLength(3);
   });
 
   it('crosses the start line', () => {
@@ -109,8 +104,8 @@ describe('movePath', () => {
       ['Z05_L2_00', ['Z06_L2_00', 'Z07_L1_00', 'Z08_L3_00']],
       ['Z27_L1_00', ['Z28_L1_00']],
       ['Z28_L1_00', ['Z01_L1_00', 'Z02_L2_00']],
-      ['Z28_L0_00', []],
-      ['Z03_L0_00', []]
+      ['PIT_00', []],
+      ['BOX_06', ['PIT_13']]
     ];
     for (const [start, others] of setups) {
       const occupied = new Set([start, ...others]);

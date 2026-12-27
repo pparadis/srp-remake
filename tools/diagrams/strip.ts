@@ -14,6 +14,8 @@ export interface StripSpec {
   title: string;
   note: string;
   start: string;
+  carId?: number;
+  serviced?: true;
   cars: string[];
   /** the stretch, in driving order, e.g. [27, 28, 1, 2] across the start line (other lanes add their level cells) */
   zones: number[];

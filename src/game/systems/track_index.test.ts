@@ -48,37 +48,10 @@ describe('buildTrackIndex', () => {
     expect(index.spineLen).toBe(4);
   });
 
-  it('builds pit lane zone map and tracks max pit box zone on pit lane only', () => {
-    const track: TrackData = {
-      trackId: 'pit-metadata',
-      zones: 5,
-      lanes: 4,
-      cells: [
-        makeCell('P1', 0, 1, 0),
-        makeCell('P2', 0, 2, 1, ['PIT_BOX']),
-        makeCell('P3', 0, 4, 3, ['PIT_BOX']),
-        makeCell('R1', 1, 3, 2, ['PIT_BOX'])
-      ]
-    };
-
-    const index = buildTrackIndex(track);
-    expect(index.pitLaneByZone.get(1)).toBe('P1');
-    expect(index.pitLaneByZone.get(2)).toBe('P2');
-    expect(index.pitLaneByZone.get(4)).toBe('P3');
-    expect(index.pitLaneByZone.has(3)).toBe(false);
-    expect(index.pitBoxMaxZone).toBe(4);
-  });
-
-  it('returns null pitBoxMaxZone when no pit boxes exist on pit lane', () => {
-    const track: TrackData = {
-      trackId: 'no-pit-box',
-      zones: 2,
-      lanes: 4,
-      cells: [makeCell('P1', 0, 1, 0), makeCell('R1', 1, 1, 0, ['PIT_BOX'])]
-    };
-
-    const index = buildTrackIndex(track);
-    expect(index.pitBoxMaxZone).toBeNull();
+  it('finds each pit box by the number of its car (#332)', () => {
+    const index = buildTrackIndex(realTrack as unknown as TrackData);
+    expect([...index.pitBoxes.keys()]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(index.pitBoxes.get(6)!.id).toBe('BOX_06');
   });
 });
 
@@ -120,13 +93,14 @@ describe('lap position and cells along the lane (#114)', () => {
     expect(cellsAlongLane(index, cell('Z30_L2_00'), cell('Z01_L2_00'))).toBe(1);
   });
 
-  it('ranks a main-lane cell by its lap position and a pit cell by the lane-1 cell beside it', () => {
+  it('ranks a main-lane cell by its lap position and a pit cell by where it stands beside lane 1', () => {
     expect(rankPosition(index, cell('Z12_L3_00'))).toBeLessThan(
       rankPosition(index, cell('Z13_L3_00'))
     ); // forwardIndex: 10 and 10
     expect(rankPosition(index, cell('Z05_L1_00'))).toBe(4); // lane 1 is its forwardIndex
-    expect(rankPosition(index, cell('Z28_L0_00'))).toBe(27);
-    expect(rankPosition(index, cell('Z01_L0_00'))).toBe(0);
-    expect(rankPosition(index, cell('Z02_L0_00'))).toBe(1);
+    // a pit cell by where it stands beside lane 1: 0.4 of a cell past the line, 0.4 short of it
+    expect(rankPosition(index, cell('PIT_08'))).toBeCloseTo(0.4, 1);
+    expect(rankPosition(index, cell('PIT_07'))).toBeCloseTo(27.6, 1);
+    expect(rankPosition(index, cell('BOX_06'))).toBe(rankPosition(index, cell('PIT_10')));
   });
 });

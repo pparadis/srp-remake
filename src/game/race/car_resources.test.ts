@@ -150,10 +150,10 @@ describe('the fuel load [fuel-load]', () => {
     const car = getActiveCar(state);
     car.tire = 30;
     car.fuel = fuel;
-    car.cellId = 'Z01_L0_00';
+    car.cellId = 'PIT_04';
     const result = applyAction(ctx, state, {
       type: 'pit',
-      targetCellId: 'Z02_L0_00',
+      targetCellId: 'BOX_01',
       setup: setupOf({ fuelLoad })
     });
     expect(result.ok).toBe(true);

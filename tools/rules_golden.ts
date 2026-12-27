@@ -158,16 +158,29 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
   },
   {
     name: 'no move through the pit lane past a car (#329)',
-    start: 'Z27_L1_00',
-    cars: ['Z06_L1_00'],
-    move: 'Z07_L1_00'
+    start: 'Z20_L1_00',
+    cars: ['Z13_L1_00'],
+    move: 'Z14_L1_00'
   },
   {
     name: 'a skip when the pit entry is the only move (#338)',
-    start: 'Z27_L1_00',
-    cars: ['Z28_L1_00', 'Z29_L2_00'],
-    move: 'Z28_L1_00',
+    start: 'Z20_L1_00',
+    cars: ['Z21_L1_00', 'Z22_L2_00'],
+    move: 'Z21_L1_00',
     edit: { budgetLeft: 3 }
+  },
+  {
+    name: 'the pit lane up to the own box, no further (#332)',
+    start: 'PIT_00',
+    cars: [],
+    move: 'PIT_04'
+  },
+  { name: 'a queue in the pit lane (#332)', start: 'PIT_00', cars: ['PIT_03'], move: 'PIT_02' },
+  {
+    name: 'a car on the cell ahead in the pit lane (#332)',
+    start: 'PIT_01',
+    cars: ['PIT_02'],
+    move: 'PIT_02'
   }
 ];
 

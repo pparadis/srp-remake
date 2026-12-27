@@ -16,7 +16,7 @@ export function laneColor(laneIndex: number): number {
 }
 
 function buildLanePath(track: TrackData, cellMap: CellMap, laneIndex: number): TrackCell[] {
-  const laneCells = track.cells.filter((c) => c.laneIndex === laneIndex);
+  const laneCells = track.cells.filter((c) => c.laneIndex === laneIndex && c.box === undefined);
   if (laneCells.length === 0) return [];
 
   const laneIds = new Set(laneCells.map((c) => c.id));
@@ -185,7 +185,9 @@ function pitConnectors(track: TrackData, cellMap: CellMap): Array<[TrackCell, Tr
 
 const ASPHALT = 0x3b4048;
 const MAIN_WIDTH = 74;
-const PIT_WIDTH = 20;
+const PIT_WIDTH = 24;
+/** Across a pit box (a car is 15 wide). */
+export const PIT_BOX_WIDTH = 24;
 
 // Alternating red/white kerb along both edges: the smoothed centre line offset by half the asphalt width.
 function strokeKerb(
@@ -245,7 +247,7 @@ function drawSeparator(
 }
 
 // Filled rectangle centred on c, `along` long in direction t and `across` wide.
-function fillQuad(
+export function fillQuad(
   g: Phaser.GameObjects.Graphics,
   c: { x: number; y: number },
   t: { x: number; y: number },
@@ -352,12 +354,19 @@ export function drawTrack(params: DrawTrackParams): void {
   drawSeparator(g, paths[OUTER_MAIN_LANE] ?? [], paths[MIDDLE_MAIN_LANE] ?? [], mainClosed);
   drawStartFinish(g, track, cellMap);
 
-  for (const box of track.cells.filter((c) => (c.tags ?? []).includes('PIT_BOX'))) {
-    const t = headingOf(box, cellMap);
-    g.fillStyle(0xffd23f, 0.18);
-    fillQuad(g, box.pos, t, 44, PIT_WIDTH - 4);
-    g.lineStyle(2, 0xffd23f, 0.9);
-    fillQuad(g, box.pos, t, 44, PIT_WIDTH - 4, true);
+  // the pit boxes (#332): a paved row beside the driving lane, one bay per car; the scene writes the numbers
+  const boxes = track.cells.filter((c) => c.box !== undefined);
+  const [first, second] = boxes;
+  if (first && second) {
+    const bay = Math.hypot(second.pos.x - first.pos.x, second.pos.y - first.pos.y);
+    for (const box of boxes) {
+      g.fillStyle(ASPHALT, 1);
+      fillQuad(g, box.pos, headingOf(box, cellMap), bay, PIT_BOX_WIDTH + 6);
+    }
+    g.lineStyle(1.5, 0xf5f5f5, 0.45);
+    for (const box of boxes) {
+      fillQuad(g, box.pos, headingOf(box, cellMap), bay - 5, PIT_BOX_WIDTH, true);
+    }
   }
 
   if (showForwardIndex) {

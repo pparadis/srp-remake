@@ -23,32 +23,32 @@ export const SQUEEZE_BARS = ['Z07_L1_00', 'Z07_L2_00'];
 
 // The exit of the pit lane blocked: the only way on is along lane 1, through the car(s) standing there.
 function onLane1Ahead(c: { laneIndex: number; zoneIndex: number }): boolean {
-  return c.laneIndex === 1 && c.zoneIndex > 6;
+  return c.laneIndex === 1 && c.zoneIndex > 13;
 }
 export const PIT_EXIT_CASES: { spec: StripSpec; bars: string[] }[] = [
   {
     spec: {
       title: 'A car stands on the cell the exit leads to',
       note: 'From the exit cell you may squeeze along lane 1, at most 3 cells, never back into the pit lane.',
-      start: 'Z06_L0_00',
-      cars: ['Z07_L1_00'],
-      zones: zoneRange(4, 10),
+      start: 'PIT_21',
+      cars: ['Z14_L1_00'],
+      zones: zoneRange(12, 17),
       lanes: [1, 0],
       mark: onLane1Ahead
     },
-    bars: ['Z08_L1_00', 'Z09_L1_00']
+    bars: ['Z15_L1_00', 'Z16_L1_00']
   },
   {
     spec: {
       title: 'Two cars in a row',
       note: 'Only the cell beyond both is free: it passes both.',
-      start: 'Z06_L0_00',
-      cars: ['Z07_L1_00', 'Z08_L1_00'],
-      zones: zoneRange(4, 10),
+      start: 'PIT_21',
+      cars: ['Z14_L1_00', 'Z15_L1_00'],
+      zones: zoneRange(12, 17),
       lanes: [1, 0],
       mark: onLane1Ahead
     },
-    bars: ['Z09_L1_00']
+    bars: ['Z16_L1_00']
   }
 ];
 

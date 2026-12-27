@@ -416,6 +416,8 @@ describe('hud', () => {
     expect(text(root, 'hud-tooltip')).toContain('Squeeze past 1 car - Move 4 (+2 points)');
     renderHud(root, snap({ pitOrSkip: true }));
     expect(text(root, 'hud-banner')).toBe('Boxed in - skip, or go into the pits');
+    renderHud(root, snap({ pitLaneBlocked: true }));
+    expect(text(root, 'hud-banner')).toBe('Pit lane blocked - skip and wait a turn');
     renderHud(root, snap({ boxedIn: true, pitExitBlocked: true }));
     expect(text(root, 'hud-banner')).toBe('Pit exit blocked - squeeze out (+2 points per car)');
   });
