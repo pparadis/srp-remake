@@ -425,27 +425,6 @@ describe('computeValidTargets', () => {
     expect(targets.has('PIT_01')).toBe(false);
   });
 
-  it('disallows pit box targets after service [no-second-stop]', () => {
-    const occupied = new Set<string>();
-    const targets = computeValidTargets(
-      buildTrackIndex(track as TrackData),
-      'PIT_00',
-      occupied,
-      1,
-      { box: 1, disallowPitBoxTargets: true },
-      {
-        tireRate: 0.5,
-        fuelRate: 0.45,
-        setup: {
-          compound: 'soft',
-          psi: { fl: 23, fr: 23, rl: 21, rr: 21 },
-          wing: 'medium' as const
-        }
-      }
-    );
-    expect([...targets.keys()]).toEqual(['PIT_01', 'PIT_02', 'PIT_03', 'PIT_04', 'PIT_05']);
-  });
-
   it('blocks farther targets in target lane when intermediate cells are occupied', () => {
     const track: TrackData = {
       trackId: 'block-test',

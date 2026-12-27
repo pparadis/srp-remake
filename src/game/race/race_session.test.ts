@@ -388,6 +388,16 @@ describe('RaceSession: solo', () => {
     expect(hud(session).pitLaneBlocked).toBe(false);
   });
 
+  it('leaves the fuel per cell out for a car driving out of the pits, whose pit cells are free (#332)', () => {
+    const session = solo();
+    Object.assign(session.activeCar, { cellId: 'PIT_18', pitServiced: true });
+    session.recomputeTargets();
+    const { hover } = hud(session, { hoverCell: session.cellMap.get('Z14_L1_00')! });
+    expect(hover).toMatchObject({ distance: 4, moveSpend: 1 });
+    expect(hover!.fuelCost).toBeGreaterThan(0);
+    expect(hover).not.toHaveProperty('fuelPerCell');
+  });
+
   it('the F overlay adds the cell debug text', () => {
     const session = solo();
     session.recomputeTargets();

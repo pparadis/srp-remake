@@ -248,7 +248,7 @@ describe('squeezes and a busy pit lane come up in long races of a full field', (
     }
   }
 
-  // Measured 41 and 38: low floors, they only have to notice that a squeeze stopped happening.
+  // Measured 28 and 7: low floors, they only have to notice that a squeeze stopped happening.
   it('a boxed-in car squeezes past on the track [squeeze]', () => {
     console.log(
       `squeezes over ${seeds} 25-lap races: ${onTrack} on the track, ${pitExit} at the pit exit`

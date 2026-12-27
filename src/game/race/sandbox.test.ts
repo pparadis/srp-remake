@@ -121,7 +121,6 @@ describe('sandbox positions', () => {
           validTargets: targetsOf(state),
           botDecisionCount: 0,
           resources,
-          disallowPitBoxTargets: false,
           seed: state.seed
         })
       )

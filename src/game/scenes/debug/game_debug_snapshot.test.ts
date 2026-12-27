@@ -71,8 +71,7 @@ describe('buildGameDebugSnapshot', () => {
       activeCar,
       validTargets,
       botDecisionCount: 3,
-      resources,
-      disallowPitBoxTargets: false
+      resources
     });
 
     expect(snapshot.version).toBe('v1');
@@ -85,7 +84,7 @@ describe('buildGameDebugSnapshot', () => {
     expect(snapshot.movement.validTargets[0]?.moveSpend).toBeNull();
   });
 
-  it('forces maxSteps to 1 when active car is in pit lane', () => {
+  it('reports the points left to spend in the pit lane too: they pay for joining the track', () => {
     const track: TrackData = {
       trackId: 'pit-track',
       zones: 2,
@@ -93,11 +92,7 @@ describe('buildGameDebugSnapshot', () => {
       cells: [makeCell('P0', 0, 0, ['PIT_BOX']), makeCell('S0', 1, 0, ['START_FINISH'])]
     };
     const cellMap = new Map(track.cells.map((cell) => [cell.id, cell]));
-    const activeCar = makeCar(1, 'P0', {
-      tire: 0,
-      fuel: 0,
-      moveCycle: { index: 0, spent: [8, 8, 8, 8, 8] }
-    });
+    const activeCar = makeCar(1, 'P0', { moveCycle: { index: 4, spent: [9, 9, 9, 7, 0] } });
     const snapshot = buildGameDebugSnapshot({
       buildInfo: { version: 'v2', gitSha: 'def' },
       track,
@@ -106,11 +101,9 @@ describe('buildGameDebugSnapshot', () => {
       activeCar,
       validTargets: new Map(),
       botDecisionCount: 0,
-      resources,
-      disallowPitBoxTargets: true
+      resources
     });
 
-    expect(snapshot.movement.maxSteps).toBe(1);
-    expect(snapshot.movement.disallowPitBoxTargets).toBe(true);
+    expect(snapshot.movement.maxSteps).toBe(7);
   });
 });

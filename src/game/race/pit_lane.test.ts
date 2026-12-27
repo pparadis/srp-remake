@@ -90,6 +90,29 @@ describe('one pit box per car (#332) [own-pit-box]', () => {
     // box 6 stands beside PIT_10 and is entered from PIT_09
     expect(ids(oval, position(oval, 6, 'PIT_07'))).toEqual(['PIT_08', 'PIT_09', 'BOX_06']);
   });
+
+  it.each([
+    ['small', oval],
+    ['big', bigOval]
+  ])(
+    'no way out of a box leads back into one before the track: %s oval [no-second-stop]',
+    (_name, ctx) => {
+      for (let carId = 1; carId <= MAX_CARS; carId += 1) {
+        const p = position(ctx, carId, ctx.trackIndex.pitBoxes.get(carId)!.id);
+        p.car.pitServiced = true;
+        const reached = new Set([p.car.cellId]);
+        for (const cellId of reached) {
+          if (ctx.cellMap.get(cellId)!.laneIndex !== 0) continue; // back on the track: a new stop is fine
+          p.car.cellId = cellId;
+          for (const [id, target] of computeTargets(ctx, p.state, p.car)) {
+            expect(target.isPitTrigger, `car ${carId}, ${cellId} to ${id}`).toBe(false);
+            reached.add(id);
+          }
+        }
+        expect([...reached].some((id) => ctx.cellMap.get(id)!.laneIndex === 1)).toBe(true);
+      }
+    }
+  );
 });
 
 describe('the pit speed limit (#332) [pit-lane]', () => {
