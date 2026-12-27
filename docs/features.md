@@ -283,8 +283,8 @@ it is all they have. HUD: `TargetInfo.squeezePassed`, amber preview, "squeeze" i
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: price, cars counted, never when a normal move exists,
 next to the pit entry, and no skip while it is offered.
 
-**Gaps and plans.** Very rare: 53 of 78,925 bot turns. `feature_reach.test.ts` prints the count but does not check that it
-comes up (#340). A squeeze gives no tow saving, even when the card says you are in the tow. #331 plans to let a car push
+**Gaps and plans.** Very rare: 53 of 78,925 bot turns, and none in short races. `feature_reach.test.ts` checks that it comes
+up in 25-lap races of 11 cars. A squeeze gives no tow saving, even when the card says you are in the tow. #331 plans to let a car push
 past a blocker at any time, for 7% tire per car.
 
 **When you change it.** Look at the `squeeze` diagram and at the banner and card texts in `hud.ts`. Test a car on the
@@ -316,7 +316,8 @@ blocked - squeeze out (+2 points per car)".
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: prices, the 3-cell limit, nothing from other pit cells,
 the state after the exit.
 
-**Gaps and plans.** No test shows that it comes up in real races. #332 keeps it.
+**Gaps and plans.** Rare: 12 times in 24 bot races of 25 laps with 11 cars (`feature_reach.test.ts` checks that it comes
+up). #332 keeps it.
 
 **When you change it.** Look at the `pit-exit-squeeze` diagram.
 
@@ -629,15 +630,16 @@ issue list.
 
 **Works with.** [`race-sized-wear`](#race-sized-wear) follows the laps, [`seeded-grid`](#seeded-grid) the cars.
 
-**In the code.** `MAX_RACE_LAPS` (`limits.ts`), `TRACK_CHOICES` (`track_ids.ts`), `createRace` (`race_engine.ts`). The 11
-is typed by hand in `index.html`, `main.ts`, `race_session.ts`, `lobby_store.ts` and `server.ts`. Bots: Hard gets slower
+**In the code.** `MAX_CARS` and `MAX_RACE_LAPS` (`limits.ts`), `TRACK_CHOICES` (`track_ids.ts`), `createRace` (`race_engine.ts`). The
+lobby's selects in `index.html` list the numbers of cars by hand. Bots: Hard gets slower
 to decide with more cars. HUD: colours repeat after 6 cars.
 
-**Tests.** `race_engine.test.ts`: no more cars than the track has places. `races.contract.test.ts`: no 500-lap race.
+**Tests.** `race_engine.test.ts`: no more cars than the track has places. `limits.test.ts`: the lobby
+offers up to `MAX_CARS`. `races.contract.test.ts` and `api.contract.test.ts`: no 500-lap race, no 12 cars.
 
-**Gaps and plans.** No test checks the limit of 11 (#340). #332 makes it one constant and gives every car its own box.
+**Gaps and plans.** #332 gives every car its own box.
 
-**When you change it.** Change all five files, and check the size of a stored race (`MAX_LOGGED_ACTIONS`, `limits.ts`).
+**When you change it.** Change `MAX_CARS` and the selects in `index.html`, and check the size of a stored race (`MAX_LOGGED_ACTIONS`, `limits.ts`).
 
 ### `seeded-grid`
 
@@ -975,7 +977,7 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 **Tests.** `movement_system.test.ts`: low wears more tire than medium, high less.
 
 **Gaps and plans.** The low wing is not worth it today: the bots' setup search (`bestSetup`) picks it at no race length
-from 1 to 50 laps, on either track. No test covers it. #297 looks at it.
+from 1 to 50 laps, on either track. A known gap (#297, `bot_levels.test.ts`).
 
 **When you change it.** Run the setup sweep (see [`compounds`](#compounds)): it covers every tire and wing.
 

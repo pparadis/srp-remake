@@ -8,6 +8,7 @@
 // press E on the page.
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { MAX_CARS } from '../src/game/race/limits';
 import { createRace, createRaceContext } from '../src/game/race/race_engine';
 import { budgetLeftOf, editCar } from '../src/game/race/sandbox';
 import { resourcesOf } from '../src/game/systems/resource_system';
@@ -25,7 +26,9 @@ const { values } = parseArgs({
   }
 });
 const cells = values.cars?.split(',') ?? [];
-if (cells.length < 1 || cells.length > 11) throw new Error('--cars takes 1 to 11 cells');
+if (cells.length < 1 || cells.length > MAX_CARS) {
+  throw new Error(`--cars takes 1 to ${MAX_CARS} cells`);
+}
 if (new Set(cells).size !== cells.length) throw new Error('two cars on one cell');
 if (!isTrackId(values.track)) throw new Error(`no track ${values.track}`);
 

@@ -142,6 +142,8 @@ test('malformed or oversized uploads are refused before any replay', async (t) =
   assert.equal((await upload({})).statusCode, 400);
   assert.equal((await upload({ log: { ...log, rulesVersion: 'x'.repeat(33) } })).statusCode, 400);
   assert.equal((await upload({ log: { ...log, raceLaps: 500 } })).statusCode, 400);
+  const seats = Array.from({ length: 12 }, () => ({ isBot: true, ownerId: 'B' }));
+  assert.equal((await upload({ log: { ...log, seats } })).statusCode, 400);
   const many = Array.from({ length: 2001 }, () => ({ type: 'skip' }));
   assert.equal((await upload({ log: { ...log, actions: many } })).statusCode, 400);
   const huge = { ...log, seats: [{ isBot: false, ownerId: 'x'.repeat(200 * 1024) }] };

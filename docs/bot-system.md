@@ -377,6 +377,7 @@ sweep and the personality numbers in this section were measured before the lane 
   15); with 4 cars hard wins at 8. The scripted strategist wins 1 of 48 5-lap
   races and finishes 3.19 on average (5 of 48, 2.92). From last on the grid it is second in 10 of 13 3-lap races (0 of 13);
   pole still always wins. The Defender alone on the track never leaves lane 3 (in lane 1 after 2 moves); in a field it
-  plays 53% of its moves inside and 25% outside (98% and 0%).
+  plays 53% of its moves inside and 25% outside (98% and 0%). The bots' setup search picks the low wing at no length from
+  1 to 50 laps, on either oval.
 - **Known, left open:** Low wing still wins by 0.2 moves at one length (it is not asserted); no stop at 8 laps (medium/high
   at 7s beats a stop); `--setups` against three Normal bots (not the lone-car gate) is noisy at 8 laps.

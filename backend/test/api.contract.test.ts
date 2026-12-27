@@ -197,12 +197,16 @@ test('supports lobby create, settings patch, and join contracts', async (t) => {
   assert.equal(settingsBody.lobby.settings.botCars, 2);
   assert.equal(settingsBody.lobby.settings.raceLaps, 7);
 
-  const lapsPatch = (raceLaps: number) =>
+  const patch = (settings: Record<string, number>) =>
     app.inject({
       method: 'PATCH',
       url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/settings`,
-      payload: { playerToken: createdBody.playerToken, settings: { raceLaps } }
+      payload: { playerToken: createdBody.playerToken, settings }
     });
+  const lapsPatch = (raceLaps: number) => patch({ raceLaps });
+  for (const key of ['totalCars', 'humanCars', 'botCars']) {
+    assert.equal((await patch({ [key]: 12 })).statusCode, 400, `12 ${key}`);
+  }
   assert.equal((await lapsPatch(51)).statusCode, 400);
   assert.equal((await lapsPatch(50)).statusCode, 200);
 

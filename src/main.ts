@@ -18,7 +18,7 @@ import { randomPlayerName } from './game/player_name';
 import { createChat, isChatMessage } from './ui/chat';
 import { isCompactHud } from './ui/layout';
 import { isTypingTarget } from './ui/typing';
-import { MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from './game/race/limits';
+import { MAX_CARS, MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from './game/race/limits';
 import type { RaceLog } from './game/race/race_log';
 import { mountReplayBar } from './ui/replay_bar';
 import { loadRemoteRace } from './ui/remote_race';
@@ -255,7 +255,7 @@ try {
     raceLaps?: number;
   } | null;
   const cars = position?.cars?.length ?? 0;
-  if (cars >= 1 && cars <= 11) {
+  if (cars >= 1 && cars <= MAX_CARS) {
     soloSettings.botCars = cars - 1;
     positionReady = true;
   }

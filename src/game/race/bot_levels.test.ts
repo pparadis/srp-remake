@@ -5,6 +5,7 @@ import { parseTrack } from '../../validation/track_schema';
 import type { BotPolicy } from '../systems/bot_system';
 import type { TrackData } from '../types/track';
 import { playBenchRace, runBench, setupSweep, setupSweepGate } from './bot_bench';
+import { MAX_RACE_LAPS } from './limits';
 import {
   applyAction,
   createRace,
@@ -134,6 +135,17 @@ describe('setup sweep', () => {
   it.fails('KNOWN GAP (#297): has every compound fastest at some race length', () => {
     // measured: hard never is at these lengths (closest at 8: 32.00 turns, medium 31.75), only at 15 laps
     expect(gate.everyCompoundWinsSomewhere, gate.winners.join(', ')).toBe(true);
+  });
+
+  it.fails('KNOWN GAP (#297): the bots pick the low wing at some race length [wing]', () => {
+    // `createRace` deals `bestSetup`: high or medium at every length from 1 to 50 laps, on both ovals
+    const wings = [ctx, createRaceContext(parseTrack(bigOval))].flatMap((raceCtx) =>
+      Array.from(
+        { length: MAX_RACE_LAPS },
+        (_lap, i) => createRace(raceCtx, [{ isBot: true, ownerId: 'B' }], i + 1).cars[0]!.setup.wing
+      )
+    );
+    expect(wings).toContain('low');
   });
 
   it('has no single setup fastest at every race length', () => {

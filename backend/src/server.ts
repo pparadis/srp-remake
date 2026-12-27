@@ -13,7 +13,7 @@ import { createRaceStore, type RaceStore } from './race_store.js';
 import { createRealtime, seatOf, type LobbySocket } from './realtime.js';
 import { getRaceContext } from './tracks.js';
 import { must } from '../../src/game/must';
-import { MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from '../../src/game/race/limits';
+import { MAX_CARS, MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from '../../src/game/race/limits';
 import { replayEnd, type RaceLog } from '../../src/game/race/race_log';
 import { OTHER_RULES_MESSAGE, RULES_ID } from '../../src/game/rules/rules_id';
 import { MAX_SEED } from '../../src/game/systems/bot_style';
@@ -58,9 +58,9 @@ interface CreateAppOptions {
 
 const lobbySettingsPatchSchema = z.object({
   trackId: z.string().min(1).optional(),
-  totalCars: z.number().int().min(1).max(11).optional(),
-  humanCars: z.number().int().min(0).max(11).optional(),
-  botCars: z.number().int().min(0).max(11).optional(),
+  totalCars: z.number().int().min(1).max(MAX_CARS).optional(),
+  humanCars: z.number().int().min(0).max(MAX_CARS).optional(),
+  botCars: z.number().int().min(0).max(MAX_CARS).optional(),
   raceLaps: z.number().int().min(1).max(MAX_RACE_LAPS).optional(),
   turnTimerSec: z.union([z.literal(0), z.literal(30), z.literal(60), z.literal(120)]).optional(),
   botLevel: z.enum(BOT_LEVEL_CHOICES).optional(),
@@ -198,12 +198,21 @@ const raceLogSchema = z.object({
       })
     )
     .min(1)
-    .max(11),
+    .max(MAX_CARS),
   raceLaps: z.number().int().min(1).max(MAX_RACE_LAPS),
   seed: z.number().int().min(0).max(MAX_SEED),
   rulesVersion: rulesIdSchema,
   // A season's reversed grid (#273); createRace refuses one that is not a permutation of the seats.
-  grid: z.array(z.number().int().min(0).max(10)).max(11).optional(),
+  grid: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_CARS - 1)
+    )
+    .max(MAX_CARS)
+    .optional(),
   actions: z.array(turnActionSchema).max(MAX_LOGGED_ACTIONS)
 });
 

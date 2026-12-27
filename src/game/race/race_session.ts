@@ -66,6 +66,7 @@ import type { SandboxSnapshot } from '../../ui/sandbox_panel';
 import type { PitStints } from '../scenes/ui/pit_modal';
 import type { AppliedTurnSummary, PublicLobby, TurnSource } from '../../net/backend_api';
 import { toEngineRace } from '../../net/race_sync';
+import { MAX_CARS } from './limits';
 import { logAction, startRaceLog, type RaceLog } from './race_log';
 import type { SeasonCars } from './season_cars';
 
@@ -291,7 +292,7 @@ export class RaceSession {
   }
 
   private respawnForComposition(totalCars: number, humanCars: number, botCars: number) {
-    this.totalCars = Math.max(1, Math.min(11, Math.trunc(totalCars)));
+    this.totalCars = Math.max(1, Math.min(MAX_CARS, Math.trunc(totalCars)));
     this.humanCars = Math.max(0, Math.min(this.totalCars, Math.trunc(humanCars)));
     this.botCars = Math.max(0, Math.min(this.totalCars - this.humanCars, Math.trunc(botCars)));
     this.startRace(this.race.raceLaps);
