@@ -1110,9 +1110,11 @@ than half.
 
 ## History
 
-What changed, and when. Races played before the last line keep their result but have no recap or replay. The name in
-brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
+What changed, and when. Races played before the 2026-12-25 rules keep their result but have no recap or replay. The
+name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-26: `standings` and `finish` list level cars in the round's play order, as `leader-first` already did. No new
+  rules id: a recap or replay of an earlier race under these rules may now list level cars the other way round. #339
 - 2026-12-25: `lane-trade-off` replaces the fixed wear per lane, and `pit-entry` ends the move. #268, #329, #311 (races of its PR preview: `v6`)
 - 2026-11-24: a draft of the lane trade-off, played by choice only. #268 (`v5`)
 - 2026-10-31: `leader-first`, `pit-lane-passing`. #138, #249 (`v4`, tag `rules-v4`)
