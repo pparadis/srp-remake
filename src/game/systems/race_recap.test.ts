@@ -126,7 +126,7 @@ describe('finishOrder (#273)', () => {
     { order: [1, 2, 3], expected: [3, 1, 2] },
     { order: [2, 1, 3], expected: [3, 2, 1] }
   ])(
-    'level cars: standings, next round and results agree, play order $order (#339) [leader-first]',
+    'level cars: standings, next round and results agree, play order $order (#339) [leader-first] [standings]',
     ({ order, expected }) => {
       const seats = ['P1', 'P2', 'P3'].map((ownerId) => ({ isBot: false, ownerId }));
       const state = createRace(ctx, seats, 5);

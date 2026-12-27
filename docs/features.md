@@ -673,7 +673,7 @@ standings.
 
 - A car plays one move, then the turn passes to the next car.
 - At the start of each round the order is set again from the standings: laps, then lap position, the leader first. Level
-  cars keep their previous order.
+  cars keep the order of the round that ends.
 - Inside a round the order is fixed, even when a car overtakes.
 - A car serving its [stop](#pit-stop) keeps its place in the order, and its turn is passed.
 
@@ -737,26 +737,27 @@ stop, the rows behind the line.
 - More laps completed is ahead. On the same lap, the further lap position is ahead.
 - A car in the pit lane ranks as if it stood on the inside lane beside it. So the entry is still before the line, and a
   car past the pit's line cell has crossed it.
-- Level cars: the one whose turn comes sooner is listed first.
+- Level cars (side by side, on the same lap) are listed in the play order of the round, so they do not swap places as
+  turns pass.
 
-**Why.** Cells are not the same length in all lanes, so counting cells put neighbours in the wrong order. #14, #114
+**Why.** Cells are not the same length in all lanes, so counting cells put neighbours in the wrong order. Level cars once
+had a different order in the table, the next round and the results. #14, #114, #339
 
-**Works with.** [`leader-first`](#leader-first) sorts each round the same way, [`finish`](#finish) places the others.
+**Works with.** [`leader-first`](#leader-first) and [`finish`](#finish) use this same order, level cars included.
 [`lap-counting`](#lap-counting).
 
 **In the code.** `sortCarsByProgress` (`ordering_system.ts`), `rankPosition` and `trackFwd` (`track_index.ts`). HUD:
 `gapLabel` (`hud.ts`). Bots measure progress with `progressOf` (`bot_plan.ts`), which uses `forwardIndex`, so in a bend
 they can judge a car level that the table shows ahead.
 
-**Tests.** `ordering_system.test.ts`: laps first, neighbours in the outer lanes, the pit lane.
+**Tests.** `ordering_system.test.ts`: laps first, neighbours in the outer lanes, the pit lane, level
+cars. `race_recap.test.ts`: the table, the next round and the results list level cars alike.
 
-**Gaps and plans.** A bug, #339: two cars exactly side by side are ordered by three different rules. This table lists
-first the one whose turn comes sooner (so the two can swap as turns pass), the next round keeps last round's order, and
-the final results go by car number. So the results can show the two the other way round from the table. It never changes
-the winner.
+**Gaps and plans.** The feed ("passes Car 2 for P2") and the recap's place after each move give two level cars the same,
+better place.
 
-**When you change it.** `nextTurn` (`race_engine.ts`) and `finishOrder` (`race_recap.ts`) sort for themselves: change all
-three.
+**When you change it.** `nextTurn` (`race_engine.ts`) and `finishOrder` (`race_recap.ts`) use `sortCarsByProgress` too, so
+a change here also changes the play order and the results.
 
 ### `finish`
 
@@ -766,7 +767,8 @@ three.
 
 - A car wins on the move that completes the last lap. It may be in the pit lane.
 - The race ends at once: the rest of the round is not played, and no more actions are accepted.
-- The other cars are placed by the distance they have covered. Nobody drives on to the flag.
+- The other cars are placed as the [`standings`](#standings) list them at that moment, level cars included. Nobody drives
+  on to the flag.
 - Two cars that would finish in the same round: the one that plays first wins, not the one that would go further.
 
 **Why.** A turn-based race needs one clear end, and nobody should have to play on for 7th place. That the pit lane counts
