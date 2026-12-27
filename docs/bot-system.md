@@ -235,7 +235,7 @@ backend `seed.contract.test.ts`. The base behaviours that still hold:
 - Bot selects the furthest target when resources are healthy.
 - Bot prefers pit box when resources are low.
 - Bot skips only when there are no targets at all (no normal and no squeeze target).
-- Bot respects `disallowPitBoxTargets` after service.
+- Bot plans no second stop after its service (`Car.pitServiced`), until it is back on the track.
 
 ## Benchmark
 

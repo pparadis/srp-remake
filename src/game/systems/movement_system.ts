@@ -37,9 +37,8 @@ export interface TargetInfo {
 }
 
 interface MovementOptions {
-  // The car's number, which is its pit box, and whether it has had its service on this visit (no box then).
+  // The car's number, which is its pit box.
   box?: number;
-  disallowPitBoxTargets?: boolean;
   // The car ended its last move tucked in behind a car (not where it stands now: the leader has moved on by then).
   drafted?: boolean;
   // ... and has done so for DRAFT_SLINGSHOT_TURNS moves in a row: a lane change skips the +1 surcharge.
@@ -349,9 +348,9 @@ export function computeValidTargets(
 }
 
 /**
- * The pit lane (#332): up to `PIT_SPEED` cells along the driving lane, never through a car. A car that has not had its
- * service yet may go into its own box (`options.box`), from the cell before it, and no further than that cell: coming in
- * means a stop. After the service it pulls out onto the cell in front of the next box and drives to the exit. At pit
+ * The pit lane (#332): up to `PIT_SPEED` cells along the driving lane, never through a car. A car coming in may
+ * go into its own box (`options.box`), from the cell before it, and no further than that cell: coming in means a stop.
+ * After the service it pulls out onto the cell in front of the next box, past the way in, and drives to the exit. At pit
  * speed a car wears nothing and spends no move points, so no box is dearer than another.
  *
  * A move that reaches the exit, or starts on it, carries on along lane 1 while the cells are free: up to 3 of them, at
@@ -367,7 +366,7 @@ function computePitLaneTargets(
   costs: MovementCostContext
 ): Map<string, TargetInfo> {
   const { cellMap } = trackIndex;
-  const box = options.disallowPitBoxTargets ? undefined : trackIndex.pitBoxes.get(options.box ?? 0);
+  const box = trackIndex.pitBoxes.get(options.box ?? 0);
   const targets = new Map<string, TargetInfo>();
   const add = (id: string, distance: number, isPitTrigger: boolean) =>
     targets.set(id, { distance, moveSpend: 0, tireCost: 0, fuelCost: 0, isPitTrigger });

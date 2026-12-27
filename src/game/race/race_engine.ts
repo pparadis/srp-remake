@@ -254,7 +254,6 @@ export function computeTargets(
     maxSteps,
     {
       box: car.carId,
-      disallowPitBoxTargets: car.pitServiced,
       // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
       // did so is in its tow for this move, whatever the leader has done since.
       drafted: (car.draftTurns ?? 0) >= 1,

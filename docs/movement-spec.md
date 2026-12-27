@@ -118,9 +118,9 @@ cell. Each track has its own shape (the `pit` part of its spec in `tools/track_s
 
 ## Options
 
-`computeValidTargets` takes four values, all set by `computeTargets` from the car:
+`computeValidTargets` takes three values, all set by `computeTargets` from the car:
 
-- `box` (the car's number) and `disallowPitBoxTargets` (`Car.pitServiced`), for the pit lane;
+- `box` (the car's number), for the pit lane;
 - `drafted` and `slingshotReady`, both from `Car.draftTurns`.
 
 ## Laps

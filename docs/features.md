@@ -653,15 +653,15 @@ the number of stops in a race.
 
 **Works with.** [`pit-stop`](#pit-stop), [`own-pit-box`](#own-pit-box).
 
-**In the code.** `Car.pitServiced`: set by `applyPitStop` (`pit_system.ts`), cleared by `applyMove`
-(`move_commit_system.ts`), read as `disallowPitBoxTargets` (`movement_system.ts`). Bots: no second stop is planned. HUD:
-no pit advice.
+**In the code.** The shape of the pit lane does it: the way out of a box starts in front of the next one, past the way in
+(`next` in the track file). `Car.pitServiced` says the car has had its service: set by `applyPitStop` (`pit_system.ts`),
+cleared by `applyMove` (`move_commit_system.ts`). Bots: no second stop is planned. HUD: no pit advice.
 
-**Tests.** `movement_system.test.ts`: no box after the service.
+**Tests.** `pit_lane.test.ts`: from every box of both tracks, no box is offered on the way back to the track.
 
-**Gaps and plans.** None known.
+**Gaps and plans.** None known. A serviced car put back before its box by hand (the sandbox) is offered it again.
 
-**When you change it.** `pitServiced` is also what lets a car drive on out of its box.
+**When you change it.** The targets do not read `pitServiced`: a track where a box leads to another box needs a check there.
 
 ## The race
 

@@ -1,4 +1,3 @@
-import { PIT_LANE } from '../../constants';
 import type { ResourceRules } from '../../rules/resource_rules';
 import { getRemainingBudget } from '../../systems/move_budget_system';
 import type { TargetInfo } from '../../systems/movement_system';
@@ -20,7 +19,6 @@ interface BuildGameDebugSnapshotParams {
   botDecisionCount: number;
   // The race's tire, fuel and move-size rules.
   resources: ResourceRules;
-  disallowPitBoxTargets: boolean;
   spineLane?: number;
   // Race seed: with it the bots' personalities and the grid can be reproduced (`?seed=N`).
   seed?: number;
@@ -36,7 +34,6 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     validTargets,
     botDecisionCount,
     resources,
-    disallowPitBoxTargets,
     spineLane = 1
   } = params;
 
@@ -74,12 +71,10 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     })
     .sort((a, b) => a.carId - b.carId);
 
-  const activeCell = cellMap.get(activeCar.cellId);
   const occupied = new Set(cars.map((c) => c.cellId));
   const remainingBudget = getRemainingBudget(activeCar.moveCycle, resources.cycleBudget(activeCar));
   const maxSteps = Math.min(resources.moveCap(activeCar), Math.max(0, remainingBudget));
   const { tireRate, fuelRate } = resources.wearRates(activeCar.setup);
-  const inPitLane = activeCell?.laneIndex === PIT_LANE;
   const serializedTargets = Array.from(validTargets.entries()).map(([cellId, info]) => ({
     cellId,
     distance: info.distance,
@@ -104,10 +99,9 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     startFinishIds,
     activeCarId: activeCar.carId,
     movement: {
-      maxSteps: inPitLane ? 1 : maxSteps,
+      maxSteps,
       tireRate,
       fuelRate,
-      disallowPitBoxTargets,
       occupied: Array.from(occupied),
       validTargets: serializedTargets
     },

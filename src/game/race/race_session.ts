@@ -813,6 +813,8 @@ export class RaceSession {
     pos: { x: number; y: number } | null
   ): HudHover | null {
     if (!pos) return null;
+    // Pit cells are free, so out of the pits the fuel per cell driven says nothing about the track.
+    const fromPits = this.cellMap.get(this.activeCar.cellId)?.laneIndex === PIT_LANE;
     return {
       ...pos,
       distance: target.distance,
@@ -829,7 +831,9 @@ export class RaceSession {
       ...this.laneTireHud(cell.laneIndex),
       tireBefore: this.activeCar.tire,
       fuelBefore: this.activeCar.fuel,
-      ...(target.distance > 0 ? { fuelPerCell: target.fuelCost / target.distance } : {})
+      ...(target.distance > 0 && !fromPits
+        ? { fuelPerCell: target.fuelCost / target.distance }
+        : {})
     };
   }
 
@@ -1032,7 +1036,6 @@ export class RaceSession {
       validTargets: this.validTargets,
       botDecisionCount: this.botDecisionLog.length,
       resources: this.resources(),
-      disallowPitBoxTargets: this.activeCar.pitServiced,
       seed: this.race.seed
     });
   }
