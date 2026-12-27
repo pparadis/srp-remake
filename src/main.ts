@@ -147,7 +147,7 @@ const hudChatBody = hudPart('[data-testid="hud-chat-body"]');
 const hudChatUnread = hudPart('[data-testid="hud-chat-unread"]');
 const hudDrawerDot = hudPart('[data-testid="hud-drawer-dot"]');
 const hudDrawerToggle = hudPart('[data-testid="hud-drawer-toggle"]');
-// `?sandbox` (solo only): a dev tool to place cars by hand; `?pos=<base64 of a Copy debug snapshot>` starts from one.
+// `?sandbox` (solo only): a dev tool to place cars by hand; `?pos=<base64 of a Copy debug snapshot>` opens one.
 const sandbox = new URLSearchParams(window.location.search).has('sandbox');
 // Sharp canvas on a high-density screen (src/game/hidpi.ts), on by default; `?hidpi=0` turns it off and a bare `?hidpi`
 // adds a probe line. Read once, the router drops the query.
@@ -206,6 +206,7 @@ function startPosition(): string | undefined {
   }
 }
 const sandboxPosition = startPosition();
+let positionReady = false; // a readable `pos`: the page opens in the race, not on the home screen
 
 let game: ReturnType<typeof import('./game').startGame> | null = null;
 let gameStarting = false;
@@ -247,10 +248,20 @@ function setSeason(next: Season | null) {
 }
 
 try {
-  // a position decides how many cars the race needs
-  const cars =
-    (JSON.parse(sandboxPosition ?? 'null') as { cars?: unknown[] } | null)?.cars?.length ?? 0;
-  if (cars >= 1 && cars <= 11) soloSettings.botCars = cars - 1;
+  // a position decides the race it needs: how many cars, the track and the laps
+  const position = JSON.parse(sandboxPosition ?? 'null') as {
+    cars?: unknown[];
+    trackId?: string;
+    raceLaps?: number;
+  } | null;
+  const cars = position?.cars?.length ?? 0;
+  if (cars >= 1 && cars <= 11) {
+    soloSettings.botCars = cars - 1;
+    positionReady = true;
+  }
+  if (position?.trackId && isTrackId(position.trackId)) soloSettings.trackId = position.trackId;
+  const laps = Math.trunc(Number(position?.raceLaps));
+  if (laps >= 1 && laps <= MAX_RACE_LAPS) soloSettings.raceLaps = laps;
 } catch {
   // unreadable position: the scene will say so
 }
@@ -1959,3 +1970,9 @@ renderHomeTrack(homeTrack, undefined, {
   reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 });
 startRouter((route, source) => void handleRoute(route, source));
+if (positionReady && currentRoute().name === 'home') {
+  // The URL stays as it is, so a reload plays the same position again.
+  soloRaceRequested = true;
+  soloSettings.seed = urlSeed ?? freshSeed();
+  void handleRoute({ name: 'soloRace' }, 'replace');
+}

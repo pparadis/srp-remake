@@ -1097,7 +1097,8 @@ export class RaceSession {
     this.resetFeel();
   }
 
-  // Puts a "Copy debug" snapshot in place.
+  // Puts a "Copy debug" snapshot in place. With `play` in it (a link made to be tried, tools/position_link.ts) the race
+  // goes on from there at once: no edit mode, and no grid setup in the middle of a race.
   loadPosition(text: string) {
     let snapshot: unknown;
     try {
@@ -1110,6 +1111,10 @@ export class RaceSession {
     if (!refused) {
       this.carMoves.clear();
       this.log = null;
+      if ((snapshot as { play?: boolean }).play === true) {
+        for (const car of this.cars) car.setupLocked = true;
+        this.setEditing(false);
+      }
     }
     this.addLog(refused ? `Load refused: ${refused}` : 'Position loaded.');
   }

@@ -951,6 +951,18 @@ describe('RaceSession: sandbox', () => {
     expect(hud(session).sandbox).toBe('play');
     expect(session.logLines.at(-1)?.text).toBe('Sandbox: playing from here.');
   });
+
+  it('a position with `play` is played at once, with no grid setup', () => {
+    const session = solo({ sandbox: true });
+    const snapshot = session.debugSnapshot();
+    session.loadPosition(JSON.stringify(snapshot));
+    expect(session.editing).toBe(true);
+    session.loadPosition(JSON.stringify({ ...snapshot, play: true }));
+    expect(session.editing).toBe(false);
+    expect(session.canSetup()).toBe(false);
+    session.recomputeTargets();
+    expect(session.localCanControl()).toBe(true);
+  });
 });
 
 describe('RaceSession: tap to move', () => {

@@ -1777,10 +1777,13 @@ export class RaceScene extends Phaser.Scene {
         );
         break;
       case 'copy-link': {
-        const { cars, activeCarId } = this.session.debugSnapshot();
-        const pos = encodeURIComponent(btoa(JSON.stringify({ activeCarId, cars })));
+        const { cars, activeCarId, trackId } = this.session.debugSnapshot();
+        const { raceLaps } = this.session;
+        const pos = encodeURIComponent(
+          btoa(JSON.stringify({ trackId, raceLaps, activeCarId, cars }))
+        );
         const url = `${window.location.origin}${import.meta.env.BASE_URL}?sandbox&seed=${this.session.race.seed}&pos=${pos}`;
-        void this.copyText(url, 'Copied the sandbox link (open it, then Quick race).');
+        void this.copyText(url, 'Copied the sandbox link: it opens this position.');
         break;
       }
       case 'load':
