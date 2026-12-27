@@ -31,7 +31,8 @@ The rule is [`lane-change-price`](features.md#lane-change-price). How it is comp
 - `searchRoutes` walks breadth-first over pairs (cell, diagonal changes so far) and keeps the cheapest route to each cell:
   the lowest price, then the fewest cells. `price = cells + diagonal changes`.
 - `TargetInfo.distance` is the cells of that route, `moveSpend` its price. `laneChanges` is set from 2 changes on.
-- Moves into and out of the pit lane have no route price: `computeMoveSpend` gives 1. Moves along it cost 0.
+- Moves into and out of the pit lane have no route price: `computeMoveSpend` gives 1. Moves along it cost 0, and past the
+  exit `PIT_JOIN_PRICES` (1, 3 or 6).
 - The two ovals differ. The big one links a cell to the one diagonally ahead. The small one often links it to the cell
   beside it, so there the same change is a step to the side and one forward.
 
@@ -111,7 +112,8 @@ cell. Each track has its own shape (the `pit` part of its spec in `tools/track_s
   `forwardIndex` of the driving cell beside them.
 - `next` holds the diagonals: a driving cell leads to the next one and to the box one ahead of it, a box to the driving
   cell in front of the next box.
-- The driving lane is `5 k + 1` steps long, so the steps in and the steps out always take the same number of turns together.
+- The driving lane is `5 k + 1` steps long, so the steps in and the steps out always take the same number of turns together. The
+  cells of lane 1 a car joins on (`PIT_JOIN_PRICES`) do not count in it: they come on top.
 - `zoneIndex` is that of the nearest lane-1 cell, so two pit cells can share one.
 
 ## Options

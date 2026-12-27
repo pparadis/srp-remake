@@ -25,8 +25,8 @@ const SETUP_CHOICES: readonly CarSetup[] = (['medium', 'hard', 'soft'] as const)
     )
 );
 
-// A pit stop costs about this many cells of racing (#332): on the small oval 8 turns, the lost one included, cover 22
-// cells of the lap instead of about 62; on the big one 7 turns cover 18 instead of about 55. The lap is not lost: the
+// A pit stop costs about this many cells of racing (#332): on the small oval 7 turns, the lost one included, cover 24
+// cells of the lap instead of about 55; on the big one 6 turns cover 20 instead of about 47. The lap is not lost: the
 // start line crosses the pit lane, so a lap crossed there counts.
 export const PIT_LANE_CELLS = 40;
 // With an empty tire or tank a car moves 4 instead of ~8 per turn, so every cell it still has to

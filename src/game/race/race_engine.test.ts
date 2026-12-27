@@ -637,7 +637,11 @@ describe('squeeze out of a blocked pit exit [pit-exit-squeeze]', () => {
   it('gives a serviced car no pit-box targets and keeps the normal exit when free', () => {
     const { state, car } = exitRace();
     state.cars[1]!.cellId = 'Z17_L1_00';
-    expect([...computeTargets(ctx, state, car).keys()]).toEqual(['Z14_L1_00']);
+    expect([...computeTargets(ctx, state, car).keys()]).toEqual([
+      'Z14_L1_00',
+      'Z15_L1_00',
+      'Z16_L1_00'
+    ]);
     car.cellId = 'BOX_01'; // serviced: out of the box and on, never into another
     expect([...computeTargets(ctx, state, car).keys()]).toEqual([
       'PIT_06',

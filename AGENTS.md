@@ -164,6 +164,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
     through a car: a car right ahead leaves no target, so the car skips.
   - Each track has a pit lane of its own shape (`pit` in `tools/track_specs.ts`), and its length makes a stop take the same
     turns from every box (`validateTrack`).
+  - A move that reaches the pit exit carries on, up to 3 cells of lane 1 at `PIT_JOIN_PRICES` (1, 3, 6), on top of the 5.
   - Pit exit can connect to lane 1 (lane adjacency is not enforced for pit exit).
 
 ## Lap Counting

@@ -100,9 +100,7 @@ describe('pit-lane start line [lap-counting]', () => {
         const box = [...targets.keys()].find((id) =>
           ctx.cellMap.get(id)!.tags?.includes('PIT_BOX')
         );
-        const forward = [...targets.keys()].sort(
-          (a, b) => ctx.cellMap.get(b)!.forwardIndex - ctx.cellMap.get(a)!.forwardIndex
-        )[0]!;
+        const forward = [...targets.keys()].at(-1)!; // as far as it may, onto lane 1 when in reach
         const entry = [...targets.keys()].find((id) =>
           ctx.cellMap.get(id)!.tags?.includes('PIT_ENTRY')
         );
@@ -113,7 +111,7 @@ describe('pit-lane start line [lap-counting]', () => {
         expect(applyAction(ctx, state, action).ok).toBe(true);
         laps.push(car.lapCount);
       }
-      expect(ctx.cellMap.get(car.cellId)).toMatchObject({ laneIndex: 1, forwardIndex: 13 });
+      expect(ctx.cellMap.get(car.cellId)).toMatchObject({ laneIndex: 1, forwardIndex: 15 });
       expect(car.lapCount).toBe(2);
       // one credit, at the move that reaches the line cell, a box beside it or a cell beyond it
       expect(laps.filter((n, i) => n > (laps[i - 1] ?? 1))).toHaveLength(1);

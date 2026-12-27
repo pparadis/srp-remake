@@ -66,7 +66,12 @@ describe('movePath', () => {
     expect(movePath(idx, 'Z20_L1_00', 'PIT_00')).toEqual(['Z20_L1_00', 'PIT_00']);
     expect(movePath(idx, 'PIT_07', 'BOX_06')).toEqual(['PIT_07', 'PIT_08', 'PIT_09', 'BOX_06']);
     expect(movePath(idx, 'BOX_06', 'PIT_13')).toEqual(['BOX_06', 'PIT_11', 'PIT_12', 'PIT_13']);
-    expect(movePath(idx, 'PIT_21', 'Z14_L1_00')).toEqual(['PIT_21', 'Z14_L1_00']);
+    expect(movePath(idx, 'PIT_20', 'Z15_L1_00')).toEqual([
+      'PIT_20',
+      'PIT_21',
+      'Z14_L1_00',
+      'Z15_L1_00'
+    ]);
   });
 
   it('draws no move on the track through the pit lane (#329)', () => {
@@ -105,6 +110,7 @@ describe('movePath', () => {
       ['Z27_L1_00', ['Z28_L1_00']],
       ['Z28_L1_00', ['Z01_L1_00', 'Z02_L2_00']],
       ['PIT_00', []],
+      ['PIT_18', []],
       ['BOX_06', ['PIT_13']]
     ];
     for (const [start, others] of setups) {

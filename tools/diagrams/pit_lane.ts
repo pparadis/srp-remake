@@ -71,13 +71,14 @@ export const PIT_LANE_PANELS: StripSpec[] = [
     mark: pitAhead
   },
   {
-    title: 'The exit leads back onto lane 1',
-    note: 'The last cell of the pit lane is the PIT_EXIT cell: one step, onto lane 1.',
-    start: 'PIT_21',
+    title: 'Joining the track: a move that reaches the exit carries on, up to 3 cells of lane 1',
+    note: 'The car is accelerating, so each cell costs one point more than the last: 1, 3 or 6 in all.',
+    start: 'PIT_20',
+    serviced: true,
     cars: [],
-    zones: [12, 13, 14, 15, 16],
+    zones: [12, 13, 14, 15, 16, 17],
     lanes: [1, 0],
-    mark: (c) => c.laneIndex === 1 && c.zoneIndex > 13
+    mark: (c) => c.tags?.includes('PIT_EXIT') === true || (c.laneIndex === 1 && c.zoneIndex > 13)
   }
 ];
 

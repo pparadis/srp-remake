@@ -147,7 +147,7 @@ describe('computeValidTargets', () => {
     expect(targets.has('P1')).toBe(true);
   });
 
-  it('limits pit lane movement to 1 step [pit-lane]', () => {
+  it('leaves the pit lane by the exit, along lane 1 only [pit-lane]', () => {
     const track = makeTrack();
     const targets = computeValidTargets(
       buildTrackIndex(track),
@@ -165,8 +165,7 @@ describe('computeValidTargets', () => {
         }
       }
     );
-    expect(targets.has('P2')).toBe(true);
-    expect(targets.size).toBe(1);
+    expect([...targets.keys()]).toEqual(['P2', 'B0', 'A0']);
   });
 
   it('[one-lane-a-move] prevents lane changes beyond adjacent lanes', () => {
@@ -1131,7 +1130,7 @@ describe('computeSqueezeTargets (pit exit blocked) [pit-exit-squeeze]', () => {
     expect(squeeze('PIT_20', new Set(['PIT_20', exitCell])).size).toBe(0);
     expect(squeeze('BOX_06', new Set(['BOX_06', 'PIT_11'])).size).toBe(0);
     const free = new Set([exitCell]);
-    expect([...normal(exitCell, free).keys()]).toEqual(['Z14_L1_00']);
+    expect([...normal(exitCell, free).keys()]).toEqual(['Z14_L1_00', 'Z15_L1_00', 'Z16_L1_00']);
     expect(squeeze(exitCell, free).size).toBe(0);
   });
 });

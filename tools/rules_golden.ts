@@ -181,6 +181,12 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     start: 'PIT_01',
     cars: ['PIT_02'],
     move: 'PIT_02'
+  },
+  {
+    name: 'joining the track from the pit lane (#332)',
+    start: 'PIT_20',
+    cars: [],
+    move: 'Z16_L1_00'
   }
 ];
 

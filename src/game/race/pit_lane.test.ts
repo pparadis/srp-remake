@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import big from '../../../public/tracks/oval32_3lanes.json';
 import small from '../../../public/tracks/oval16_3lanes.json';
 import { MAX_CARS } from './limits';
-import { PIT_SPEED } from '../constants';
+import { PIT_JOIN_PRICES, PIT_SPEED } from '../constants';
 import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
 import {
@@ -110,13 +110,71 @@ describe('the pit speed limit (#332) [pit-lane]', () => {
       expect([t.moveSpend, t.tireCost, t.fuelCost]).toEqual([0, 0, 0]);
     }
   });
+});
 
-  it('stops at the pit exit, and joins the inside lane on the next move', () => {
-    const p = position(oval, 2, 'PIT_19');
+describe('joining the track from the pit lane (#332) [pit-join]', () => {
+  const leaving = (cellId: string, others: Record<number, string> = {}) => {
+    const p = position(oval, 2, cellId, others);
     p.car.pitServiced = true;
-    expect(ids(oval, p)).toEqual(['PIT_20', 'PIT_21']);
-    p.car.cellId = 'PIT_21';
-    expect(ids(oval, p)).toEqual(['Z14_L1_00']);
+    return p;
+  };
+  const prices = (p: { state: RaceState; car: Car }) =>
+    [...computeTargets(oval, p.state, p.car)].map(([id, t]) => [id, t.moveSpend]);
+  const join = [
+    ['Z14_L1_00', 1],
+    ['Z15_L1_00', 3],
+    ['Z16_L1_00', 6]
+  ];
+
+  it('carries on past the exit in the same move, each cell of lane 1 dearer than the last', () => {
+    expect(prices(leaving('PIT_20'))).toEqual([['PIT_21', 0], ...join]);
+    expect(prices(leaving('PIT_21'))).toEqual(join);
+    expect(PIT_JOIN_PRICES).toEqual([1, 3, 6]);
+  });
+
+  it('gives the same three cells however far the car drove to the exit, and none short of it', () => {
+    expect(prices(leaving('PIT_16')).slice(-4)).toEqual([['PIT_21', 0], ...join]);
+    expect(ids(oval, leaving('PIT_15')).at(-1)).toBe('PIT_20');
+  });
+
+  it('wears tires and fuel for the cells on the track only', () => {
+    const wear = (cellId: string) => {
+      const p = leaving(cellId);
+      const t = computeTargets(oval, p.state, p.car).get('Z15_L1_00')!;
+      return [t.tireCost, t.fuelCost];
+    };
+    expect(wear('PIT_16')).toEqual(wear('PIT_21'));
+    expect(wear('PIT_16').every((n) => n > 0)).toBe(true);
+  });
+
+  it('stops behind a car, at the exit or on lane 1', () => {
+    expect(ids(oval, leaving('PIT_20', { 1: 'Z15_L1_00' }))).toEqual(['PIT_21', 'Z14_L1_00']);
+    expect(ids(oval, leaving('PIT_20', { 1: 'Z14_L1_00' }))).toEqual(['PIT_21']);
+    expect(ids(oval, leaving('PIT_19', { 1: 'PIT_21' }))).toEqual(['PIT_20']);
+  });
+
+  it('needs the move points: an empty car, capped at 4, gets two cells', () => {
+    const p = leaving('PIT_20');
+    p.car.fuel = 0;
+    expect(ids(oval, p)).toEqual(['PIT_21', 'Z14_L1_00', 'Z15_L1_00']);
+  });
+
+  it('is a normal end of the visit: back on lane 1, points spent, a new stop possible', () => {
+    const p = leaving('PIT_18');
+    const { car } = p;
+    expect(applyAction(oval, p.state, { type: 'move', targetCellId: 'Z16_L1_00' }).ok).toBe(true);
+    expect([car.cellId, car.pitServiced, car.moveCycle.spent[0], car.lapCount]).toEqual([
+      'Z16_L1_00',
+      false,
+      6,
+      1
+    ]);
+  });
+
+  it('a bot never stops on the exit when it can join', () => {
+    const p = leaving('PIT_18');
+    const { action } = decideBotAction(oval, p.state);
+    expect(action.type === 'move' && oval.cellMap.get(action.targetCellId)!.laneIndex).toBe(1);
   });
 });
 
@@ -157,8 +215,8 @@ describe('a car in the way in the pit lane (#332) [pit-lane-blocked]', () => {
 
 describe('every box costs the same (#332) [equal-pit-stop]', () => {
   it.each([
-    ['small', oval, 8],
-    ['big', bigOval, 7]
+    ['small', oval, 7],
+    ['big', bigOval, 6]
   ] as const)('on the %s oval, with a clear lane', (_name, ctx, turns) => {
     const all = Array.from({ length: MAX_CARS }, (_slot, i) => stopTurns(ctx, i + 1));
     expect(all).toEqual(all.map(() => turns));
