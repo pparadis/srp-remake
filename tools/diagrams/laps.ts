@@ -144,18 +144,22 @@ function drawLapPanel(ctx: RaceContext, p: LapPanel, y: number): { svg: string; 
   [p.start, ...p.moves].forEach((id, i) => {
     const c = bend.cellPos.get(id)!;
     const gained = i > 0 && laps[i]! > laps[i - 1]!;
+    // under the box when there is one there: it touches the pit lane
+    const cell = ctx.cellMap.get(id)!;
+    const box = ctx.trackIndex.track.cells.find(
+      (b) =>
+        b.box !== undefined &&
+        b.laneIndex === cell.laneIndex &&
+        b.forwardIndex === cell.forwardIndex
+    );
+    const boxPos = box && bend.cellPos.get(box.id);
     parts.push(
-      text(
-        c.x,
-        c.y + (ctx.cellMap.get(id)!.box === undefined ? 38 : 50),
-        `laps ${laps[i]}${gained ? ' +1' : ''}`,
-        {
-          size: 11,
-          bold: gained,
-          anchor: 'middle',
-          color: gained ? COLORS.good : COLORS.muted
-        }
-      )
+      text(c.x, boxPos ? boxPos.y + 50 : c.y + 38, `laps ${laps[i]}${gained ? ' +1' : ''}`, {
+        size: 11,
+        bold: gained,
+        anchor: 'middle',
+        color: gained ? COLORS.good : COLORS.muted
+      })
     );
   });
   return { svg: parts.join('\n'), height };

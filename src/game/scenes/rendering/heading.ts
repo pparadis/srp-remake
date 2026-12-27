@@ -1,4 +1,6 @@
+import { PIT_LANE } from '../../constants';
 import type { TrackCell } from '../../types/track';
+import { pitArea } from './pit_area';
 
 interface Vec {
   x: number;
@@ -16,10 +18,7 @@ function previousCells(cellMap: CellMap): Map<string, TrackCell> {
     previous = new Map();
     for (const cell of cellMap.values()) {
       for (const id of cell.next) {
-        // a pit box also leads into the driving lane: the lane's own cell is the one before it
-        if (cellMap.get(id)?.laneIndex === cell.laneIndex && cell.box === undefined) {
-          previous.set(id, cell);
-        }
+        if (cellMap.get(id)?.laneIndex === cell.laneIndex) previous.set(id, cell);
       }
     }
     previousCache.set(cellMap, previous);
@@ -27,24 +26,20 @@ function previousCells(cellMap: CellMap): Map<string, TrackCell> {
   return previous;
 }
 
-// The pit boxes stand in one straight row (#332): a car in one points along the row, from a box to the next.
-function boxRowHeading(cell: TrackCell, cellMap: CellMap): Vec {
-  let first = cell;
-  let last = cell;
-  for (const c of cellMap.values()) {
-    if (c.box === undefined) continue;
-    if (c.box < (first.box ?? 0)) first = c;
-    if (c.box > (last.box ?? 0)) last = c;
-  }
-  const v = { x: last.pos.x - first.pos.x, y: last.pos.y - first.pos.y };
-  const len = Math.hypot(v.x, v.y);
-  return len > 0 ? { x: v.x / len, y: v.y / len } : { x: 1, y: 0 };
-}
+const pitCache = new WeakMap<CellMap, Map<string, Vec>>();
 
 // Direction of travel: previous -> next cell on the same lane (central difference, which matches
-// the smoothed lane line the car sits on). Falls back to the plain next cell at lane ends (pit).
+// the smoothed lane line the car sits on); in the pits, boxes included, along the track beside the cell (#332).
 export function headingOf(cell: TrackCell, cellMap: CellMap): Vec {
-  if (cell.box !== undefined) return boxRowHeading(cell, cellMap);
+  if (cell.laneIndex === PIT_LANE) {
+    let pit = pitCache.get(cellMap);
+    if (!pit) {
+      pit = pitArea({ cells: [...cellMap.values()] }).directions;
+      pitCache.set(cellMap, pit);
+    }
+    const direction = pit.get(cell.id);
+    if (direction) return direction;
+  }
   const nexts = cell.next.map((id) => cellMap.get(id));
   const next = nexts.find((c) => c && c.laneIndex === cell.laneIndex) ?? nexts[0];
   const prev = previousCells(cellMap).get(cell.id);

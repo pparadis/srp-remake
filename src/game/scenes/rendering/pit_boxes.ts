@@ -1,45 +1,49 @@
-import type { TrackCell, TrackData } from '../../types/track';
+import type { TrackData } from '../../types/track';
+import { BOX_BACK, PIT_LANE_EDGE, pitArea } from './pit_area';
 
-/** Where the number of a pit box is written, from the centre of the box (away from the driving lane). */
-const NUMBER_OFFSET = 25;
+/** Where the number of a pit box is written, from the back of the box (on the grass, past the kerb). */
+const NUMBER_OFFSET = 17;
+/** Keeps the coloured lines of two neighbours side by side, not on top of each other. */
+const MARGIN = 2;
+
+interface Vec {
+  x: number;
+  y: number;
+}
 
 export interface PitBoxView {
-  cell: TrackCell;
   carId: number;
   /** A car of this race owns it; the others are drawn dim. */
   used: boolean;
   mine: boolean;
-  /** The bay along the row. */
-  length: number;
+  /** Three sides of the box, open onto the driving lane: from the lane to the back, along it and to the lane again. */
+  walls: Vec[];
+  /** Its fourth side, along the driving lane, which closes `walls`. */
+  mouth: Vec[];
   /** Centre of the number. */
-  label: { x: number; y: number };
+  label: Vec;
 }
 
 /** The pit boxes as the board marks them (#332): one per car number, lit for the `cars` in the race, `myCarId`'s stands out. */
 export function pitBoxViews(track: TrackData, cars: number, myCarId: number | null): PitBoxView[] {
-  const [first, second] = track.cells.filter((c) => c.box !== undefined);
-  const length =
-    first && second ? Math.hypot(second.pos.x - first.pos.x, second.pos.y - first.pos.y) - 5 : 0;
-  return track.cells.flatMap((cell) => {
-    if (cell.box === undefined) return [];
-    // the cell of the driving lane beside the box has the same forwardIndex
-    const beside = track.cells.find(
-      (c) => c.laneIndex === cell.laneIndex && !c.box && c.forwardIndex === cell.forwardIndex
-    );
-    const from = beside ?? cell;
-    const d = Math.hypot(cell.pos.x - from.pos.x, cell.pos.y - from.pos.y) || 1;
-    return [
-      {
-        cell,
-        carId: cell.box,
-        used: cell.box <= cars,
-        mine: cell.box === myCarId,
-        length,
-        label: {
-          x: cell.pos.x + ((cell.pos.x - from.pos.x) / d) * NUMBER_OFFSET,
-          y: cell.pos.y + ((cell.pos.y - from.pos.y) / d) * NUMBER_OFFSET
-        }
-      }
-    ];
+  const area = pitArea(track);
+  return area.bays.map(({ cell, from, to }) => {
+    const carId = cell.box ?? 0;
+    const a = area.at(from, PIT_LANE_EDGE);
+    const b = area.at(to, PIT_LANE_EDGE);
+    const margin = (MARGIN * (to - from)) / Math.hypot(b.x - a.x, b.y - a.y);
+    const [start, end] = [from + margin, to - margin];
+    return {
+      carId,
+      used: carId <= cars,
+      mine: carId === myCarId,
+      walls: [
+        area.at(start, PIT_LANE_EDGE),
+        ...area.line(start, end, BOX_BACK - MARGIN),
+        area.at(end, PIT_LANE_EDGE)
+      ],
+      mouth: area.line(start, end, PIT_LANE_EDGE).reverse(),
+      label: area.at((from + to) / 2, BOX_BACK + NUMBER_OFFSET)
+    };
   });
 }

@@ -13,6 +13,8 @@ export interface Point {
 export interface Bend {
   cellPos: Map<string, Point>;
   svg: string;
+  /** radius of a dot: smaller when a long stretch had to shrink to fit */
+  r: number;
   /** from `box.y` to the bottom of the lowest dot */
   height: number;
 }
@@ -120,9 +122,18 @@ export function drawBend(
     for (const c of laneCells(lane)) {
       const p = cellPos.get(c.id)!;
       if (c.box !== undefined) {
-        const w = r * 2.4;
+        // as on the board: a box touches the pit lane and the boxes beside it, which it meets halfway
+        const beside = (step: number) =>
+          [...cellPos].find(([id]) => trackIndex.pitBoxes.get(c.box! + step)?.id === id)?.[1];
+        const [before, after] = [beside(-1), beside(1)];
+        // the ends of the row stay inside the panel
+        const [toLeft, toRight] = [p.x - box.x + 12, box.x + box.w + 12 - p.x];
+        const half = Math.abs((after ?? before ?? p).x - p.x) / 2 || r * 1.2;
+        const left = before ? (p.x - before.x) / 2 : Math.min(half, toLeft);
+        const right = after ? (after.x - p.x) / 2 : Math.min(half, toRight);
+        const h = SIDE_BY_SIDE * scale;
         parts.push(
-          `<rect x="${(p.x - w / 2).toFixed(1)}" y="${(p.y - r).toFixed(1)}" width="${w.toFixed(1)}" height="${(2 * r).toFixed(1)}" rx="4" fill="${COLORS.bg}" stroke="${COLORS.lane[lane]!}" stroke-width="1.5"/>`
+          `<rect x="${(p.x - left).toFixed(1)}" y="${(p.y - h / 2).toFixed(1)}" width="${(left + right).toFixed(1)}" height="${h.toFixed(1)}" fill="${COLORS.bg}" stroke="${COLORS.lane[lane]!}" stroke-width="1.5"/>`
         );
         parts.push(text(p.x, p.y + 34, `box ${c.box}`, { anchor: 'middle', size: 11 }));
         continue;
@@ -139,7 +150,7 @@ export function drawBend(
     parts.push(text(lx, box.y - 8, LANE_NAMES[lane]!, { size: 11, color: COLORS.lane[lane]! }));
     lx += LANE_NAMES[lane]!.length * 7 + 22;
   }
-  return { cellPos, svg: parts.join('\n'), height: (maxY - minY) * scale + 2 * r };
+  return { cellPos, r, svg: parts.join('\n'), height: (maxY - minY) * scale + 2 * r };
 }
 
 /**

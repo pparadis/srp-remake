@@ -43,13 +43,8 @@ import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
 import { TargetMarkers, type TargetMarker } from './ui/target_markers';
 import { badgeTexture, carBodyTexture } from './rendering/baked_textures';
 import { trackBakeScale } from './rendering/track_bake';
-import { pitBoxViews } from './rendering/pit_boxes';
-import {
-  drawTrack as drawTrackGraphics,
-  fillQuad,
-  laneColor,
-  PIT_BOX_WIDTH
-} from './rendering/track_renderer';
+import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
+import { drawTrack as drawTrackGraphics, laneColor } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
 import { roadPath } from './rendering/road_path';
@@ -176,7 +171,6 @@ export class RaceScene extends Phaser.Scene {
   // The preview of the move the player is about to make, and the last move of each car (docs/strategy-and-feel.md).
   private gPreview!: Phaser.GameObjects.Graphics;
   private gTow!: Phaser.GameObjects.Graphics;
-  private gPitBoxes!: Phaser.GameObjects.Graphics;
   private pitBoxLabels: Phaser.GameObjects.Text[] = [];
   /** What the pit boxes were last drawn for: they only change with the field or the player's car. */
   private pitBoxesDrawn = '';
@@ -291,7 +285,6 @@ export class RaceScene extends Phaser.Scene {
     // above the track, the trails and the target rings; under the cost labels and the cars
     this.gPreview = this.add.graphics().setDepth(8);
     this.gTow = this.add.graphics().setDepth(3); // under the target rings, the preview and the cars
-    this.gPitBoxes = this.add.graphics();
     this.drawTrack();
     this.centerTrack();
     this.setUIFixed();
@@ -1643,6 +1636,7 @@ export class RaceScene extends Phaser.Scene {
       graphics: this.gTrack,
       track: this.track,
       cellMap: this.cellMap,
+      boxes: this.labelPitBoxes(),
       showForwardIndex: this.showForwardIndex,
       renderForwardIndexOverlay: () => this.renderForwardIndexOverlay(),
       scale: k
@@ -1661,26 +1655,18 @@ export class RaceScene extends Phaser.Scene {
       .setScale(1 / k);
   }
 
-  /** Marks the pit boxes (#332): the number of each, in the colour of its car, and the player's own filled in. */
-  private drawPitBoxes() {
-    const mine = this.session.localCar()?.carId ?? null;
-    const key = `${this.cars.length}|${mine}`;
-    if (key === this.pitBoxesDrawn) return;
-    this.pitBoxesDrawn = key;
-    this.gPitBoxes.clear();
+  private pitBoxOwners(): string {
+    return `${this.cars.length}|${this.session.localCar()?.carId}`;
+  }
+
+  /** The pit boxes to bake into the track picture (#332), with the number of each written beside it. */
+  private labelPitBoxes(): PitBoxView[] {
+    this.pitBoxesDrawn = this.pitBoxOwners();
     for (const label of this.pitBoxLabels) label.destroy();
-    this.pitBoxLabels = pitBoxViews(this.track, this.cars.length, mine).map((box) => {
-      const color = Phaser.Display.Color.HexStringToColor(carColor(box.carId - 1)).color;
-      const heading = headingOf(box.cell, this.cellMap);
-      if (box.mine) {
-        this.gPitBoxes.fillStyle(color, 0.45);
-        fillQuad(this.gPitBoxes, box.cell.pos, heading, box.length, PIT_BOX_WIDTH);
-      }
-      if (box.used) {
-        this.gPitBoxes.lineStyle(box.mine ? 3 : 2, color, 1);
-        fillQuad(this.gPitBoxes, box.cell.pos, heading, box.length - 4, PIT_BOX_WIDTH - 4, true);
-      }
-      return this.add
+    const mine = this.session.localCar()?.carId ?? null;
+    const boxes = pitBoxViews(this.track, this.cars.length, mine);
+    this.pitBoxLabels = boxes.map((box) =>
+      this.add
         .text(box.label.x, box.label.y, String(box.carId), {
           fontFamily: UI_FONT,
           resolution: textResolution(),
@@ -1692,8 +1678,9 @@ export class RaceScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setAlpha(box.used ? 1 : 0.35)
-        .setDepth(1);
-    });
+        .setDepth(1)
+    );
+    return boxes;
   }
 
   private findNearestCell(x: number, y: number, maxDist: number): TrackCell | null {
@@ -1764,7 +1751,7 @@ export class RaceScene extends Phaser.Scene {
       cellScreenPos: (cellId) => this.cellScreenPos(cellId)
     });
     if (!snapshot) return;
-    this.drawPitBoxes();
+    if (this.pitBoxesDrawn !== this.pitBoxOwners()) this.drawTrack();
     window.dispatchEvent(new CustomEvent('srp:hud', { detail: snapshot }));
     if (this.sandbox) {
       window.dispatchEvent(

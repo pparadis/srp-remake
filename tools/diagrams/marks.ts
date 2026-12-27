@@ -87,16 +87,16 @@ export function drawTuck(p: Point, gap: number | null): string {
 }
 
 /** A free cell the engine offers, with the move points it costs; or, when it does not, a cross. */
-export function drawOffer(p: Point, info: TargetInfo | undefined): string {
+export function drawOffer(p: Point, info: TargetInfo | undefined, r: number): string {
   // an opaque disc first: it hides the cell's forwardIndex underneath
-  const cover = circle(p.x, p.y, 21, `fill="${COLORS.bg}"`) + '\n';
+  const cover = circle(p.x, p.y, r, `fill="${COLORS.bg}"`) + '\n';
   if (info) {
     return (
       cover +
       circle(
         p.x,
         p.y,
-        21,
+        r,
         `fill="${COLORS.good}" fill-opacity="0.2" stroke="${COLORS.good}" stroke-width="2"`
       ) +
       '\n' +
@@ -113,7 +113,7 @@ export function drawOffer(p: Point, info: TargetInfo | undefined): string {
     circle(
       p.x,
       p.y,
-      21,
+      r,
       `fill="${COLORS.bg}" stroke="${COLORS.bad}" stroke-width="1.5" stroke-dasharray="3 3"`
     ) +
     '\n' +
