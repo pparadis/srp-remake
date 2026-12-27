@@ -95,7 +95,7 @@ export type RaceAction =
  * - `use_pit_action`: a `move` action targeting a pit box (must use `pit` instead).
  * - `invalid_setup`: the `setup` field fails `isValidSetup`.
  * - `setup_locked`: a `setup` action after the car's first move.
- * - `moves_available`: a `skip` action when the car still has legal targets.
+ * - `moves_available`: a `skip` action when the car must play one of its targets (`canSkipTurn`).
  */
 export type RejectReason =
   | 'race_finished'
@@ -233,7 +233,7 @@ export function getActiveCar(state: RaceState): Car {
  * When no normal target exists the car is boxed in; squeeze targets are appended
  * (free main-lane cells reachable by passing occupied ones at `SQUEEZE_SURCHARGE_PER_CAR`
  * extra move points each).  The map is empty only when a boxed-in car has no squeeze
- * option either — in that case the car must `skip`.
+ * option either — in that case the car must `skip`. See `canSkipTurn` for when it may.
  */
 export function computeTargets(
   ctx: RaceContext,
@@ -263,14 +263,23 @@ export function computeTargets(
     costs
   );
   if (car.state !== 'ACTIVE') return normal;
-  // A pit entry alone does not count as a way out: the squeeze is offered next to it (#137).
-  const inPit = ctx.cellMap.get(car.cellId)?.laneIndex === PIT_LANE;
-  const wayOut = inPit
-    ? normal.size > 0
-    : [...normal.keys()].some((id) => ctx.cellMap.get(id)?.laneIndex !== PIT_LANE);
-  if (wayOut) return normal;
+  if (hasWayOut(ctx, car, normal)) return normal;
   const squeeze = computeSqueezeTargets(ctx.trackIndex, car.cellId, occupied, maxSteps, costs);
   return new Map([...normal, ...squeeze]);
+}
+
+/**
+ * Whether one of `targets` takes the car on. On the track a pit entry alone does not: the squeeze is offered next to it
+ * (#137), and with too few points for a squeeze the car may skip instead of being forced into a stop (#338).
+ */
+function hasWayOut(ctx: RaceContext, car: Car, targets: Map<string, TargetInfo>): boolean {
+  if (ctx.cellMap.get(car.cellId)?.laneIndex === PIT_LANE) return targets.size > 0;
+  return [...targets.keys()].some((id) => ctx.cellMap.get(id)?.laneIndex !== PIT_LANE);
+}
+
+/** Whether `car` may skip its turn; `targets` are its own, from `computeTargets`. */
+export function canSkipTurn(ctx: RaceContext, car: Car, targets: Map<string, TargetInfo>): boolean {
+  return car.state !== 'ACTIVE' || !hasWayOut(ctx, car, targets);
 }
 
 /**
@@ -361,7 +370,7 @@ export function applyAction(
   }
 
   if (action.type === 'skip') {
-    if (car.state === 'ACTIVE' && (knownTargets ?? computeTargets(ctx, state, car)).size > 0) {
+    if (!canSkipTurn(ctx, car, knownTargets ?? computeTargets(ctx, state, car))) {
       return { ok: false, reason: 'moves_available' };
     }
     car.setupLocked = true;

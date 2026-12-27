@@ -19,7 +19,7 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`move-budget`](#move-budget)                   | Five turns share one budget of 34 to 43 points.                                           |
 | [`squeeze`](#squeeze)                           | A boxed-in car may push through, for 2 extra points per car.                              |
 | [`pit-exit-squeeze`](#pit-exit-squeeze)         | A car blocked at the pit exit may push out, up to 3 cells.                                |
-| [`skip-only-when-stuck`](#skip-only-when-stuck) | You may skip a turn only when you have no move at all.                                    |
+| [`skip-only-when-stuck`](#skip-only-when-stuck) | You may skip a turn only when you have no move, or only the pit entry.                    |
 | **Slipstream**                                  |                                                                                           |
 | [`drafting`](#drafting)                         | End a move 1 or 2 cells behind a car and your next move wears less.                       |
 | [`slingshot`](#slingshot)                       | After two such moves in a row, one lane change is free.                                   |
@@ -260,7 +260,7 @@ are offered.
 **The rule.**
 
 - Offered only when you have no normal move on the track. A free pit entry does not count as a way out: it is offered
-  next to the squeeze.
+  next to the squeeze. With too few points for a squeeze you may [skip](#skip-only-when-stuck) instead.
 - You drive through the cars and end on a free cell in your lane or the next one, further ahead.
 - Price = cells + diagonal lane changes + 2 for each car passed. The usual cap and budget apply.
 - Cars passed are those between start and end in your lane and in the lane you end in. There is at least one.
@@ -322,28 +322,35 @@ the state after the exit.
 
 ### `skip-only-when-stuck`
 
-**You see.** The Skip button works only when you have no move.
+**You see.** The Skip button works only when you have no move, or when your only move is into the pits. Then the banner
+says "Boxed in - skip, or go into the pits".
 
 **The rule.**
 
-- A skip is refused while the car has any target, a squeeze or the pit entry included.
+- A skip is refused while the car has any target, a squeeze included.
+- One exception: on the track, with the pit entry as the only target, the car may skip or go in. This needs a blocked car
+  on the last inside cell before the entry with 3 points or fewer (the cheapest squeeze costs 4).
+- In the pit lane there is no exception: a car that went in goes on.
 - A skip costs no points, tire or fuel. It uses one of the five turns of the [budget](#move-budget), ends the
   [tow](#drafting) and closes the [grid setup](#grid-setup).
 - A stopped car does not skip: the engine passes its turn ([`pit-stop`](#pit-stop)).
 
 **Why.** Nobody may stand still on purpose to block the track or to wait for a better round. Older than the issue list.
+The exception is there because a stop costs many turns, and nobody should be forced into one. #338
 
 **Works with.** [`squeeze`](#squeeze), [`move-budget`](#move-budget), [`autopilot`](#autopilot) (a player out of time
 must be moved, not skipped).
 
-**In the code.** The `skip` branch of `applyAction` (`race_engine.ts`) answers `moves_available`. Bots skip only with no
-target. HUD: `RaceSession.canSkip` (`race_session.ts`). The feed says "skips (no moves)".
+**In the code.** `canSkipTurn` (`race_engine.ts`) decides, for `applyAction` (which answers `moves_available`) and the
+button. Bots and the autopilot skip only with no target: they take the pit entry. HUD: `RaceSession.canSkip`
+(`race_session.ts`). The feed says "skips (no moves)".
 
 **Tests.** `rules.contract.test.ts` (the server refuses it) and `race_engine.test.ts` (refused with a move, accepted
-without).
+without, and accepted or refused before the pit entry by the points left).
 
-**Gaps and plans.** A bug, #338: on the last cell before the pit entry, a blocked car with 3 points or fewer left has the
-entry as its only move (the cheapest squeeze costs 4). It may not skip, so it must go in, and then stop.
+**Gaps and plans.** The exception never came up in about 78,000 bot turns, so only `feature_reach.test.ts` prints its
+count. The feed says "skips (no moves)" for it too. #332 would make every entry end in a stop, so the choice matters more
+there.
 
 **When you change it.** Check that every blocked car still has either a target or a legal skip. If not, the race hangs.
 
@@ -1113,6 +1120,8 @@ than half.
 What changed, and when. Races played before the 2026-12-25 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-27: `skip-only-when-stuck` lets a car skip when the pit entry is its only move. No new rules id: every earlier
+  race replays the same, since only a refused action became legal. #338
 - 2026-12-26: `standings` and `finish` list level cars in the round's play order, as `leader-first` already did. No new
   rules id: a recap or replay of an earlier race under these rules may now list level cars the other way round. #339
 - 2026-12-25: `lane-trade-off` replaces the fixed wear per lane, and `pit-entry` ends the move. #268, #329, #311 (races of its PR preview: `v6`)

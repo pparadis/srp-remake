@@ -211,6 +211,50 @@ describe('applyAction: skip [skip-only-when-stuck]', () => {
   });
 });
 
+// The last inside cell before the pit entry, blocked ahead: the cheapest squeeze costs 4 points, the entry 1.
+describe('a blocked car before the pit entry (#338) [skip-only-when-stuck] [pit-entry]', () => {
+  function blockedAtEntry(pointsLeft: number) {
+    const state = newRace(5, [
+      { isBot: false, ownerId: 'P1' },
+      { isBot: false, ownerId: 'P2' },
+      { isBot: false, ownerId: 'P3' }
+    ]);
+    ['Z27_L1_00', 'Z28_L1_00', 'Z29_L2_00'].forEach((id, i) => {
+      state.cars[i]!.cellId = id;
+    });
+    const car = getActiveCar(state);
+    car.moveCycle.spent = [resources.cycleBudget(car) - pointsLeft, 0, 0, 0, 0];
+    car.moveCycle.index = 1;
+    return { state, car };
+  }
+
+  it.each([1, 2, 3])('with %i points it may skip, and stays on the track', (points) => {
+    const { state, car } = blockedAtEntry(points);
+    expect([...computeTargets(ctx, state, car).keys()]).toEqual(['Z28_L0_00']);
+    expect(applyAction(ctx, state, { type: 'skip' })).toMatchObject({ ok: true, moveSpend: 0 });
+    expect(car.cellId).toBe('Z27_L1_00');
+    expect(getActiveCar(state).carId).toBe(2);
+  });
+
+  it('may still choose the pit entry, and then has to go on through the pit lane', () => {
+    const { state, car } = blockedAtEntry(3);
+    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z28_L0_00' }).ok).toBe(true);
+    state.turn.index = state.turn.order.indexOf(car.carId);
+    expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
+      ok: false,
+      reason: 'moves_available'
+    });
+  });
+
+  it('with 4 points it has a squeeze, so it may not skip', () => {
+    const { state } = blockedAtEntry(4);
+    expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
+      ok: false,
+      reason: 'moves_available'
+    });
+  });
+});
+
 describe('[finish] laps and winning', () => {
   it('counts a lap on forwardIndex wrap, ends the race at raceLaps, then rejects actions', () => {
     const state = newRace(1);

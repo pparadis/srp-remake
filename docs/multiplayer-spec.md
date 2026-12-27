@@ -208,7 +208,8 @@ lobby, including `raceState`), `turn.applied`, `race.ended`, `chat.message` (a `
   timer for the next human. The autopilot is deliberately mediocre so engaged players always do better: it
   picks the legal non-pit target closest to the median distance, prefers the current lane, never pits (unless
   a pit box is the only reachable cell) and skips only when there is no target. A plain `skip` is illegal
-  while moves exist (`moves_available`), so the timeout has to be a move.
+  while moves exist (`moves_available`; the one exception is a car whose only move is the pit entry, #338), so the
+  timeout has to be a move.
 - Host force-skip (built): the host plays the same autopilot turn immediately (`POST /force-skip`).
 - Timers are per lobby, `unref()`'d, cleared on finish, reset, termination and server close, and re-check the
   lobby status and `revision` before acting. `TURN_TIMER_TIME_SCALE` (env, test-only) shrinks timer lengths.

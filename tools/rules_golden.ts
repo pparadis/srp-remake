@@ -161,6 +161,13 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     start: 'Z27_L1_00',
     cars: ['Z06_L1_00'],
     move: 'Z07_L1_00'
+  },
+  {
+    name: 'a skip when the pit entry is the only move (#338)',
+    start: 'Z27_L1_00',
+    cars: ['Z28_L1_00', 'Z29_L2_00'],
+    move: 'Z28_L1_00',
+    edit: { budgetLeft: 3 }
   }
 ];
 

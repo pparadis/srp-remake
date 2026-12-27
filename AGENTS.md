@@ -156,6 +156,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   - Entry only via `PIT_ENTRY` from lane 1 (inner race lane).
   - Pit entry allowed only at distance 1 (no multi-zone jump), and it ends the move (#329): no route from the track runs
     through the pit lane.
+  - A car on the track whose only target is the pit entry may skip (`canSkipTurn` in `race_engine.ts`, #338): nobody is
+    forced into a stop. Any other target, a squeeze included, refuses the skip.
   - Movement in pit lane is limited to 1 step, except if adjacent to a `PIT_BOX` you may target any `PIT_BOX` ahead.
   - A car in the pit lane takes the first free cell ahead, past the cars in front of it (#249).
   - Pit exit can connect to lane 1 (lane adjacency is not enforced for pit exit).
