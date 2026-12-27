@@ -34,6 +34,11 @@ export const MAIN_LANES = [1, 2, 3] as const;
  * (`validateTrack` checks it).
  */
 export const PIT_SPEED = 5;
+/**
+ * Joining the track from the pit lane (#332): the move that reaches the pit exit carries on along lane 1, up to as many
+ * cells as this has prices. The car is still accelerating, so each cell costs one point more than the one before.
+ */
+export const PIT_JOIN_PRICES = [1, 3, 6] as const;
 /** Inner-most main racing lane (closest to pit exit). */
 export const INNER_MAIN_LANE = MAIN_LANES[0];
 /** Middle main racing lane. */

@@ -118,8 +118,8 @@ pass `"autopilot"` explicitly.
   4 instead of ~8, so every cell crawled costs a cell of time). Only a move's cost above the average wear per
   cell counts (rounding and lane factors); the average itself is paid for any progress.
 - **Pit stop**: the start line crosses the pit lane, so the lap is not lost; a stop costs the lost turn and the
-  speed limit of the pit lane, about 40 cells (`PIT_LANE_CELLS`: 8 turns that cover 22 cells on the small oval, 7 that
-  cover 18 on the big one, #332; 30 to 50 finish races equally fast). `stopIsDue` compares that with the crawl it saves and stops on the last pass at the
+  speed limit of the pit lane, about 40 cells (`PIT_LANE_CELLS`: 7 turns that cover 24 cells on the small oval, 6 that
+  cover 20 on the big one, #332; 30 to 50 finish races equally fast). `stopIsDue` compares that with the crawl it saves and stops on the last pass at the
   entry that still beats crawling; on the plain setup (hard, Medium wing) it pays from about 9 laps, solo. The entry is
   reachable only from lane 1 at one cell (the "feeder" cell, `forwardIndex` 19 on `oval16_3lanes`), so a due stop
   drifts to lane 1 and lands exactly on it. In the pit lane every bot and the autopilot drives as far as it may (`pitLaneDrive`), into its
@@ -290,7 +290,7 @@ Against Hard bots, 5 laps: 28 %, 2.45. From pole it still wins (the race is deci
 on pole a quarter of the time; the scripted driver never pits, so from 7 laps it loses by design.
 
 The pit lane of #332 (own boxes, 5 cells a turn), Normal bots, average turns to finish before and after: small oval, 12 laps,
-alone 50.3 and 47.8, with 8 cars 53.5 and 51.8; big oval 92.3 and 90.2, 96.4 and 93.5. Races without a stop are the same to
+alone 50.3 and 46.7, with 8 cars 53.5 and 50.4; big oval 92.3 and 88.9, 96.4 and 92.3. Races without a stop are the same to
 the turn. The order of the levels did not change (`tools/bot_bench.ts --laps 5,8,12`: Hard 1.42, Normal 1.67, Easy 2.92,
 Autopilot 4.00, before and after). The tables above are from before it.
 

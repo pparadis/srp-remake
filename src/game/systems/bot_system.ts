@@ -392,7 +392,8 @@ export function pickBotMove(
 
 /**
  * In the pit lane every bot and the autopilot drives as far as it may (#332): there is one lane, and a car that dawdles
- * holds up the ones behind it. Its own box is always the furthest target. Elsewhere `targets` as they are.
+ * holds up the ones behind it. Its own box is always the furthest target, and a car that can join the track does: which
+ * of those cells is weighed like any move. Elsewhere `targets` as they are.
  */
 function pitLaneDrive(
   targets: Map<string, TargetInfo>,
@@ -403,6 +404,10 @@ function pitLaneDrive(
     return cell?.laneIndex === PIT_LANE && !(cell.tags ?? []).includes('PIT_ENTRY');
   });
   if (entries.length === 0) return targets;
+  const joins = [...targets].filter(
+    ([id]) => (cellMap.get(id)?.laneIndex ?? PIT_LANE) !== PIT_LANE
+  );
+  if (joins.length > 0) return new Map(joins);
   return new Map([entries.reduce((a, b) => (b[1].distance > a[1].distance ? b : a))]);
 }
 

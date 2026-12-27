@@ -162,11 +162,11 @@ describe('pit diagrams show the Pit rules', () => {
     expect(fromFar!.has('PIT_00')).toBe(false);
     for (const o of [fromLane1!, fromLane2!, fromFar!]) expect(o.has('PIT_01')).toBe(false);
   });
-  it('in the pit lane: up to 5 cells, into the own box only, out past the next one, the exit onto lane 1', () => {
+  it('in the pit lane: up to 5 cells, into the own box only, out past the next one, and joining lane 1 past the exit', () => {
     const [inwards, outwards, exit] = offers(PIT_LANE_PANELS);
     expect([...inwards!.keys()]).toEqual(['PIT_07', 'PIT_08', 'PIT_09', 'BOX_06']);
     expect([...outwards!.keys()]).toEqual(['PIT_11', 'PIT_12', 'PIT_13', 'PIT_14', 'PIT_15']);
-    expect([...exit!.keys()]).toEqual(['Z14_L1_00']);
+    expect([...exit!.keys()]).toEqual(['PIT_21', 'Z14_L1_00', 'Z15_L1_00', 'Z16_L1_00']);
   });
   it('blocked: only by a car on the cell ahead', () => {
     const [blocked, beside, queue] = offers(PIT_BLOCKED_PANELS);
