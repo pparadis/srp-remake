@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { TrackCell, TrackData } from '../../types/track';
 import { INNER_MAIN_LANE, MIDDLE_MAIN_LANE, OUTER_MAIN_LANE, PIT_LANE } from '../../constants';
 import { must } from '../../must';
+import { paint } from '../../palette';
 import { carColor } from '../../systems/spawn_system';
 
 import { headingOf } from './heading';
@@ -11,10 +12,10 @@ import type { PitBoxView } from './pit_boxes';
 type CellMap = Map<string, TrackCell>;
 
 export function laneColor(laneIndex: number): number {
-  if (laneIndex === PIT_LANE) return 0xb87cff;
-  if (laneIndex === INNER_MAIN_LANE) return 0x3aa0ff;
-  if (laneIndex === MIDDLE_MAIN_LANE) return 0x66ff99;
-  if (laneIndex === OUTER_MAIN_LANE) return 0xffcc66;
+  if (laneIndex === PIT_LANE) return paint('lane-pit');
+  if (laneIndex === INNER_MAIN_LANE) return paint('lane-1');
+  if (laneIndex === MIDDLE_MAIN_LANE) return paint('lane-2');
+  if (laneIndex === OUTER_MAIN_LANE) return paint('lane-3');
   return 0xffffff;
 }
 
@@ -158,7 +159,7 @@ function drawLaneRibbon(
 ): void {
   if (path.length < 2) return;
   const closesLoop = isClosed(path, laneIndex, cellMap);
-  strokeLanePath(graphics, path, closesLoop, laneIndex === PIT_LANE ? 16 : 20, 0x0b0f14, 0.55);
+  strokeLanePath(graphics, path, closesLoop, laneIndex === PIT_LANE ? 16 : 20, paint('navy'), 0.55);
   strokeLanePath(
     graphics,
     path,
@@ -169,12 +170,12 @@ function drawLaneRibbon(
   );
 }
 
-const ASPHALT = 0x3b4048;
+const ASPHALT = paint('asphalt');
 const MAIN_WIDTH = 74;
 const KERB_WIDTH = 7;
 
 function kerbStyle(g: Phaser.GameObjects.Graphics, stripe: number): void {
-  g.lineStyle(KERB_WIDTH, stripe % 2 === 0 ? 0xd62828 : 0xf5f5f5, 1);
+  g.lineStyle(KERB_WIDTH, paint(stripe % 2 === 0 ? 'red' : 'wall'), 1);
 }
 
 // Alternating red/white kerb along the outer edge: the smoothed centre line offset by half the asphalt width.
@@ -235,7 +236,7 @@ function drawInfieldSide(g: Phaser.GameObjects.Graphics, area: PitArea): void {
     }
   }
   // the lines between the boxes; their back is the kerb, and they are open onto the driving lane
-  g.lineStyle(1.5, 0xf5f5f5, 0.45);
+  g.lineStyle(1.5, paint('wall'), 0.45);
   const first = area.bays[0];
   for (const u of [...(first ? [first.from] : []), ...area.bays.map((bay) => bay.to)]) {
     g.strokePoints(vectors([area.at(u, PIT_LANE_EDGE), area.at(u, BOX_BACK)]));
@@ -379,7 +380,7 @@ export function drawTrack(params: DrawTrackParams): void {
   const mainLane = paths[MIDDLE_MAIN_LANE] ?? [];
   const mainClosed = isClosed(mainLane, MIDDLE_MAIN_LANE, cellMap);
 
-  strokeLanePath(g, mainLane, mainClosed, MAIN_WIDTH + 4, 0xf5f5f5, 1, true);
+  strokeLanePath(g, mainLane, mainClosed, MAIN_WIDTH + 4, paint('wall'), 1, true);
   strokeLanePath(g, mainLane, mainClosed, MAIN_WIDTH, ASPHALT, 1, true);
   strokeOuterKerb(g, mainLane, mainClosed, MAIN_WIDTH + 3);
   drawInfieldSide(g, pitArea(track));
@@ -397,7 +398,7 @@ export function drawTrack(params: DrawTrackParams): void {
     for (const cell of track.cells) {
       g.fillStyle(laneColor(cell.laneIndex), 1);
       g.fillCircle(cell.pos.x, cell.pos.y, 4);
-      g.lineStyle(1, 0x0b0f14, 1);
+      g.lineStyle(1, paint('navy'), 1);
       g.strokeCircle(cell.pos.x, cell.pos.y, 5);
     }
     g.lineStyle(1, 0xffffff, 0.2);

@@ -39,8 +39,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   the game uses `Scale.NONE` with a canvas `renderScale()` times its container (`src/game/hidpi.ts`, capped at 3) shown
   at `zoom: 1 / renderScale()`; `keepGameSizeInSync` resizes it. Scene code works in canvas pixels: CSS sizes are
   multiplied by `renderScale()` and every `add.text` style takes `resolution: textResolution()` and
-  `fontFamily: UI_FONT` (`src/game/ui_font.ts`, the system monospace: SF Mono on iOS, the generic `monospace` is
-  Courier there; `style.css` uses the same stack); both scales are 1 at dpr 1 or with `?hidpi=0`. The first try (#58) left the race scene blank on an
+  `fontFamily: UI_FONT` (or `SIGN_FONT`, see "The look"); both scales are 1 at dpr 1 or with `?hidpi=0`. The first try (#58) left the race scene blank on an
   iPhone 17 (reverted in #59); it runs there since #88. A bare `?hidpi` also shows a probe line
   (`src/ui/diagnostics.ts`). Uncaught errors always show in the `crash-report` box (phones have no console).
 - What repeats is baked once, never drawn or rasterised per frame (#88): the track at `renderScale()` pixels per unit
@@ -53,14 +52,25 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   sends it). Add HUD data to the snapshot there; keep `hud.ts` free of Phaser. The car setup menu, on the grid and at a pit stop, is DOM too
   (`src/ui/setup_panel.ts`, #159: a modal over the HUD that scrolls on a short screen with its buttons stuck in view,
   starts under the top bar on a phone, and shows a copy of the turn timer, `.turn-timer-copy`; its edits are
-  `src/game/systems/setup_edit.ts`). The Setup, Skip and Copy debug buttons stay in the canvas.
+  `src/game/systems/setup_edit.ts`). There are no buttons in the canvas: Setup, Skip turn and Fit are `.hud-actions`
+  under the board, and `hud-menu` (under the car card, in the phone's top bar) holds the sound, the three Copy debug
+  tools, the frame rate and the keys. They send a `HudCommand` (`srp:hud-command`), and the snapshot says what they offer
+  (`canSkip`, `canSetup`, `zoomedIn`).
+- The look (#348): the paints are `PALETTE` in `src/game/palette.ts` (canvas, `paint('red')`) and the same custom
+  properties in `style.css`; `palette.test.ts` compares the two and checks every text pair at 4.5:1. A new color is a
+  paint, not a hex value. Pages are sky blue with white cards, race panels are navy; `--ink`, `--edge`, `--alarm` and so
+  on say what the paint means on each ground. `.primary` is the red button, at most one on a screen. Two typefaces,
+  served from `public/fonts/` as subsets (Bungee: ASCII only; Sofia Sans Semi Condensed: Latin): `SIGN_FONT` for the
+  name, positions, car numbers and big moments, `UI_FONT` for all else, no text under 13 px. The canvas rasterises a text
+  once, so `BootScene` waits for both (`fontsReady`). Low tire or fuel is never a color alone (`.hud-crit` puts a "!"
+  before it).
 - Phones (issue #49): the page is sized with `100dvh` (`body` in `style.css`; `100vh` is only the fallback): on iOS
   Safari `100vh` is the screen without the browser bars, and `overflow: hidden` would cut off the bottom of the race
   screen while they show. Phaser can stay at the old size after a phone rotation (its `orientationchange` handler eats
   the size change), so `keepGameSizeInSync` (`src/game/game_size.ts`) re-applies the container's size to the game. The
   race screen is landscape-only (portrait shows `hud-rotate`). Under `(max-height: 500px)`
   (`COMPACT_HUD_QUERY` in `src/ui/layout.ts`, same query in `style.css`) the car card is a top bar, standings and the
-  feed sit in a drawer (`hud-drawer-toggle`) and the canvas hides its debug buttons. Each HUD panel says where it takes
+  feed sit in a drawer (`hud-drawer-toggle`). Each HUD panel says where it takes
   room from the track with the `--hud-dock` CSS property; `RaceScene.centerTrack()` fits the track to what is left
   (`hudGutters`). Tap to move: a tap on the board (no drag) picks the nearest target in reach
   (`RaceSession.selectTarget`, cleared on every turn change); the HUD card's Move here / Cancel send
@@ -113,4 +123,4 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   `lastMovePath()` (each car's last move) feed `RaceScene.drawPreview()`/`showTrail()`; both reuse `movePath`.
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
-  test builds); `M` or the HUD button mutes, stored in `localStorage["srp:muted"]`. Details: `docs/strategy-and-feel.md`.
+  test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. Details: `docs/strategy-and-feel.md`.

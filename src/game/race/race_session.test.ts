@@ -75,6 +75,7 @@ describe('RaceSession: grid setup', () => {
     const session = solo();
     session.recomputeTargets();
     expect(session.canSetup()).toBe(true);
+    expect(hud(session)).toMatchObject({ canSetup: true, canSkip: false });
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
       wing: 'medium',
       budget: 38, // medium tires and Medium wing, minus 1 while the tank is heavy
@@ -93,6 +94,7 @@ describe('RaceSession: grid setup', () => {
 
     playMyTurn(session);
     expect(session.canSetup()).toBe(false);
+    expect(hud(session).canSetup).toBe(false);
     expect(session.applyLocal({ type: 'setup', setup: { ...lowSoft, wing: 'high' } })).toBe(false);
   });
 
@@ -369,7 +371,7 @@ describe('RaceSession: solo', () => {
     session.recomputeTargets();
     expect([...session.validTargets.keys()]).toEqual(['PIT_00']);
     expect(session.canSkip()).toBe(true);
-    expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: true });
+    expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: true, canSkip: true });
     expect(session.applyLocal({ type: 'skip' })).toBe(true);
     expect(car.cellId).toBe('Z20_L1_00');
   });

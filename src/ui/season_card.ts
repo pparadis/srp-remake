@@ -56,17 +56,12 @@ export function seasonResultLine(season: Season, raceIndex: number, carId?: numb
   return `+${gained} points · P${me.rank} in the championship`;
 }
 
-function button(
-  label: string,
-  testid: string,
-  onClick: () => void,
-  primary = false
-): HTMLButtonElement {
+// None is the main (red) button: on the home page that is Start race, one per screen.
+function button(label: string, testid: string, onClick: () => void): HTMLButtonElement {
   const node = document.createElement('button');
   node.type = 'button';
   node.dataset.testid = testid;
   node.textContent = label;
-  if (primary) node.className = 'primary';
   node.addEventListener('click', onClick);
   return node;
 }
@@ -107,7 +102,7 @@ export function renderSeasonCard(
   } else {
     nodes.push(
       text(seasonStatus(season), 'season-status'),
-      button('Next race', 'season-next', callbacks.onNext, true),
+      button('Next race', 'season-next', callbacks.onNext),
       button('Standings', 'season-standings', callbacks.onStandings),
       button('Abandon', 'season-abandon', callbacks.onAbandon)
     );

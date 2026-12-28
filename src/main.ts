@@ -307,8 +307,10 @@ let wakingServer = false;
 let turnDeadlineAt: number | null = null;
 const WAKE_NOTICE_DELAY_MS = 3000;
 
-function setStatus(text: string) {
+/** `routine`: nothing to tell the player (connected, a new lobby revision). It clears the line instead of filling it. */
+function setStatus(text: string, routine = false) {
   statusLine.textContent = text;
+  statusLine.hidden = routine;
 }
 
 function showNotice(text: string | null) {
@@ -1052,6 +1054,15 @@ function showResults(winnerCarId: number | null) {
   }
   resultsWait.hidden = isHost !== false;
   resultsRecapBtn.hidden = lastSavedRaceId === null;
+  // one red button: the first of these that shows
+  const nextRace = el('resultsNextRaceBtn');
+  const main = [
+    ...(resultsSeason.hidden ? [] : [nextRace]),
+    resultsPlayAgainBtn,
+    el('resultsLobbyBtn')
+  ];
+  const shown = main.find((button) => !button.hidden);
+  for (const button of [nextRace, ...main]) button.classList.toggle('primary', button === shown);
   results.hidden = false;
 }
 
@@ -1202,7 +1213,7 @@ function applyLobbyState(lobby: PublicLobby, source: string) {
   if (lobby.season) {
     rememberOnlineSeason(lobby.season, seasonStatus(lobby.season, mySeatCarId(lobby)));
   }
-  setStatus(`${source}: ${lobby.status.toLowerCase()} (rev ${lobby.revision})`);
+  setStatus(`${source}: ${lobby.status.toLowerCase()} (rev ${lobby.revision})`, true);
   logMultiplayerClient('lobby.state.applied', {
     source,
     status: lobby.status,
@@ -1367,7 +1378,7 @@ async function connectBackendSocket(reason: string) {
   const socketUrl = `${backendWsBaseUrl}/ws?lobbyId=${encodeURIComponent(backendSession.lobbyId)}&playerToken=${encodeURIComponent(backendSession.playerToken)}`;
   const socket = new WebSocket(socketUrl);
   backendSocket = socket;
-  setStatus(`ws connecting (${reason})...`);
+  setStatus(`ws connecting (${reason})...`, true);
   logMultiplayerClient('ws.connecting', { reason });
 
   socket.addEventListener('open', () => {
@@ -1375,7 +1386,7 @@ async function connectBackendSocket(reason: string) {
     backendReconnectAttempt = 0;
     reconnecting = false;
     renderConnectionBanner();
-    setStatus('ws connected');
+    setStatus('ws connected', true);
     logMultiplayerClient('ws.open', { reason });
     void rehydrateLobbyState('ws-open');
   });
@@ -1956,7 +1967,6 @@ try {
 } catch {
   homeName.value = defaultName;
 }
-setStatus(`ready (${backendApiBaseUrl})`);
 // Wake a sleeping server in the background; its answer says which commit it runs.
 const webVersion = { sha: __GIT_SHA__, date: __BUILD_DATE__, pr: __PREVIEW_PR__ };
 let serverVersion: ServerVersion = null;
@@ -1969,6 +1979,11 @@ void backendClient
   .then((version) => {
     serverVersion = version;
     renderVersion(versionEl, webVersion, serverVersion);
+    // unless something more precise is already being said
+    if (version === 'offline' && statusLine.hidden) {
+      setStatus('The server does not answer: solo races work, online ones do not.');
+      statusLine.title = backendApiBaseUrl;
+    }
   });
 window.setInterval(renderTurnTimer, 250);
 renderHomeTrack(homeTrack, undefined, {

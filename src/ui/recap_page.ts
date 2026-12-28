@@ -47,6 +47,8 @@ function table(head: string[], rows: HTMLElement[], testid: string): HTMLElement
 
 function button(label: string, testid: string, onClick: () => void): HTMLButtonElement {
   const node = h('button', { type: 'button', 'data-testid': testid }, label) as HTMLButtonElement;
+  // the one main (red) button of the recap, on its first page and on a turn
+  if (testid.startsWith('recap-watch')) node.className = 'primary';
   node.addEventListener('click', onClick);
   return node;
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { renderScale } from '../../hidpi';
+import { paint } from '../../palette';
 import { swatchTexture } from '../rendering/baked_textures';
 
 interface Flip {
@@ -7,7 +8,7 @@ interface Flip {
   spin: number;
 }
 
-const COLORS = [0xffe066, 0xff5a5a, 0x4cd964, 0x4da3ff, 0xffffff, 0xff9f43];
+const COLORS = [paint('amber'), paint('red'), paint('sky'), paint('wall'), paint('navy')];
 const FADE_MS = 600;
 
 /** One burst of confetti in screen space, gone after `lifeMs`: one particle emitter of a white swatch, tinted per piece. */

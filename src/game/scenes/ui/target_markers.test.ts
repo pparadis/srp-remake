@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
+import { paint } from '../../palette';
 import { targetLayers, type TargetRing } from '../rendering/baked_textures';
 import { TargetMarkers, type TargetMarker } from './target_markers';
 
@@ -78,10 +79,10 @@ describe('targetLayers', () => {
     });
     expect(layers.map((l) => [l.radius, l.width, l.color])).toEqual([
       [10, 2, 0x3aa0ff],
-      [13, 3, 0xffb020],
-      [13, 2, 0xffd166],
-      [16, 2, 0xffd166],
-      [14, 4, 0xff4d4d]
+      [13, 3, paint('amber')],
+      [13, 2, paint('amber')],
+      [16, 2, paint('amber')],
+      [14, 4, paint('coral')]
     ]);
     expect(layers[1]!.dashes).toBe(10);
   });
@@ -90,8 +91,8 @@ describe('targetLayers', () => {
     const layers = targetLayers({ ...plain, squeeze: true, tuck: true });
     expect(layers.map((l) => [l.radius, l.color])).toEqual([
       [10, 0x3aa0ff],
-      [13, 0xffb020],
-      [16, 0x7fb4ff]
+      [13, paint('amber')],
+      [16, paint('sky')]
     ]);
   });
 
@@ -99,8 +100,8 @@ describe('targetLayers', () => {
     const layers = targetLayers({ ...plain, tuck: true, slingshot: true });
     expect(layers.map((l) => [l.radius, l.color, l.dashes ?? 0])).toEqual([
       [10, 0x3aa0ff, 0],
-      [13, 0x7fb4ff, 8],
-      [13, 0xffd166, 0]
+      [13, paint('sky'), 8],
+      [13, paint('amber'), 0]
     ]);
   });
 
@@ -108,7 +109,7 @@ describe('targetLayers', () => {
     expect(targetLayers({ ...plain, risk: 'low' }).at(-1)).toMatchObject({
       radius: 14,
       width: 2,
-      color: 0xff4d4d
+      color: paint('coral')
     });
   });
 });

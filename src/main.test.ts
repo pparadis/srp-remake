@@ -82,6 +82,26 @@ describe('main (solo flow)', () => {
     expect(startGame).not.toHaveBeenCalled();
   });
 
+  it('says nothing about the server while it answers, and says so when it does not', async () => {
+    const answers = vi.fn(async () => Response.json({ ok: true, sha: 'abcdef1234' }));
+    vi.stubGlobal('fetch', answers);
+    await import('./main');
+    await vi.waitFor(() => expect(byId('version').textContent).toContain('server abcdef1'));
+    expect(byId('statusLine').hidden).toBe(true);
+
+    for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
+    vi.resetModules();
+    loadBody();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    await import('./main');
+    await vi.waitFor(() => expect(byId('statusLine').hidden).toBe(false));
+    expect(byId('statusLine').textContent).toContain('The server does not answer');
+    expect(byId('version').textContent).toContain('server offline');
+  });
+
   it('draws the home track at startup and pauses its laps while another screen is shown', async () => {
     const pause = vi.fn();
     const unpause = vi.fn();
@@ -944,6 +964,9 @@ describe('main (solo flow)', () => {
       expect(options(1).seed).toBe(stored()!.races[1]!.seed);
       expect(byId('results').hidden).toBe(true);
       finish([2, 3, 1, 4]);
+      // one main (red) button on the results: here the next race
+      const red = document.querySelectorAll('#results button.primary:not([hidden])');
+      expect([...red].map((button) => button.id)).toEqual(['resultsNextRaceBtn']);
 
       // race 3: the grid is reversed, the leader (car 2) starts last
       await nextRace();

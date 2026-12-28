@@ -7,6 +7,8 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
 
 - In‑game debug:
   - Press `F` to toggle forwardIndex overlay (also shows full cell debug text in the HUD); `C` toggles cars+moves.
+  - The race screen's Menu button (under the car card, in the top bar on a phone, #348) holds the next two, the sound and
+    the frame rate. A toast says that a copy worked.
   - “Copy debug” button copies a JSON snapshot with car + movement context.
   - “Copy bot debug” button copies structured bot decision traces.
 - Sandbox (solo dev tool): open the app with `?sandbox` (add `&seed=N`), then Quick race. `&pos=<base64>` opens straight in the race with that position.
@@ -18,11 +20,11 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
   the e2e spec is `e2e/sandbox.spec.ts`.
   To show someone a position (a PR's preview, say), give them a link that is ready to play, no clicks:
   `npx tsx tools/position_link.ts --base <preview url> --cars Z27_L1_00,Z28_L1_00 --budget 3` (car 1 is the player). Plan and decisions: issue #38.
-- The build version is shown bottom right on the home and lobby screens, not in a race (it sat over the board, on a phone over the bottom kerb), since a home-screen app can run an older copy than the browser (`src/ui/version.ts`): `web <sha> · <build day> ·
+- The build version is the last line of the home page and on no other screen (#348), since a home-screen app can run an older copy than the browser (`src/ui/version.ts`): `web <sha> · <build day> ·
 server <sha>`, amber when the server runs another commit (a deploy is pending); a click copies the full commits.
   The web side is `__GIT_SHA__` / `__BUILD_DATE__` (vite `define`), the server side is `/health`'s `sha`.
-- Frame-rate readout (issue #79): press `P` during a race (or add `?fps` to the URL; a small `FPS` button shows on touch
-  screens, in the right column or the phone drawer) for a line at the bottom left, out of the layout flow so it never
+- Frame-rate readout (issue #79): press `P` during a race (or add `?fps` to the URL, or use the `FPS` button in the
+  race menu) for a line at the bottom left, out of the layout flow so it never
   moves the track it measures: `fps 58 · worst frame 34 ms`. `fps` is the frames the game rendered in the
   last second (Phaser's `postrender`, `src/ui/fps_meter.ts`, so a frame-rate cap shows up in it); `worst frame` is the
   longest gap between two renders in that second (a saturated main thread shows there first). Works in solo and online.

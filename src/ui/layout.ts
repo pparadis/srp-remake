@@ -1,6 +1,6 @@
 /**
- * The race screen's compact layout (a phone in landscape): the HUD becomes a top bar plus a standings drawer, and
- * the canvas hides its debug buttons. `src/style.css` uses the same media query; keep the two in step.
+ * The race screen's compact layout (a phone in landscape): the HUD becomes a top bar plus a standings drawer.
+ * `src/style.css` uses the same media query; keep the two in step.
  */
 export const COMPACT_HUD_QUERY = '(max-height: 500px)';
 

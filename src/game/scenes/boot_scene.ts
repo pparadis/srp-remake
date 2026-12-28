@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { REG_TRACK_ID } from '../constants';
 import { DEFAULT_TRACK_ID } from '../track_ids';
 import { CAR_SPRITES } from '../systems/spawn_system';
+import { fontsReady } from '../ui_font';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -19,6 +20,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   create() {
-    this.scene.start('RaceScene');
+    // the race scene draws its texts and number badges once, so both fonts must be there first
+    void fontsReady().then(() => {
+      if (this.sys.settings.status !== Phaser.Scenes.DESTROYED) this.scene.start('RaceScene');
+    });
   }
 }
