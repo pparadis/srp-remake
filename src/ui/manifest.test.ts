@@ -35,8 +35,8 @@ function pngSize(dataUrl: string | undefined): string {
 describe('web app manifest', () => {
   it('installs as a fullscreen landscape game', () => {
     expect(manifest).toMatchObject({
-      name: 'Street Racing Prototype',
-      short_name: 'Street Racing',
+      name: 'SRP Racing',
+      short_name: 'SRP',
       display: 'fullscreen',
       orientation: 'landscape'
     });

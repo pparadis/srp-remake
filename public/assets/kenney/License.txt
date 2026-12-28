@@ -20,3 +20,8 @@
 
 	Follow on Twitter for updates:
 	http://twitter.com/KenneyNL
+
+			------------------------------
+
+	Changed for this game: car-red.png (the pack's copy was orange), car-white.png, car-purple.png,
+	car-pink.png, car-brown.png and car-maroon.png are car-blue.png with its body repainted.

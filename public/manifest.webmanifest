@@ -1,6 +1,6 @@
 {
-  "name": "Street Racing Prototype",
-  "short_name": "Street Racing",
+  "name": "SRP Racing",
+  "short_name": "SRP",
   "description": "Turn-based racing. Every lap is a decision.",
   "start_url": "./",
   "scope": "./",

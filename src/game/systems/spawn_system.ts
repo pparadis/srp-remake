@@ -20,10 +20,28 @@ export const CAR_SPRITES = [
   'car-yellow',
   'car-green',
   'car-black',
-  'car-orange'
+  'car-orange',
+  'car-white',
+  'car-purple',
+  'car-pink',
+  'car-brown',
+  'car-maroon'
 ] as const;
 // Same order as CAR_SPRITES, for the DOM HUD chips.
-const CAR_COLORS = ['#e5484d', '#3b86c4', '#f5d90a', '#4cd964', '#3a3f47', '#ff8a3d'];
+// One each for MAX_CARS cars, the last five picked to stay apart from the others with color blindness too.
+const CAR_COLORS = [
+  '#e5484d',
+  '#3b86c4',
+  '#f5d90a',
+  '#4cd964',
+  '#3a3f47',
+  '#ff8a3d',
+  '#c8c8c8',
+  '#6a10f0',
+  '#ffa0f0',
+  '#8a4a00',
+  '#600010'
+];
 export function carColor(index: number) {
   return must(CAR_COLORS[index % CAR_COLORS.length], 'car color');
 }
