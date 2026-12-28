@@ -455,8 +455,8 @@ test('phone: the card of a move, tapped or dragged to, is whole and hides no mov
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
   await quickRace(page, { bots: 1, laps: 3 });
   const snap = await page.evaluate(() => window.__srp!.state());
-  // moves along the bottom, the left, the top and the right of the track
-  for (const cellId of ['Z01_L1_00', 'Z08_L1_00', 'Z16_L1_00', 'Z24_L1_00']) {
+  // moves along the bottom, and along the top to the right (placeCard's unit tests have the other places)
+  for (const cellId of ['Z01_L1_00', 'Z16_L1_00']) {
     const position = {
       ...snap,
       play: true,
