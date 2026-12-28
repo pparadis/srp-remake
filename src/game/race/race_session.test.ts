@@ -77,9 +77,10 @@ describe('RaceSession: grid setup', () => {
     expect(session.canSetup()).toBe(true);
     expect(hud(session)).toMatchObject({ canSetup: true, canSkip: false });
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
-      wing: 'medium',
-      budget: 39, // medium tires and Medium wing, on the light tank of a 2-lap race
-      remaining: 39
+      compound: 'soft', // the setup suggested for a 2-lap race
+      wing: 'low',
+      budget: 43,
+      remaining: 43
     });
 
     expect(session.applyLocal({ type: 'setup', setup: lowSoft })).toBe(true);
@@ -382,6 +383,7 @@ describe('RaceSession: solo', () => {
       cells.forEach((cellId, i) => (session.cars[i]!.cellId = cellId));
       session.recomputeTargets();
     };
+    session.activeCar.setup.compound = 'medium'; // a cap of 8: Z12 is out of reach of a normal move
     place(['Z05_L1_00', 'Z06_L1_00', 'Z06_L2_00']);
     expect(session.canSkip()).toBe(true);
     expect(hud(session)).toMatchObject({ boxedIn: true, pitOrSkip: false });
@@ -557,6 +559,7 @@ describe('RaceSession: solo', () => {
     const [me, bot] = session.cars as [Car, Car];
     Object.assign(me, { cellId: 'Z05_L1_00', draftTurns: 2 });
     Object.assign(bot, { cellId: 'Z07_L1_00' });
+    me.setup.compound = 'medium';
     session.recomputeTargets();
     session.drainFeel();
     // 8 cells into lane 2 cost 9 without the slingshot: past the 8-move cap, so only the draft opens it
@@ -1260,7 +1263,7 @@ describe('setup panel data', () => {
 
   it('says how far the tank goes and how long it is heavy; a stop says where it tops up to', () => {
     const session = fiveLaps();
-    const setup = session.activeCar.setup;
+    const setup = { ...session.activeCar.setup, wing: 'medium' as const };
     expect(session.fuelNote({ ...setup, fuelLoad: 100 })).toMatch(
       /^8\.9 laps at 8s · heavy 2\.7 laps$/ // 250 cells, the first 75 of them heavy
     );
@@ -1274,13 +1277,21 @@ describe('setup panel data', () => {
     expect(session.fuelNote({ ...setup, fuelLoad: 60 })).toMatch(/^refuels to 90% · /);
   });
 
-  it('suggests the setup the bots would take, with a fuel load the rules allow', () => {
+  it('suggests on the grid the setup every car starts on, from every row, and again after a change', () => {
+    // each of 11 seats plays from its own cell; the rows behind the line have some cells more to go
+    for (let raceLaps = 1; raceLaps <= 12; raceLaps += 1) {
+      const session = solo({ totalCars: 11, humanCars: 11, botCars: 0, raceLaps });
+      for (let i = 0; i < 11; i += 1) {
+        session.race.turn.index = i;
+        expect(session.canSetup()).toBe(true);
+        expect(session.suggestedSetup(), `${raceLaps} laps`).toEqual(session.activeCar.setup);
+      }
+    }
     const session = fiveLaps();
-    const suggested = session.suggestedSetup();
-    expect(['hard', 'medium', 'soft']).toContain(suggested.compound);
-    expect(suggested.fuelLoad! % 5).toBe(0);
-    expect(suggested.fuelLoad!).toBeGreaterThanOrEqual(40);
-    expect(session.ctx).toBeDefined();
+    const start = structuredClone(session.activeCar.setup);
+    session.applyLocal({ type: 'setup', setup: { ...start, compound: 'hard', fuelLoad: 100 } });
+    expect(session.activeCar.setup.compound).toBe('hard');
+    expect(session.suggestedSetup()).toEqual(start);
   });
 
   it('an online race shows its own fuel load on the HUD card', () => {
@@ -1291,13 +1302,13 @@ describe('setup panel data', () => {
       raceLaps: 8,
       seed: 0
     });
-    const race = createRace(session.ctx, SEATS, 8, 0); // long enough to be dealt a heavy tank
+    const race = createRace(session.ctx, SEATS, 8, 0); // long enough to start on a heavy tank
     expect(session.applyServerState(lobbyOf(race), 'host')).toMatchObject({ applied: true });
     expect(session.canSetup()).toBe(true);
     const mine = session
       .hudSnapshot(view())!
       .cars.find((c) => c.carId === session.localCar()!.carId);
-    expect(mine).toMatchObject({ compound: 'medium', cap: 8, heavy: true });
+    expect(mine).toMatchObject({ compound: 'hard', cap: 8, heavy: true });
   });
 
   it('the pace of a setup follows the tank: one point less while it is heavy', () => {

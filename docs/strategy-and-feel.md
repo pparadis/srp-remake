@@ -50,9 +50,9 @@ The rules are [`grid-setup`](features.md#grid-setup), [`compounds`](features.md#
 [`fuel-load`](features.md#fuel-load) and [`wing`](features.md#wing). The grid and a pit stop open the same page
 menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
 
-- **Grid setup** opens by itself on the player's first turn, once per car, prefilled with the default
-  (`defaultSetup`: medium, Medium wing, `recommendedFuel`). The Setup button stays. **Suggested** applies the bots' pick
-  (`bestSetup`) for this race.
+- **Grid setup** opens by itself on the player's first turn, once per car, prefilled with the setup the car
+  starts on: the one suggested for this race (`bestSetup`), which the bots start on too. The Setup button stays.
+  **Suggested** brings that setup back after a change; at a stop it is what a bot would fit (`pitSetupFor`).
 - **Compound:** a three-way selector, and a stint line for each (laps inside, laps outside and moves until tire or fuel runs
   out at that compound with the tank the load gives, not a full one).
 - **Fuel load:** a -/+ row in steps of 5 with what the load buys: "8.0 laps at 8s · heavy 1.8 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".

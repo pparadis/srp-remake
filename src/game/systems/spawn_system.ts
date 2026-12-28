@@ -45,7 +45,7 @@ const CAR_COLORS = [
 export function carColor(index: number) {
   return must(CAR_COLORS[index % CAR_COLORS.length], 'car color');
 }
-// Everyone is dealt the plain setup (hard, Medium wing); soft and the wing are a choice made on the grid.
+// Placeholders: `createRace` gives every car the setup suggested for the race.
 const DEFAULT_SETUPS: Car['setup'][] = [
   { compound: 'hard', psi: { fl: 23, fr: 23, rl: 21, rr: 21 }, wing: 'medium' },
   { compound: 'hard', psi: { fl: 24, fr: 24, rl: 22, rr: 22 }, wing: 'medium' },

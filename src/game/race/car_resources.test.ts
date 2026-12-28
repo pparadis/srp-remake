@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
-import { recommendedFuel, resourcesOf } from '../systems/resource_system';
+import { resourcesOf } from '../systems/resource_system';
 import type { CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
 import {
@@ -34,15 +34,29 @@ const biggestMove = (state: RaceState) =>
     )
   );
 
-describe('[grid-setup] the car dealt', () => {
-  it('gets medium tires, Medium wing and the fuel a race of 8s needs', () => {
-    const state = race(5);
-    const fuel = recommendedFuel({ raceLaps: 5, spineLen: ctx.trackIndex.spineLen });
-    expect(fuel).toBe(60); // 140 cells at 0.4
-    for (const car of state.cars) {
-      expect(car.setup).toMatchObject({ compound: 'medium', wing: 'medium', fuelLoad: fuel });
-      expect(car.fuel).toBe(fuel);
+describe('[grid-setup] the car on the grid', () => {
+  it.each([
+    [3, 'soft', 'medium', 40],
+    [5, 'medium', 'high', 55],
+    [8, 'hard', 'high', 75]
+  ])(
+    'has the setup suggested for %i laps, with that fuel in the tank',
+    (laps, compound, wing, fuel) => {
+      const state = race(laps);
+      for (const car of state.cars) {
+        expect(car.setup).toMatchObject({ compound, wing, fuelLoad: fuel });
+        expect(car).toMatchObject({ tire: 100, fuel });
+      }
     }
+  );
+
+  it('belongs to the car: a player who changes it leaves the others alone', () => {
+    const state = race(3);
+    expect(applyAction(ctx, state, { type: 'setup', setup: setupOf({ fuelLoad: 60 }) }).ok).toBe(
+      true
+    );
+    expect(state.cars[0]).toMatchObject({ fuel: 60, setup: { compound: 'medium' } });
+    expect(state.cars[1]).toMatchObject({ fuel: 40, setup: { compound: 'soft' } });
   });
 });
 
@@ -74,6 +88,7 @@ describe('the cap and the budget of a compound [compounds]', () => {
 
   it('is one point lower while the tank holds more than 70 [heavy-tank]', () => {
     const state = race();
+    applyAction(ctx, state, { type: 'setup', setup: setupOf() });
     const car = getActiveCar(state);
     const budgetAt = (fuel: number) => {
       car.fuel = fuel;

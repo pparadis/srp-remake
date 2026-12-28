@@ -124,6 +124,10 @@ test('[autopilot] turn timer: an AFK seat is auto-played with source timeout and
   assert.equal(timeouts()[0]!.payload.applied.type, 'move');
   const state = host.events.filter((e) => e.event === 'race.state').at(-1)!.payload;
   assert.ok(state.raceState.turnRemainingMs > 0, 'race.state carries the new deadline');
+  // nobody touched the grid setup: the car races on the suggested one, and it is locked
+  const car = (await readLobby(app, lobbyId, hostToken)).raceState.cars[0]!;
+  assert.deepEqual(car.setup, first.raceState.cars[0]!.setup);
+  assert.equal(car.setupLocked, true);
   host.ws.close();
 });
 

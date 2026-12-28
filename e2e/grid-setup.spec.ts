@@ -20,34 +20,35 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   const hudCompound = page.getByTestId('hud-compound');
   const budget = page.getByTestId('hud-budget');
 
-  // dealt medium tires and the 90% fuel that 8 laps need, which is heavy: 39 - 1
-  await expect(hudCompound).toHaveText('MED');
-  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 90%');
-  await expect(budget).toHaveText('38 / 38');
+  // the setup suggested for 8 laps: hard tires, the high wing and 75% fuel, which is heavy: 36 - 1 - 1
+  await expect(hudCompound).toHaveText('HARD');
+  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 75%');
+  await expect(budget).toHaveText('34 / 34');
   await expect(page.getByTestId('hud-pace')).toContainText('HEAVY');
   // nobody pressed Setup: the panel is already open
   await expect(panel).toBeVisible();
+  // and it shows that setup as the current choice
+  await expect(page.getByTestId('setup-compound-hard')).toHaveClass(/is-chosen/);
+  await expect(page.getByTestId('setup-fuel')).toHaveText('75%');
 
   await press('compound-soft');
-  await press('fuel-minus');
-  await press('fuel-minus'); // 90 -> 80, still heavy
+  await press('wing-minus'); // high -> medium
   await press('confirm');
 
   await expect(hudCompound).toHaveText('SOFT');
-  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 80%');
+  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 75%');
   await expect(budget).toHaveText('41 / 41'); // soft 42, heavy -1
   // closed, and it does not come back by itself; the Setup button still opens it
   await expect(panel).toBeHidden();
   await press('setup');
-  await press('fuel-minus');
-  await press('fuel-minus'); // 80 -> 70: not heavy
+  await press('fuel-minus'); // 75 -> 70: not heavy
   await press('confirm');
   await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 70%');
   await expect(budget).toHaveText('42 / 42');
   await expect(page.getByTestId('hud-pace')).not.toContainText('HEAVY');
 
-  // Suggested fills the panel with the bots' pick; confirming it is a legal setup. Opened by an Enter held down: the
-  // repeats must not press Confirm, and Tab stays out of the race behind the menu
+  // Suggested brings back the setup the car started on. Opened by an Enter held down: the repeats must not press
+  // Confirm, and Tab stays out of the race behind the menu
   await page.getByTestId('hud-setup').focus();
   for (let i = 0; i < 3; i += 1) await page.keyboard.down('Enter');
   await page.keyboard.up('Enter');
@@ -59,6 +60,9 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   await press('suggest');
   await press('confirm');
   await expect(panel).toBeHidden();
+  await expect(hudCompound).toHaveText('HARD');
+  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 75%');
+  await expect(budget).toHaveText('34 / 34');
 
   await playMyTurn(page);
   await expect(page.getByTestId('hud-setup')).toBeHidden();

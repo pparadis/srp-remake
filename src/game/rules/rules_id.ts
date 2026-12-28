@@ -3,7 +3,7 @@
  * the database) and sent by a page that plays online. Never shown to a player, and no code asks which id it is, only
  * whether it is this one. A change to the rules sets it to that day's date; see "Changing a rule" in AGENTS.md.
  */
-export const RULES_ID = '2026-12-28';
+export const RULES_ID = '2026-12-29';
 
 /** What a page is told when it and the server play other rules: one of the two is older, and a reload fixes the page. */
 export const OTHER_RULES_MESSAGE =

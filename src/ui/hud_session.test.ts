@@ -132,6 +132,7 @@ describe('race session -> HUD', () => {
         raceLaps: 5,
         seed: 0
       });
+      session.activeCar.setup.wing = 'medium'; // changes no wear
       session.recomputeTargets();
       return session;
     };
@@ -167,8 +168,8 @@ describe('race session -> HUD', () => {
     session.recomputeTargets();
     const [cellId] = [...session.validTargets].find(([, target]) => !target.isPitTrigger)!;
     render(session, { cellId });
-    // dealt medium tires and the 90% fuel of 8 laps: heavy
-    expect(tid('hud-compound').textContent).toBe('MED');
+    // the setup suggested for 8 laps: hard tires and 75% fuel, which is heavy
+    expect(tid('hud-compound').textContent).toBe('HARD');
     expect(tid('hud-pace').hidden).toBe(false);
     expect(tid('hud-pace').textContent).toMatch(
       /^Max 8 a move · HEAVY \(-1 pace\) · pace to the flag: [789]$/

@@ -10,7 +10,7 @@ import { setupFactors, type TargetInfo } from '../systems/movement_system';
 import {
   bestSetup,
   buildPlanContext,
-  progressOf,
+  pitSetupFor,
   sustainablePace,
   wearPerCell,
   type BotPlanContext
@@ -794,11 +794,10 @@ export class RaceSession {
 
   /** The setup the bots would take for what is left of the race (the Suggested button of the setup panel). */
   suggestedSetup(): Car['setup'] {
-    const car = this.activeCar;
     const plan = this.plan();
-    const cell = must(this.cellMap.get(car.cellId), 'cell of the active car');
-    const cells = Math.max(0, this.raceLaps * plan.spineLen - progressOf(car, cell, plan));
-    return bestSetup(cells, this.resources(), this.canSetup() ? 0 : car.fuel);
+    // on the grid, exactly what createRace gave the car: the same from every row
+    if (this.canSetup()) return bestSetup(this.raceLaps * plan.spineLen, this.resources());
+    return pitSetupFor(this.activeCar, this.cellMap, plan);
   }
 
   private resources() {

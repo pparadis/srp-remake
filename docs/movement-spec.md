@@ -50,8 +50,14 @@ tires, only the cap and the wear do.
 `resource_system.ts` is the one copy of the math, and `constants.ts` has the numbers. None of them is fitted to a track or
 to a race length (#297): a tank is 250 cells everywhere.
 
-- Races of 5 laps and more must need care. In 5-lap bot races on the small oval the median car crosses the line with 5% fuel
-  and 18% tire.
+- Five laps on the small oval may be a flat-out sprint (the owner's choice, #355); longer races should need care. Measured
+  with a driver who always makes the biggest move and never stops, on the suggested setup, against three Normal bots
+  (average place of 4, 2.5 is even):
+
+  | Laps       | 3   | 4   | 5   | 6   | 7   | 8   | 12  |
+  | ---------- | --- | --- | --- | --- | --- | --- | --- |
+  | Small oval | 2.0 | 1.9 | 2.0 | 2.2 | 2.6 | 2.5 | 4.0 |
+  | Big oval   | 2.1 | 2.1 | 2.6 | 4.0 | 4.0 | 4.0 | 4.0 |
 
 ### Bends and tires (#297)
 
