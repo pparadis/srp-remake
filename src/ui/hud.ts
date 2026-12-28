@@ -154,9 +154,7 @@ const TEMPLATE = `
   <section class="hud-card" data-testid="hud-card">
     <div class="hud-card-head">
       <span class="hud-chip" data-testid="hud-chip"></span>
-      <span class="hud-name" data-testid="hud-name"></span>
-      <span class="hud-state" data-testid="hud-state" hidden></span>
-    </div>
+      <span class="hud-name" data-testid="hud-name"></span>    </div>
     <div class="hud-lap" data-testid="hud-lap"></div>
     <div class="hud-lap-hint" data-testid="hud-lap-hint" hidden>Cross the start line to begin lap 1</div>
     <div class="hud-pos" data-testid="hud-position"></div>
@@ -166,9 +164,10 @@ const TEMPLATE = `
       <div class="hud-bar"><i data-testid="hud-fuel-bar"></i></div></div>
     <div class="hud-stint" data-testid="hud-stint"></div>
     <div class="hud-pace" data-testid="hud-pace" hidden></div>
+    <div class="hud-status"><span class="hud-state" data-testid="hud-state" hidden></span>
     <div class="hud-draft" data-testid="hud-draft" hidden><span class="hud-draft-long" data-testid="hud-draft-long"></span><span class="hud-draft-short" data-testid="hud-draft-short"></span></div>
     <div class="hud-advice" data-testid="hud-advice" hidden></div>
-    <div class="hud-warning" data-testid="hud-warning" hidden></div>
+    <div class="hud-warning" data-testid="hud-warning" hidden></div></div>
     <div class="hud-meter"><span>Moves</span><span data-testid="hud-budget"></span>
       <div class="hud-pips" data-testid="hud-pips"></div></div>
   </section>
@@ -407,15 +406,20 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
  * The card of a picked target: the move, then Move here / Pit here and Cancel. It sits beside the cell, on the side
  * with room, so it stays on screen and off the cell itself.
  */
-function renderSelection(card: HTMLElement, sel: HudHover | null) {
+/** The picked target's card, on the side of the cell that has room for it, never above `minTop`. */
+function renderSelection(card: HTMLElement, sel: HudHover | null, minTop: number) {
   card.hidden = !sel;
   if (!sel) return;
   renderTooltip(q(card, 'hud-select-info'), sel);
   q(card, 'hud-select-confirm').textContent = sel.isPit ? 'Pit here' : 'Move here';
   card.style.left = `${sel.x}px`;
   card.style.top = `${sel.y}px`;
-  card.classList.toggle('is-left', sel.x > window.innerWidth * 0.55);
-  card.classList.toggle('is-below', sel.y < window.innerHeight * 0.45);
+  // 18 and 12 px: the gaps to the cell in style.css
+  const { innerWidth, innerHeight } = window;
+  const noRoomRight = sel.x + 18 + card.offsetWidth > innerWidth - 8;
+  const noRoomAbove = sel.y - 12 - card.offsetHeight < minTop;
+  card.classList.toggle('is-left', sel.x > innerWidth * 0.55 || noRoomRight);
+  card.classList.toggle('is-below', sel.y < innerHeight * 0.45 || noRoomAbove);
 }
 
 export function renderMute(root: Element, muted: boolean) {
@@ -638,7 +642,9 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     tip.style.left = `${h.x}px`;
     tip.style.top = `${h.y}px`;
   }
-  renderSelection(q(root, 'hud-select'), s.selection ?? null);
+  // on a phone the card stays under the top bar
+  const barBottom = isCompactHud() ? q(root, 'hud-card').getBoundingClientRect().bottom : 0;
+  renderSelection(q(root, 'hud-select'), s.selection ?? null, barBottom + 8);
   const dbg = q(root, 'hud-debug');
   dbg.hidden = s.debugText === null;
   dbg.textContent = s.debugText ?? '';

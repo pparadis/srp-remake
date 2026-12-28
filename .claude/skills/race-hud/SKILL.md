@@ -70,7 +70,10 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   the size change), so `keepGameSizeInSync` (`src/game/game_size.ts`) re-applies the container's size to the game. The
   race screen is landscape-only (portrait shows `hud-rotate`). Under `(max-height: 500px)`
   (`COMPACT_HUD_QUERY` in `src/ui/layout.ts`, same query in `style.css`) the car card is a top bar, standings and the
-  feed sit in a drawer (`hud-drawer-toggle`). Each HUD panel says where it takes
+  feed sit in a drawer (`hud-drawer-toggle`). That bar is one line, 34 px, from 640 px wide: a container query on
+  `.hud-left` drops the name and the meter bars, never a number, and the car's status (tow, pit advice, PITTING, out of
+  fuel) is chips under it (`.hud-status`). Safari leaves a `flex-basis` out when it sizes the bar: give a part a `width`.
+  Try a layout in WebKit too (`npx playwright install webkit`, not in CI). Each HUD panel says where it takes
   room from the track with the `--hud-dock` CSS property; `RaceScene.centerTrack()` fits the track to what is left
   (`hudGutters`). Tap to move: a tap on the board (no drag) picks the nearest target in reach
   (`RaceSession.selectTarget`, cleared on every turn change); the HUD card's Move here / Cancel send

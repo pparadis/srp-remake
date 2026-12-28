@@ -1,6 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import {
   collectErrors,
+  createLobby,
   playMyTurn,
   quickRace,
   setLobbySettings,
@@ -370,6 +371,79 @@ test("phone, zoomed in and panned away: the camera brings the car back to the mi
   expect(errors).toEqual([]);
 });
 
+// The owner's iPhone (#348): in Safari the texts of the bar wrapped and ran over the bars. Safari's own bars and the notch
+// leave less than the screen, so every width from the smallest is tried, with the longest numbers of a race.
+test('phone: the top bar keeps its longest numbers on one line, none over another, on every width', async ({
+  page
+}) => {
+  await quickRace(page, { bots: 2, laps: 3 });
+  for (let width = 640; width <= 880; width += 10) {
+    await page.setViewportSize({ width, height: 320 });
+    const bar = await page.evaluate(() => {
+      const el = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      const longest = {
+        'hud-lap': 'Lap 10 / 12',
+        'hud-position': 'P11 / 11',
+        'hud-tire': 'Tire 100%',
+        'hud-compound': 'HARD',
+        'hud-fuel': 'Fuel 100%',
+        'hud-budget': '38 / 42'
+      };
+      for (const [id, text] of Object.entries(longest)) el(id).textContent = text;
+      const box = (id: string) => el(id).getBoundingClientRect();
+      const shown = [
+        ...['hud-chip', 'hud-name', 'hud-lap', 'hud-position', 'hud-tire', 'hud-compound'],
+        ...['hud-tire-bar', 'hud-fuel', 'hud-fuel-bar', 'hud-budget'],
+        ...['hud-menu-toggle', 'hud-drawer-toggle']
+      ].filter((id) => box(id).width > 0);
+      return {
+        height: box('hud-card').height,
+        // one line is 20 px high at most, two are 32 or more
+        wrapped: Object.keys(longest).filter((id) => box(id).height > 25),
+        over: shown.filter((id, i) => i > 0 && box(id).left < box(shown[i - 1]!).right),
+        cutName: el('hud-name').scrollWidth > el('hud-name').clientWidth
+      };
+    });
+    expect(bar, `at ${width}`).toEqual({ height: 34, wrapped: [], over: [], cutName: false });
+  }
+});
+
+test('phone: the card of a picked move stays clear of the top bar, in the screen, with an edge', async ({
+  page
+}) => {
+  await quickRace(page, { bots: 2, laps: 3 });
+  // the car on the top straight and in the bends: the targets under the bar and at both sides
+  const snap = await page.evaluate(() => window.__srp!.state());
+  for (const cellId of ['Z05_L3_00', 'Z14_L3_00', 'Z20_L3_00']) {
+    await page.setViewportSize({ width: 640, height: 320 });
+    const position = {
+      ...snap,
+      play: true,
+      activeCarId: 1,
+      cars: snap.cars.map((car) => (car.carId === 1 ? { ...car, cellId } : car))
+    };
+    await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+    await waitForRace(page);
+    const top = await page.evaluate(
+      () =>
+        window
+          .__srp!.state()
+          .movement.validTargets.map((t) => window.__srp!.cellScreenPos(t.cellId)!)
+          .sort((a, b) => a.y - b.y)[0]!
+    );
+    await page.touchscreen.tap(top.x, top.y);
+    await expect(tid(page, 'hud-select')).toBeVisible();
+    const card = (await tid(page, 'hud-select').boundingBox())!;
+    const bar = (await tid(page, 'hud-card').boundingBox())!;
+    const label = `${cellId} ${JSON.stringify({ card, bar })}`;
+    expect(card.y - (bar.y + bar.height), label).toBeGreaterThanOrEqual(8);
+    expect(card.x, label).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width, label).toBeLessThanOrEqual(640);
+    expect(card.y + card.height, label).toBeLessThanOrEqual(320);
+    await expect(tid(page, 'hud-select')).not.toHaveCSS('box-shadow', 'none');
+  }
+});
+
 // The home bar of an iPhone lifts the buttons; the track has to make room, or they take the taps on its outer lane.
 for (const size of [
   { width: 874, height: 402 },
@@ -441,19 +515,27 @@ for (const size of [
 test('phone held upright: the lobby settings and buttons wrap inside the card, none runs off the screen (#175)', async ({
   page
 }) => {
-  await page.goto('/solo');
-  const settings = ['lobby-bots', 'lobby-laps', 'lobby-track', 'lobby-bot-level'];
-  const buttons = ['lobby-start', 'lobby-season', 'lobby-leave'];
-  for (const width of [430, 360]) {
-    await page.setViewportSize({ width, height: 932 });
-    const card = (await tid(page, 'lobby-bots')
-      .locator('xpath=ancestor::div[contains(@class,"card")]')
-      .boundingBox())!;
-    for (const id of [...settings, ...buttons]) {
-      const box = (await tid(page, id).boundingBox())!;
-      expect(box.x + box.width, `${id} at ${width}`).toBeLessThanOrEqual(card.x + card.width);
+  const check = async (ids: string[]) => {
+    for (const width of [430, 360]) {
+      await page.setViewportSize({ width, height: 932 });
+      const card = (await tid(page, 'lobby-bots')
+        .locator('xpath=ancestor::div[contains(@class,"card")]')
+        .boundingBox())!;
+      for (const id of ids) {
+        const box = (await tid(page, id).boundingBox())!;
+        expect(box.x + box.width, `${id} at ${width}`).toBeLessThanOrEqual(card.x + card.width);
+        expect(box.height, `${id} at ${width}`).toBe(44);
+      }
+      // Safari draws its own select, shorter than the Laps field, unless this is off
+      await expect(tid(page, 'lobby-bots')).toHaveCSS('appearance', 'none');
     }
-  }
+  };
+  const settings = ['lobby-bots', 'lobby-laps', 'lobby-track'];
+  await page.goto('/solo');
+  await check([...settings, 'lobby-bot-level', 'lobby-start', 'lobby-season', 'lobby-leave']);
+  await createLobby(page);
+  const online = ['lobby-humans', 'lobby-turn-timer', 'lobby-name', 'chat-input', 'chat-send'];
+  await check([...settings, ...online, 'lobby-invite-link', 'lobby-copy', 'lobby-start']);
 });
 
 test('phone with the browser bars showing (a short screen): the whole track stays on screen', async ({

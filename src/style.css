@@ -196,6 +196,7 @@ textarea,
 .hud-menu summary {
   box-sizing: border-box;
   min-height: 44px;
+  margin: 0;
   padding: 0 12px;
   border: 2px solid var(--navy);
   border-radius: var(--corner);
@@ -203,6 +204,20 @@ textarea,
   color: var(--navy);
   font: inherit;
   font-variant-numeric: inherit;
+}
+
+/* One height. Safari draws its own select, shorter and with its own arrow, unless `appearance` is off. */
+select,
+input {
+  height: 44px;
+}
+
+select {
+  appearance: none;
+  padding-right: 34px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%2314213d' stroke-width='2.4'/%3E%3C/svg%3E")
+    no-repeat right 11px center / 12px 8px;
 }
 
 button,
@@ -242,7 +257,7 @@ button:disabled,
 select:disabled,
 input:disabled {
   border-color: var(--steel);
-  background: #dde2dd;
+  background-color: #dde2dd;
   color: var(--slate);
   opacity: 1;
   box-shadow: none;
@@ -285,6 +300,16 @@ input[type='checkbox'] {
   box-sizing: border-box;
 }
 
+/* a block of the lobby card (Players, Invite link) has the card's own rhythm */
+#lobbyPlayersBlock,
+#lobbyInviteBlock,
+#lobbyChatBlock,
+#lobbySeasonBlock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
 .card h1,
 .recap-head h1 {
   margin: 0 0 4px;
@@ -296,6 +321,11 @@ input[type='checkbox'] {
   font-size: 20px;
   font-weight: 800;
   line-height: 1.1;
+}
+
+/* the card's gap spaces its lines */
+.card p {
+  margin: 0;
 }
 
 .row {
@@ -555,6 +585,27 @@ body[data-screen='race'] #statusLine {
   padding: 8px 10px;
 }
 
+/* on a navy panel a navy border makes the button look smaller than the red one beside it */
+.hud-card,
+.hud-select,
+.hud-menu-body,
+.hud-follow,
+.hud-chat,
+.replay-bar {
+  & button:not(.primary, :disabled) {
+    border-color: transparent;
+  }
+}
+
+/* What floats over the board can meet another navy panel: an edge keeps the two apart. */
+.hud-select,
+.hud-tooltip,
+.hud-menu-body,
+.replay-bar,
+#hud .hud-toast {
+  box-shadow: 0 0 0 2px var(--steel);
+}
+
 .hud-card-head,
 .hud-meter {
   display: flex;
@@ -681,7 +732,14 @@ span.hud-crit::before {
   color: #fff;
 }
 
+/* What the car is up to: lines of the car card; on a phone, chips under the top bar (below). */
+.hud-status {
+  display: contents;
+}
+
 .hud-state {
+  display: inline-block;
+  margin-top: 4px;
   background: var(--amber);
 }
 
@@ -727,8 +785,8 @@ span.hud-crit::before {
   }
 }
 
-/* The compact top bar is one line wide to the pixel: the wing shows in the budget there, not as a chip, and the draft
-   is a short chip ("DRAFT 1/2", gold "SLINGSHOT") instead of the card's line. */
+/* The compact top bar is one line: the wing shows in the budget there, not as a chip, and the draft is a short chip
+   under the bar ("DRAFT 1/2", gold "SLINGSHOT") instead of the card's line. */
 @media (max-height: 500px) {
   .hud-wing,
   .hud-draft-long {
@@ -796,7 +854,7 @@ span.hud-crit::before {
   font-weight: 500;
   text-align: left;
   color: var(--ink-soft);
-  padding: 0 3px;
+  padding: 4px 3px 0;
 }
 
 /* position, lap, gap: columns of numbers, lined up on the right */
@@ -1207,10 +1265,16 @@ span.hud-crit::before {
   pointer-events: auto;
 }
 
-/* the results and the replay bar have the buttons that count there */
+/* the results and the replay bar have the buttons that count there; a lap toast would lie on the results */
+body:has(#results:not([hidden])) .hud-toast:not(.is-info),
 body:has(#results:not([hidden])) .hud-actions,
 body:has(#replayBar:not([hidden])) .hud-actions {
   visibility: hidden;
+}
+
+/* hidden, they still keep the track clear of the replay bar (`hudGutters`), which is taller than they are */
+body:has(#replayBar:not([hidden])) #hud .hud-actions {
+  height: 62px;
 }
 
 /* the menu: sound and the tools for a problem report, under the car card or in the phone's top bar */
@@ -1421,8 +1485,14 @@ body:has(#replayBar:not([hidden])) .hud-actions {
 .sandbox-panel input,
 .sandbox-panel select {
   width: 110px;
-  min-height: 26px;
+  height: 26px;
+  min-height: 0;
   padding: 0 6px;
+}
+
+.sandbox-panel select {
+  padding-right: 24px;
+  background-position-x: right 6px;
 }
 
 .sandbox-panel textarea {
@@ -1629,7 +1699,7 @@ body[data-screen='home'] #screen-home {
   }
 
   #screen-home .home-tagline {
-    font-size: 19px;
+    font-size: 18px;
   }
 }
 
@@ -1655,22 +1725,71 @@ body[data-screen='home'] #screen-home {
     flex-direction: row;
     align-items: flex-start;
     --hud-dock: top;
+    container: topbar / inline-size;
   }
 
-  #hud .hud-card {
+  /* the container above keeps its layers to itself: lift it all while the menu is open */
+  #hud .hud-left:has(.hud-menu[open]) {
+    z-index: 7;
+  }
+
+  #hud .hud-menu {
+    flex: none;
+  }
+
+  /* one line whatever the numbers: the name is cut first, then the narrow layouts below drop the bars */
+  #hud .hud-left > .hud-card {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     column-gap: 10px;
-    row-gap: 2px;
     box-sizing: border-box;
-    min-height: 34px;
-    padding: 4px 8px;
+    min-width: 0;
+    height: 34px;
+    padding: 0 8px;
+    white-space: nowrap;
   }
 
-  #hud .hud-card-head .hud-name {
+  #hud .hud-left > .hud-card > * {
     flex: none;
+  }
+
+  #hud .hud-left .hud-card-head {
+    flex: 0 1 auto;
+    min-width: 16px;
+  }
+
+  #hud .hud-left .hud-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 15px;
+  }
+
+  /* chips on the grass left of the track, so they take no width from the numbers */
+  #hud .hud-status {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: 104px;
+    white-space: normal;
+  }
+
+  #hud .hud-status > * {
+    margin: 0;
+    padding: 1px 6px;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  #hud .hud-warning {
+    border-radius: 3px;
+    background: var(--coral);
+    color: var(--navy);
   }
 
   #hud .hud-lap {
@@ -1689,7 +1808,31 @@ body[data-screen='home'] #screen-home {
   }
 
   #hud .hud-bar {
-    flex: 0 0 40px;
+    /* `width`, not a flex-basis: Safari leaves that out when it sizes the card, and the texts ran over the bars */
+    flex: none;
+    width: 40px;
+  }
+
+  @container topbar (max-width: 660px) {
+    #hud .hud-bar {
+      width: 24px;
+    }
+  }
+
+  @container topbar (max-width: 620px) {
+    #hud .hud-bar {
+      display: none;
+    }
+  }
+
+  @container topbar (max-width: 570px) {
+    #hud .hud-left > .hud-card {
+      column-gap: 8px;
+    }
+
+    #hud .hud-left .hud-name {
+      display: none;
+    }
   }
 
   #hud .hud-pips,
@@ -1745,6 +1888,11 @@ body[data-screen='home'] #screen-home {
     text-overflow: ellipsis;
   }
 
+  /* the replay bar is there, and says whose move it is */
+  body:has(#replayBar:not([hidden])) #hud .hud-banner {
+    display: none;
+  }
+
   /* this one says what to do, to its last word */
   #hud .hud-banner.is-boxed {
     white-space: normal;
@@ -1787,11 +1935,29 @@ body[data-screen='home'] #screen-home {
 
   #hud.is-drawer-open .hud-right {
     display: flex;
+    /* inside the scrolling column, or the edge would be cut off */
+    padding: 2px;
+    margin: -2px;
+  }
+
+  #hud .hud-right > * {
+    flex: none;
+    box-shadow: 0 0 0 2px var(--steel);
   }
 
   /* the results take the whole screen: nothing of the bar on top of them but the menu */
-  body:has(#results:not([hidden])) #hud :is(.hud-card, .hud-banner, .hud-drawer-toggle) {
+  body:has(#results:not([hidden])) #hud :is(.hud-banner, .hud-drawer-toggle) {
     visibility: hidden;
+  }
+
+  /* gone, so the menu button moves to the corner, beside the results */
+  body:has(#results:not([hidden])) #hud .hud-left > .hud-card {
+    display: none;
+  }
+
+  body:has(#results:not([hidden])) #hud .hud-menu-body {
+    right: auto;
+    left: 0;
   }
 
   #results .card {
@@ -1800,7 +1966,7 @@ body[data-screen='home'] #screen-home {
     gap: 6px;
   }
 
-  #results .card :is(h1, p) {
+  #results .card h1 {
     margin: 0;
   }
 }
@@ -2009,6 +2175,18 @@ body[data-screen='home'] #screen-home {
     margin-bottom: 2px;
     font-size: 14px;
   }
+
+  .setup-stints {
+    font-size: 14px;
+  }
+
+  .setup-stints > div {
+    grid-template-columns: 4.6em 1fr;
+  }
+
+  .setup-row > span:first-child {
+    flex-basis: 4.8em;
+  }
 }
 
 /* Race recap (src/ui/recap_page.ts, #169), and the history and championship pages */
@@ -2031,6 +2209,14 @@ body[data-screen='home'] #screen-home {
 
 .recap-head h1 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .recap-head h1 {
+    font-size: 21px;
+  }
 }
 
 .recap h2 {
@@ -2052,6 +2238,7 @@ body[data-screen='home'] #screen-home {
 .recap-table th,
 .recap-table td {
   padding: 7px 8px;
+  white-space: nowrap;
   text-align: left;
   border-bottom: 1px solid var(--fog);
 }
@@ -2103,6 +2290,12 @@ body[data-screen='home'] #screen-home {
 
 .recap-detail b {
   font-weight: 800;
+}
+
+/* as wide as the column above it */
+.home-season,
+.home-races {
+  width: 100%;
 }
 
 .home-races ul {
