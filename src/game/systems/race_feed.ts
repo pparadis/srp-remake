@@ -81,11 +81,11 @@ export function feedLines(
       const cells = Math.round(progress(car) - progress(prev));
       const lane =
         from.laneIndex !== to.laneIndex ? `lane ${from.laneIndex} → ${to.laneIndex}` : '';
-      const squeezed =
-        prev === onTurn &&
-        computeTargets(ctx, before, prev).get(car.cellId)?.squeezePassed !== undefined;
+      const pushed =
+        prev === onTurn && computeTargets(ctx, before, prev).get(car.cellId)?.squeezePassed;
       const slingshot = (car.slingshots ?? 0) > (prev.slingshots ?? 0);
-      const how = [lane, squeezed ? 'squeeze' : '', slingshot ? 'slingshot' : ''].filter(Boolean);
+      const push = pushed ? `push past ${pushed} car${pushed > 1 ? 's' : ''}` : '';
+      const how = [lane, push, slingshot ? 'slingshot' : ''].filter(Boolean);
       say('move', car, [`${label}${cells > 0 ? ` +${cells} cells` : ' moves'}`, ...how].join(', '));
     }
 

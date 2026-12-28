@@ -2,7 +2,7 @@
 import {
   DRAFT_SLINGSHOT_TURNS,
   MOVE_BUDGET,
-  SQUEEZE_SURCHARGE_PER_CAR,
+  SQUEEZE_TIRE_PER_CAR,
   type Compound,
   type WingLevel
 } from '../game/constants';
@@ -64,7 +64,7 @@ export interface HudHover {
   tireCost: number;
   fuelCost: number;
   isPit: boolean;
-  /** Set for a squeeze target: cars passed (each adds SQUEEZE_SURCHARGE_PER_CAR move points). */
+  /** Set for a squeeze target: cars pushed past (each adds SQUEEZE_TIRE_PER_CAR to the tire cost). */
   squeezePassed?: number;
   /** Set when the route changes lane 2 or more times (every lane change costs a move point). */
   laneChanges?: number;
@@ -105,13 +105,13 @@ export interface HudSnapshot {
   selection?: HudHover | null;
   /** The cars still to play this round, the active one first (the order changes every round, #138). */
   toPlay: number[];
-  /** The active car is boxed in: no main-lane target, only squeeze targets (and maybe the pit entry). */
+  /** The active car is boxed in: it can only push past cars (or take the pit entry), so it may skip (#331). */
   boxedIn?: boolean;
   /** The pit entry is the active car's only move, so it may skip instead (#338). */
   pitOrSkip?: boolean;
   /** The active car is in the pits and a car stands on the cell ahead of it: it can only wait (#332). */
   pitLaneBlocked?: boolean;
-  /** With boxedIn: the car is stuck at the pit exit (squeezes out onto lane 1). */
+  /** With boxedIn: the car is stuck at the pit exit (pushes out onto lane 1). */
   pitExitBlocked?: boolean;
   /** Sandbox races only: editing (cars can be dragged anywhere) or playing from the edited position. */
   sandbox?: 'edit' | 'play';
@@ -298,7 +298,7 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
     return { span, empty: after <= 0 };
   };
   const squeeze = h.squeezePassed
-    ? `Squeeze past ${h.squeezePassed} car${h.squeezePassed > 1 ? 's' : ''} - Move ${h.moveSpend} (+${h.squeezePassed * SQUEEZE_SURCHARGE_PER_CAR} points) - `
+    ? `Push past ${h.squeezePassed} car${h.squeezePassed > 1 ? 's' : ''} (-${h.squeezePassed * SQUEEZE_TIRE_PER_CAR}% tire) - Move ${h.moveSpend} - `
     : null;
   const lanes = h.laneChanges ? ` (${h.laneChanges} lane changes)` : '';
   const nodes: Array<string | HTMLElement> = [squeeze ?? `Move ${h.moveSpend}${lanes} - `];
@@ -419,9 +419,9 @@ export function bannerText(s: HudSnapshot): string {
   if (!active) return '';
   if (active.carId === s.myCarId && s.canControl && s.boxedIn) {
     if (s.pitExitBlocked) {
-      return `Pit exit blocked - squeeze out (+${SQUEEZE_SURCHARGE_PER_CAR} points per car)`;
+      return `Pit exit blocked - push out (-${SQUEEZE_TIRE_PER_CAR}% tire per car) or skip`;
     }
-    return `Boxed in - squeeze past (+${SQUEEZE_SURCHARGE_PER_CAR} points per car)`;
+    return `Boxed in - push past (-${SQUEEZE_TIRE_PER_CAR}% tire per car) or skip`;
   }
   if (active.carId === s.myCarId && s.canControl && s.pitOrSkip) {
     return 'Boxed in - skip, or go into the pits';

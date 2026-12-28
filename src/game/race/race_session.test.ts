@@ -364,7 +364,7 @@ describe('RaceSession: solo', () => {
       session.cars[i]!.cellId = cellId;
     });
     const car = session.activeCar;
-    car.moveCycle.spent = [rulesFor(session).cycleBudget(car) - 3, 0, 0, 0, 0];
+    car.moveCycle.spent = [rulesFor(session).cycleBudget(car) - 1, 0, 0, 0, 0];
     car.moveCycle.index = 1;
     session.recomputeTargets();
     expect([...session.validTargets.keys()]).toEqual(['PIT_00']);
@@ -372,6 +372,28 @@ describe('RaceSession: solo', () => {
     expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: true });
     expect(session.applyLocal({ type: 'skip' })).toBe(true);
     expect(car.cellId).toBe('Z20_L1_00');
+  });
+
+  it('[squeeze] a boxed-in car may push past or skip, and the HUD says so; next to a normal move it says nothing', () => {
+    const session = solo();
+    const place = (cells: string[]) => {
+      cells.forEach((cellId, i) => (session.cars[i]!.cellId = cellId));
+      session.recomputeTargets();
+    };
+    place(['Z05_L1_00', 'Z06_L1_00', 'Z06_L2_00']);
+    expect(session.canSkip()).toBe(true);
+    expect(hud(session)).toMatchObject({ boxedIn: true, pitOrSkip: false });
+    expect(session.previewFor('Z08_L1_00')).toMatchObject({
+      kind: 'squeeze',
+      cells: ['Z05_L1_00', 'Z06_L1_00', 'Z07_L1_00', 'Z08_L1_00']
+    });
+    expect(hud(session, { hoverCell: session.cellMap.get('Z08_L1_00')! }).hover).toMatchObject({
+      squeezePassed: 1
+    });
+    place(['Z05_L1_00', 'Z07_L1_00', 'Z06_L2_00']);
+    expect(session.validTargets.get('Z12_L1_00')?.squeezePassed).toBe(1);
+    expect(session.canSkip()).toBe(false);
+    expect(hud(session)).toMatchObject({ boxedIn: false, pitOrSkip: false });
   });
 
   it('a car with another one right ahead of it in the pits can only wait, and the HUD says so (#332)', () => {

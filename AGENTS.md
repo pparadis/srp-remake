@@ -141,8 +141,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   `docs/movement-spec.md`.
 - A main-lane target is legal when a route over free cells reaches it within the move cap (#102); its price, cells and
   wear are that route's. No cap on how many cars a move passes: they are obstacles the route goes round, paid by its
-  lane changes. The target lane is still at most one lane from the start lane. Squeeze applies only when nothing is
-  reachable.
+  lane changes. The target lane is still at most one lane from the start lane.
 - Occupied cells are non-traversable for movement target search (except the start cell).
 - Drafting (#55, #98): a move that ENDS 1-2 cells behind another car in the same lane (`draftAhead` in `draft_system.ts`,
   judged in `applyAction` after the move) puts the car in the tow: its next move wears less (fuel x0.8, tire x0.9), and
@@ -151,13 +150,15 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   never fired in a real race). Always on; see `docs/movement-spec.md`. The HUD (#83, #93): a draft chip in the phone
   bar, tows drawn on the board, a blue dashed ring on moves that keep the tow, gold on slingshot targets, toasts from
   `feel_events.ts` (`docs/strategy-and-feel.md`).
-- Squeeze: only when a car has no normal target, `computeTargets` offers targets that pass cars (free target cell, main lanes, +2 move points per car passed); also from the `PIT_EXIT` cell onto lane 1 (max 3 cells); see `docs/movement-spec.md`.
+- Squeeze (#331, "push past" on screen): next to the normal targets, `computeSqueezeTargets` offers the free cells beyond the
+  car ahead in the same lane, straight through, at one point a cell and `SQUEEZE_TIRE_PER_CAR` (7%) tire per car passed. A
+  cell a normal move reaches stays a normal move. From the `PIT_EXIT` cell it runs along lane 1 at `PIT_JOIN_PRICES`.
 - Pit lane rules:
   - Entry only via `PIT_ENTRY` from lane 1 (inner race lane).
   - Pit entry allowed only at distance 1 (no multi-zone jump), and it ends the move (#329): no route from the track runs
     through the pit lane.
-  - A car on the track whose only target is the pit entry may skip (`canSkipTurn` in `race_engine.ts`, #338): nobody is
-    forced into a stop. Any other target, a squeeze included, refuses the skip.
+  - A car on the track may skip when it has no normal move, only squeezes or the pit entry (`canSkipTurn` in
+    `race_engine.ts`, #331, #338): nobody is forced to pay tire or into a stop. Any other target refuses the skip.
   - One box per car (#332): car N uses box N (`TrackCell.box`), entered diagonally from the driving cell before it and left
     diagonally onto the driving cell in front of box N+1. Coming in means a stop: no driving past the own box before it.
   - In the driving lane 1 to `PIT_SPEED` (5) cells a turn (`computePitLaneTargets`), for 0 move points and no wear, never

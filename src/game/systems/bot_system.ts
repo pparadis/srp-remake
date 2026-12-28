@@ -1,4 +1,4 @@
-import { OUTER_MAIN_LANE, PIT_LANE } from '../constants';
+import { OUTER_MAIN_LANE, PIT_LANE, SQUEEZE_TIRE_PER_CAR } from '../constants';
 import { must } from '../must';
 import type { ResourceRules } from '../rules/resource_rules';
 import type { BotLevel, Car } from '../types/car';
@@ -125,7 +125,10 @@ export function evaluateAutopilotTargets(
   // ponytail: if only pit boxes are reachable we still pick one (a skip would be rejected as
   // moves_available and stall the race); the autopilot only avoids pitting when it has a choice.
   const nonPit = entries.filter(([, info]) => !info.isPitTrigger);
-  const pool = nonPit.length > 0 ? nonPit : entries;
+  // Nor does it push past a car while it has another move: the tire is the absent player's (#331).
+  const noPush = nonPit.filter(([, info]) => !info.squeezePassed);
+  const onTrack = noPush.some(([id]) => cellMap.get(id)?.laneIndex !== PIT_LANE);
+  const pool = onTrack ? noPush : nonPit.length > 0 ? nonPit : entries;
   const distances = pool.map(([, info]) => info.distance).sort((a, b) => a - b);
   const median = distances[Math.floor((distances.length - 1) / 2)] ?? 0;
   const fromLane = cellMap.get(car.cellId)?.laneIndex;
@@ -327,9 +330,20 @@ export function evaluateNormalTargets(
     // A resource that will run out before the flag is worth more than a point per unit, but only
     // the part of a move's cost above the car's average wear per cell is a real saving or waste
     // (rounding and lane factors); the average itself is paid for any progress.
+    const hit = SQUEEZE_TIRE_PER_CAR * (info.squeezePassed ?? 0);
     score -=
-      (weights.tire - 1) * (info.tireCost - info.distance * wear.tire) +
+      (weights.tire - 1) * (info.tireCost - hit - info.distance * wear.tire) +
       (weights.fuel - 1) * (info.fuelCost - info.distance * wear.fuel);
+    // The tire a squeeze costs is worth the cells it makes the car crawl later (up to a stop that is due, else to the
+    // flag), ten points each, plus a cell per car: without that margin a fifth more cars ran dry (#331).
+    if (hit > 0 && plan && from && !inPitLane) {
+      const crawled = (tire: number) => {
+        const { untilEmpty, shortfall } = projectShortfall({ ...car, tire }, from, plan);
+        return stopDue && toFeeder !== null ? Math.max(0, toFeeder - untilEmpty) : shortfall;
+      };
+      const extra = crawled(Math.max(0, car.tire - hit)) - crawled(car.tire);
+      score -= (extra + (info.squeezePassed ?? 0)) * 10;
+    }
 
     // Budget cycle: unspendable leftovers are lost, and a spend above the even share starves the
     // remaining moves (no room for a lane change or a gap).

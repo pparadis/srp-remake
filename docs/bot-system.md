@@ -117,6 +117,13 @@ pass `"autopilot"` explicitly.
 - **Worth of wear**: a tire or tank that will not last to the flag is worth the crawl it saves (an empty car moves
   4 instead of ~8, so every cell crawled costs a cell of time). Only a move's cost above the average wear per
   cell counts (rounding and lane factors); the average itself is paid for any progress.
+- **Push past a car** ([`squeeze`](features.md#squeeze), #331): its 7% tire is not wear per cell, so it is priced by the cells
+  it makes the car crawl later (up to the pit entry when a stop is due, else to the flag), ten points each, plus ten a car.
+  Without the first part Normal pushed too much in a race with a stop (0.8 places worse over 12 laps, 10 cars, 80 seeds,
+  half of them with it); without the second a fifth more cars ran dry. A bot that never pushes finishes 0.5 places worse over
+  5 laps on the small oval. 8 Normal cars over 16 laps, 36 seeds, before and after the rule: 0.63 and 0.61 passes missed a car
+  on the small oval, 0.35 and 0.32 on the big one; cars that ran dry 25% and 28%, 18% and 22%; turns to finish 69.7 and
+  69.2, 124.0 and 124.2.
 - **Pit stop**: the start line crosses the pit lane, so the lap is not lost; a stop costs the lost turn and the
   speed limit of the pit lane, about 40 cells (`PIT_LANE_CELLS`: 7 turns that cover 24 cells on the small oval, 6 that
   cover 20 on the big one, #332; 30 to 50 finish races equally fast). `stopIsDue` compares that with the crawl it saves and stops on the last pass at the
@@ -186,7 +193,7 @@ Bots follow a simple heuristic per turn:
 1. Take the car's targets from `computeTargets` (`race_engine.ts`), the same ones a player gets.
 2. Discard targets disallowed by game state (pit boxes disallowed after service).
 3. Score remaining targets with a heuristic and choose the highest.
-4. If no valid targets, bot **skips**. A boxed-in car gets squeeze targets (extra move points per car passed, see `movement-spec.md`) from `computeTargets`, so it squeezes instead of skipping (also out of a blocked pit exit); scoring is unchanged and already uses `moveSpend`.
+4. If no valid targets, bot **skips**. A push past the car ahead ([`squeeze`](features.md#squeeze)) is a target like any other: a boxed-in bot pushes instead of skipping.
 
 ### Base heuristic score (Easy, and the starting point of Normal)
 
@@ -234,7 +241,7 @@ backend `seed.contract.test.ts`. The base behaviours that still hold:
 
 - Bot selects the furthest target when resources are healthy.
 - Bot prefers pit box when resources are low.
-- Bot skips only when there are no targets at all (no normal and no squeeze target).
+- Bot skips only when there are no targets at all (no normal move and no push).
 - Bot plans no second stop after its service (`Car.pitServiced`), until it is back on the track.
 
 ## Benchmark

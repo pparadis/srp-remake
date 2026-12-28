@@ -39,6 +39,13 @@ describe('feedLines', () => {
     expect(texts(before, after)).toEqual(['Car 1 +1 cells, slingshot']);
   });
 
+  it('[squeeze] names a push past cars, and how many', () => {
+    const { before, after } = states(['Z05_L1_00', 'Z06_L1_00', 'Z06_L2_00']);
+    after.cars[0]!.cellId = 'Z07_L1_00';
+    after.turn.index = 1;
+    expect(texts(before, after)[0]).toBe('Car 1 +2 cells, push past 1 car');
+  });
+
   it('says an overtake once, with the places gained', () => {
     const { before, after } = states();
     after.cars[0]!.cellId = 'Z08_L1_00'; // passes car 2 (Z07), stays behind car 3 (Z10)

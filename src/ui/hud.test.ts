@@ -394,13 +394,13 @@ describe('hud', () => {
     );
   });
 
-  it('tooltip and banner describe a squeeze', () => {
+  it('[squeeze] the tooltip and the banner say it is a push, past how many cars and for how much tire', () => {
     const hover = {
       x: 1,
       y: 2,
       distance: 3,
-      moveSpend: 7,
-      tireCost: 5,
+      moveSpend: 3,
+      tireCost: 16,
       fuelCost: 4,
       isPit: false,
       squeezePassed: 2,
@@ -409,17 +409,17 @@ describe('hud', () => {
     };
     renderHud(root, snap({ hover, boxedIn: true }));
     expect(text(root, 'hud-tooltip')).toBe(
-      'Squeeze past 2 cars - Move 7 (+4 points) - tire 63% → 58% - fuel 30% → 26%'
+      'Push past 2 cars (-14% tire) - Move 3 - tire 63% → 47% - fuel 30% → 26%'
     );
-    expect(text(root, 'hud-banner')).toBe('Boxed in - squeeze past (+2 points per car)');
-    renderHud(root, snap({ hover: { ...hover, squeezePassed: 1, moveSpend: 4 } }));
-    expect(text(root, 'hud-tooltip')).toContain('Squeeze past 1 car - Move 4 (+2 points)');
+    expect(text(root, 'hud-banner')).toBe('Boxed in - push past (-7% tire per car) or skip');
+    renderHud(root, snap({ hover: { ...hover, squeezePassed: 1 } }));
+    expect(text(root, 'hud-tooltip')).toContain('Push past 1 car (-7% tire) - Move 3');
     renderHud(root, snap({ pitOrSkip: true }));
     expect(text(root, 'hud-banner')).toBe('Boxed in - skip, or go into the pits');
     renderHud(root, snap({ pitLaneBlocked: true }));
     expect(text(root, 'hud-banner')).toBe('Pit lane blocked - skip and wait a turn');
     renderHud(root, snap({ boxedIn: true, pitExitBlocked: true }));
-    expect(text(root, 'hud-banner')).toBe('Pit exit blocked - squeeze out (+2 points per car)');
+    expect(text(root, 'hud-banner')).toBe('Pit exit blocked - push out (-7% tire per car) or skip');
   });
 
   it('a picked target shows its card beside the cell; Move here and Cancel ask the scene', () => {

@@ -1,42 +1,40 @@
-// Diagrams: squeeze (docs/movement-spec.md, "Squeeze (boxed in)" and "Pit exit squeeze"). A car with no normal target may
-// drive through cars to a free cell beyond them, +2 move points per car passed. Positions and prices come from
-// `computeTargets`; the bars split each price into cells walked, lane change and cars passed.
+// Diagrams: squeeze, "push past" on screen (docs/movement-spec.md, "Squeeze (push past)" and "Pit exit squeeze"). A car
+// with another ahead in its lane may drive straight through it to a free cell beyond, for tire. Positions and prices come
+// from `computeTargets`; the lines under a strip split each tire cost into the cells driven and the cars passed.
 import type { RaceContext } from '../../src/game/race/race_engine';
-import { SQUEEZE_SURCHARGE_PER_CAR } from '../../src/game/constants';
+import { PIT_JOIN_PRICES, SQUEEZE_TIRE_PER_CAR } from '../../src/game/constants';
 import type { TargetInfo } from '../../src/game/systems/movement_system';
 import { zoneRange } from './bend';
-import { priceBar, SEGMENT_COLORS, type Segment } from './price_bar';
 import { drawStrip, type StripSpec } from './strip';
 import { COLORS, document, panel, text } from './svg';
 
-// The spec's example on the inner lane: a car in your lane and one in the next, just ahead. (Lane 3 is two lanes away, so
-// it plays no part; and on this track the outer lane's forwardIndex runs behind from zone 7, which would blur the picture.)
+// Both cars in the next lane keep the way round shut; one more stands further on in your lane.
 export const SQUEEZE_SPEC: StripSpec = {
-  title: 'Boxed in: a car in your lane and one in the next, just ahead',
-  note: 'No normal target exists, so the engine offers cells beyond the cars. Each free cell shows its price.',
-  start: 'Z05_L1_00',
-  cars: ['Z06_L1_00', 'Z06_L2_00'],
-  zones: zoneRange(5, 9),
+  title: 'A car two cells ahead in your lane, and the next lane full',
+  note: 'Green: your normal moves. Amber: past the car(s) in your lane. The number is the points, as for any move.',
+  start: 'Z03_L1_00',
+  cars: ['Z05_L1_00', 'Z08_L1_00', 'Z04_L2_00', 'Z05_L2_00'],
+  zones: zoneRange(3, 10),
   lanes: [2, 1]
 };
-export const SQUEEZE_BARS = ['Z07_L1_00', 'Z07_L2_00'];
+export const SQUEEZE_ROWS = ['Z06_L1_00', 'Z09_L1_00'];
 
 // The exit of the pit lane blocked: the only way on is along lane 1, through the car(s) standing there.
 function onLane1Ahead(c: { laneIndex: number; zoneIndex: number }): boolean {
   return c.laneIndex === 1 && c.zoneIndex > 13;
 }
-export const PIT_EXIT_CASES: { spec: StripSpec; bars: string[] }[] = [
+export const PIT_EXIT_CASES: { spec: StripSpec; rows: string[] }[] = [
   {
     spec: {
       title: 'A car stands on the cell the exit leads to',
-      note: 'From the exit cell you may squeeze along lane 1, at most 3 cells, never back into the pit lane.',
+      note: 'From the exit cell you may push along lane 1, at most 3 cells, never back into the pit lane.',
       start: 'PIT_21',
       cars: ['Z14_L1_00'],
       zones: zoneRange(12, 17),
       lanes: [1, 0],
       mark: onLane1Ahead
     },
-    bars: ['Z15_L1_00', 'Z16_L1_00']
+    rows: ['Z15_L1_00', 'Z16_L1_00']
   },
   {
     spec: {
@@ -48,69 +46,42 @@ export const PIT_EXIT_CASES: { spec: StripSpec; bars: string[] }[] = [
       lanes: [1, 0],
       mark: onLane1Ahead
     },
-    bars: ['Z16_L1_00']
+    rows: ['Z16_L1_00']
   }
 ];
 
-/** A squeeze price split into what it is made of; throws if the parts do not add up (a wrong example). */
-export function squeezeParts(info: TargetInfo): {
-  cells: number;
-  laneChange: number;
-  passed: number;
-  cars: number;
-} {
+/** What a push costs in tire, split into the cars passed and the cells driven; throws for any other target. */
+export function squeezeParts(info: TargetInfo): { passed: number; cars: number; cells: number } {
   const passed = info.squeezePassed;
   if (passed === undefined) throw new Error('not a squeeze target');
-  const cars = passed * SQUEEZE_SURCHARGE_PER_CAR;
-  const laneChange = (info.moveSpend ?? info.distance) - info.distance - cars;
-  if (laneChange < 0) throw new Error(`price ${info.moveSpend} is less than its parts`);
-  return { cells: info.distance, laneChange, passed, cars };
+  const cars = passed * SQUEEZE_TIRE_PER_CAR;
+  const cells = Math.round((info.tireCost - cars) * 10) / 10;
+  if (cells < 0) throw new Error(`tire cost ${info.tireCost} is less than its parts`);
+  return { passed, cars, cells };
 }
 
-function barsOf(offered: Map<string, TargetInfo>, ids: string[], x: number, y: number): string {
+const ROW = 24;
+
+function rowsOf(offered: Map<string, TargetInfo>, ids: string[], x: number, y: number): string {
   return ids
     .map((id, i) => {
       const info = offered.get(id);
       if (!info) throw new Error(`${id} is not offered`);
       const p = squeezeParts(info);
-      const segments: Segment[] = [
-        { label: `${p.cells} cells`, value: p.cells, color: SEGMENT_COLORS.forward }
-      ];
-      if (p.laneChange > 0) {
-        segments.push({
-          label: `+${p.laneChange} lane`,
-          value: p.laneChange,
-          color: SEGMENT_COLORS.surcharge
-        });
-      }
-      segments.push({
-        label: `+${p.cars} (${p.passed} car${p.passed === 1 ? '' : 's'})`,
-        value: p.cars,
-        color: COLORS.bad
-      });
-      const row = y + i * 66;
-      return (
-        text(
-          x,
-          row,
-          `${id}: ${p.cells} cells, ${p.passed} car${p.passed === 1 ? '' : 's'} passed`,
-          { size: 12, color: COLORS.text }
-        ) +
-        '\n' +
-        priceBar(x, row + 10, segments, info.moveSpend ?? info.distance, COLORS.good)
+      return text(
+        x,
+        y + i * ROW,
+        `${id}: ${info.moveSpend} points, ${info.tireCost}% tire = ${p.cells} for the cells + ${p.cars} for ${p.passed} car${p.passed === 1 ? '' : 's'}`,
+        { size: 13, color: COLORS.text }
       );
     })
     .join('\n');
 }
 
-function barsHeight(n: number): number {
-  return 20 + n * 66;
-}
-
 export function squeezeSvg(ctx: RaceContext): string {
   const body: string[] = [];
   body.push(
-    text(40, 44, 'Squeeze: driving through cars when boxed in', {
+    text(40, 44, 'Push past: straight through the car ahead in your lane', {
       size: 22,
       bold: true,
       color: COLORS.text
@@ -120,26 +91,26 @@ export function squeezeSvg(ctx: RaceContext): string {
     text(
       40,
       70,
-      `Only when no normal target exists: +${SQUEEZE_SURCHARGE_PER_CAR} move points per car passed.`
+      `It costs your car ${SQUEEZE_TIRE_PER_CAR}% tire per car passed. No extra points, and nothing for the other car.`
     )
   );
-  body.push(text(40, 88, 'Main lanes only, at most one lane change, and a later zone than yours.'));
+  body.push(text(40, 88, 'Offered only on cells that no normal move of yours reaches.'));
   const strip = drawStrip(ctx, SQUEEZE_SPEC, 40, 108, 760);
   body.push(strip.svg);
   const y = 108 + strip.height + 20;
-  const h = barsHeight(SQUEEZE_BARS.length) + 40;
+  const h = 48 + SQUEEZE_ROWS.length * ROW;
   body.push(panel(40, y, 760, h));
   body.push(
     text(60, y + 28, 'What two of those cost', { size: 14, bold: true, color: COLORS.text })
   );
-  body.push(barsOf(strip.offered, SQUEEZE_BARS, 60, y + 56));
+  body.push(rowsOf(strip.offered, SQUEEZE_ROWS, 60, y + 56));
   return document(840, y + h + 20, body);
 }
 
 export function pitExitSqueezeSvg(ctx: RaceContext): string {
   const body: string[] = [];
   body.push(
-    text(40, 44, 'Pit exit squeeze: out through a blocked exit', {
+    text(40, 44, 'Pushing out through a blocked pit exit', {
       size: 22,
       bold: true,
       color: COLORS.text
@@ -149,7 +120,7 @@ export function pitExitSqueezeSvg(ctx: RaceContext): string {
     text(
       40,
       70,
-      `On the PIT_EXIT cell with no normal target: squeeze along lane 1, +${SQUEEZE_SURCHARGE_PER_CAR} per car passed.`
+      `From the last pit cell, along lane 1: ${PIT_JOIN_PRICES.join(', ')} points as on a clear exit, ${SQUEEZE_TIRE_PER_CAR}% tire per car passed.`
     )
   );
   body.push(
@@ -163,9 +134,9 @@ export function pitExitSqueezeSvg(ctx: RaceContext): string {
   for (const c of PIT_EXIT_CASES) {
     const strip = drawStrip(ctx, c.spec, 40, y, 760);
     body.push(strip.svg);
-    y += strip.height + 10;
-    body.push(barsOf(strip.offered, c.bars, 60, y + 14));
-    y += barsHeight(c.bars.length) + 20;
+    y += strip.height + 24;
+    body.push(rowsOf(strip.offered, c.rows, 60, y));
+    y += c.rows.length * ROW + 10;
   }
   return document(840, y, body);
 }

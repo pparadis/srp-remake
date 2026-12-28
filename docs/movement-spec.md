@@ -78,21 +78,22 @@ filters on where a route **ends**, in `computeValidTargets`. The route itself ma
 See [`route-search`](features.md#route-search). `searchRoutes` gets the cells holding cars as blocked, except the start.
 Nothing else gates a target: there is no count of the cars in the way (#102).
 
-## Squeeze (boxed in)
+## Squeeze (push past)
 
-The rule is [`squeeze`](features.md#squeeze). `computeTargets` calls `computeSqueezeTargets` when no main-lane target is
-left (#137), and adds the result to what there is.
+The rule is [`squeeze`](features.md#squeeze). `computeTargets` calls `computeSqueezeTargets` every turn, and a cell that
+`computeValidTargets` reaches keeps its normal target.
 
-- It walks breadth-first over `next[]`, through cars, on main lanes only, up to `maxSteps`. It keeps the fewest cells to
-  each cell and, among those, the fewest diagonal changes.
-- Cars passed are counted by lap position in the start lane and the target lane, a lane once. `forwardIndex` would miss a
-  car one cell ahead in an outer bend (#113).
+- It walks the start lane over `next[]`, through cars, up to `maxSteps`, and counts the cars it meets. Every free cell after
+  the first car is a target. There is one path, so the cars on it are the cars passed.
+- `tireCost` is the wear of the cells (with the tow saving) plus `SQUEEZE_TIRE_PER_CAR` for each car.
 - `TargetInfo.squeezePassed` is set on squeeze targets only.
+- The version before #331 could also end in the next lane. In 120,000 random crowded positions on both ovals, no car that
+  could squeeze then is without a target now.
 
 ### Pit exit squeeze
 
-The rule is [`pit-exit-squeeze`](features.md#pit-exit-squeeze). `computePitExitSqueezeTargets` follows lane 1 only, so there
-is one path and the cars on it are the cars passed. The pit lane's `forwardIndex` is on its own scale and is not used.
+The rule is [`pit-exit-squeeze`](features.md#pit-exit-squeeze). The same walk from the exit cell, along lane 1, with the
+points of `PIT_JOIN_PRICES`, which also end it after 3 cells.
 
 ## Pit Rules
 

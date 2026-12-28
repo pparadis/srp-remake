@@ -17,9 +17,9 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`one-lane-a-move`](#one-lane-a-move)           | A move ends in your lane or the one next to it.                                           |
 | [`no-sideways-change`](#no-sideways-change)     | A lane change must also take you forward.                                                 |
 | [`move-budget`](#move-budget)                   | Five turns share one budget of 34 to 43 points.                                           |
-| [`squeeze`](#squeeze)                           | A boxed-in car may push through, for 2 extra points per car.                              |
-| [`pit-exit-squeeze`](#pit-exit-squeeze)         | A car blocked at the pit exit may push out, up to 3 cells.                                |
-| [`skip-only-when-stuck`](#skip-only-when-stuck) | You may skip a turn only when you have no move, or only the pit entry.                    |
+| [`squeeze`](#squeeze)                           | You may push straight past a car ahead in your lane, for 7% tire per car.                 |
+| [`pit-exit-squeeze`](#pit-exit-squeeze)         | A car blocked at the pit exit may push out the same way, up to 3 cells.                   |
+| [`skip-only-when-stuck`](#skip-only-when-stuck) | You may skip a turn only when you have no move, or only pushes or the pit entry.          |
 | **Slipstream**                                  |                                                                                           |
 | [`drafting`](#drafting)                         | End a move 1 or 2 cells behind a car and your next move wears less.                       |
 | [`slingshot`](#slingshot)                       | After two such moves in a row, one lane change is free.                                   |
@@ -109,9 +109,9 @@ against the code.
 - There is no limit on the number of cars passed. The route may use any lane, even two lanes away.
 - You never drive through a car, except in a [squeeze](#squeeze).
 - Example: one car is just ahead, in your lane. You can reach the cells beyond it by going out and back, for 2 points
-  more than the cells. If cars fill all three lanes side by side, nothing beyond them is offered.
+  more than the cells. If cars fill all three lanes side by side, only a push past the car in your lane goes beyond them.
 
-![Cars in the way: a lane change may pass any number of cars; a pack in the next lane is passed by the free lane within the budget; a full row cannot be passed](img/blockers.svg)
+![Cars in the way: a lane change may pass any number of cars; a pack in the next lane is passed by the free lane within the budget; a full row leaves only the push](img/blockers.svg)
 
 ![Pass and return: round a car through one adjacent lane, and back](img/pass-and-return.svg)
 
@@ -150,7 +150,7 @@ more. When a move changes lane twice or more, its card says "(2 lane changes)".
 **Why.** Weaving must cost something, and every lane change the same, on a straight or in a bend. #35, #100, #114
 
 **Works with.** [`slingshot`](#slingshot) waives one surcharge. [`wear-by-move-size`](#wear-by-move-size) reads the
-price, not the cells. A [`squeeze`](#squeeze) is priced the same way, plus its own surcharge.
+price, not the cells. A [`squeeze`](#squeeze) has no surcharge: it stays in its lane.
 
 **In the code.** `routeGraphOf` marks the diagonal steps and `searchRoutes` adds them up (`movement_system.ts`);
 `DIAGONAL_MIN_GAIN` and `lapAhead` are in `track_index.ts`. Bots: no special term, a dearer move is worth less. HUD:
@@ -179,17 +179,17 @@ the board changes, so run the bot benchmark.
 **Why.** Crossing the whole track takes two moves, so the lane you are in matters. The pit entry shows it: from the
 outside you must plan the way in. Older than the issue list.
 
-**Works with.** [`route-search`](#route-search), [`squeeze`](#squeeze) (same limit), [`pit-entry`](#pit-entry),
+**Works with.** [`route-search`](#route-search), [`squeeze`](#squeeze) (stays in its lane), [`pit-entry`](#pit-entry),
 [`lane-trade-off`](#lane-trade-off).
 
-**In the code.** The lane check in `computeValidTargets` and `computeSqueezeTargets` (`movement_system.ts`). Bots: a car
+**In the code.** The lane check in `computeValidTargets` (`movement_system.ts`). Bots: a car
 due a stop starts moving inward early (`evaluateNormalTargets`, `bot_system.ts`). HUD: nothing of its own.
 
 **Tests.** `movement_system.test.ts`: no target two lanes away.
 
 **Gaps and plans.** None known.
 
-**When you change it.** Change both functions together. Bots that miss their stop were a problem before (#289): read the
+**When you change it.** Bots that miss their stop were a problem before (#289): read the
 "passes missed" numbers that `feature_reach.test.ts` prints.
 
 ### `no-sideways-change`
@@ -206,9 +206,9 @@ due a stop starts moving inward early (`evaluateNormalTargets`, `bot_system.ts`)
 **Why.** Cars go forward, straight or diagonally. In bends the outer lanes have more cells, and a cell beside you could
 look like progress. #108, #114
 
-**Works with.** [`lane-change-price`](#lane-change-price) uses the same 0.5. A [`squeeze`](#squeeze) obeys this too.
+**Works with.** [`lane-change-price`](#lane-change-price) uses the same 0.5.
 
-**In the code.** `computeValidTargets` and `computeSqueezeTargets` (`movement_system.ts`), `lapAhead`
+**In the code.** `computeValidTargets` (`movement_system.ts`), `lapAhead`
 (`track_index.ts`). Bots and HUD: nothing of their own.
 
 **Tests.** `movement_system.test.ts`: nothing offered beside the start, on either oval, in a squeeze either.
@@ -238,8 +238,8 @@ for later.
 **Why.** It makes speed a plan over several turns instead of "always the biggest move". Older than the issue list; the
 budget became the car's own in #48 and #148.
 
-**Works with.** [`compounds`](#compounds), [`wing`](#wing), [`heavy-tank`](#heavy-tank), [`worn-out`](#worn-out). With 2
-or 3 points left a [`squeeze`](#squeeze) (4 or more) is out of reach.
+**Works with.** [`compounds`](#compounds), [`wing`](#wing), [`heavy-tank`](#heavy-tank), [`worn-out`](#worn-out). A
+[`squeeze`](#squeeze) needs 2 points or more.
 
 **In the code.** `recordMove` and `getRemainingBudget` (`move_budget_system.ts`), `cycleBudget`
 (`resource_system.ts`), the limit in `computeTargets` (`race_engine.ts`), `MOVE_CYCLE` (`constants.ts`). Bots: Normal
@@ -256,83 +256,93 @@ budget: check the setup sweep in `bot_levels.test.ts`, and the examples in `stra
 
 ### `squeeze`
 
-**You see.** You are boxed in. The banner says "Boxed in - squeeze past (+2 points per car)", and cells beyond the cars
-are offered.
+**You see.** A car is ahead in your lane, and cells beyond it have a dashed amber ring. The card says "Push past 1 car
+(-7% tire)". When you have no other move the banner says "Boxed in - push past (-7% tire per car) or skip".
 
 **The rule.**
 
-- Offered only when you have no normal move on the track. A free pit entry does not count as a way out: it is offered
-  next to the squeeze. With too few points for a squeeze you may [skip](#skip-only-when-stuck) instead.
-- You drive through the cars and end on a free cell in your lane or the next one, further ahead.
-- Price = cells + diagonal lane changes + 2 for each car passed. The usual cap and budget apply.
-- Cars passed are those between start and end in your lane and in the lane you end in. There is at least one.
-- Tires and fuel wear for the cells, at the size of the full price. The [tow](#drafting) gives no saving here, and the
-  [`slingshot`](#slingshot) does not apply.
-- Example: you are in the middle and all three cells ahead are taken. Two cells ahead in your lane costs 2 + 2 = 4. Two
-  cells ahead in the outside lane is a diagonal change past two cars: 2 + 1 + 4 = 7.
+- With a car ahead in your lane, you may drive straight through it to any free cell beyond, in the same lane. It is
+  offered next to your normal moves, not only when you are boxed in.
+- It costs your car 7% tire for each car you pass, on top of the wear of the cells. No dice. The other car loses nothing.
+  A [stop](#pit-stop) repairs it like any tire wear.
+- It costs no extra points: one point per cell, within the usual cap and budget.
+- A cell that a normal move reaches is always that normal move, even when the way round costs more points. So a push is
+  only offered where nothing else gets you.
+- With less tire than the push costs you may still do it: the tire goes to 0 and the car is [worn out](#worn-out). An
+  already empty tire has nothing more to lose.
+- In the [tow](#drafting), the cells wear less as usual, and the 7% stays 7%. The [`slingshot`](#slingshot) has no part in
+  it, because a push changes no lane. A push that ends behind another car puts you in its tow.
+- Example: a car two cells ahead in your lane, the next lane full. One cell is a normal move. Three cells is a push past
+  one car: 3 points, and 7% tire more than the same cells on a free track. If another car follows, the cell beyond both
+  costs 14%.
 
-![Squeeze: a car in your lane and one in the next just ahead; the prices of the cells beyond, and what two of them are made of](img/squeeze.svg)
+![Push past: a car two cells ahead in your lane and the next lane full; the normal move, the pushes beyond the cars, and what two of them cost](img/squeeze.svg)
 
-**Why.** Before, a boxed-in car could only skip, and lost one of its five moves too. #12, #137
+**Why.** One useless free cell left a car worse off than none: boxed in it could squeeze past, with one cell it could only
+crawl up behind. The first version (#12, #137) was for boxed-in cars alone and cost 2 points per car. Kept on top of the
+tire, those points made the push almost never worth offering (0.3 to 0.8 a race against 6 to 9), so the tire is the
+whole price. #331
 
-**Works with.** [`skip-only-when-stuck`](#skip-only-when-stuck), [`worn-out`](#worn-out) (a cap of 4 still allows the
-cheapest squeeze), [`leader-first`](#leader-first) (it makes boxes rare).
+**Works with.** [`route-search`](#route-search) (it comes first), [`drafting`](#drafting),
+[`skip-only-when-stuck`](#skip-only-when-stuck), [`worn-out`](#worn-out), [`pit-stop`](#pit-stop).
 
-**In the code.** `computeSqueezeTargets` (`movement_system.ts`), called by `computeTargets` (`race_engine.ts`);
-`SQUEEZE_SURCHARGE_PER_CAR` (`constants.ts`); [the search](movement-spec.md#squeeze-boxed-in). Bots: they squeeze when
-it is all they have. HUD: `TargetInfo.squeezePassed`, amber preview, "squeeze" in the feed.
+**In the code.** `computeSqueezeTargets` (`movement_system.ts`), added by `computeTargets` (`race_engine.ts`);
+`SQUEEZE_TIRE_PER_CAR` (`constants.ts`); [the walk](movement-spec.md#squeeze-push-past). The code says "squeeze", the
+screen says "push past". Bots: Easy counts the tire like any wear, Normal and Hard count the cells it makes them crawl
+later (`evaluateNormalTargets`), and the [`autopilot`](#autopilot) pushes only when it has no other move on the track.
+HUD: `TargetInfo.squeezePassed`, amber ring and preview, "push past 1 car" in the feed.
 
-**Tests.** `movement_system.test.ts` and `race_engine.test.ts`: price, cars counted, never when a normal move exists,
-next to the pit entry, and no skip while it is offered.
+**Tests.** `movement_system.test.ts` (cells, prices, the tow), `race_engine.test.ts` (the position that started this, next
+to a normal move, an empty tire, boxed in, every bot level), `race_session.test.ts`, `hud.test.ts` and
+`race_feed.test.ts` (what the player reads), `feature_reach.test.ts` (it comes up by choice on both ovals).
 
-**Gaps and plans.** Very rare: 53 of 78,925 bot turns, and none in short races. `feature_reach.test.ts` checks that it comes
-up in 25-lap races of 11 cars. A squeeze gives no tow saving, even when the card says you are in the tow. #331 plans to let a car push
-past a blocker at any time, for 7% tire per car.
+**Gaps and plans.** On the last lap tire is worth little, so a push is cheap there. #297 looks at the tuning.
 
-**When you change it.** Look at the `squeeze` diagram and at the banner and card texts in `hud.ts`. Test a car on the
-cell before the pit entry.
+**When you change it.** Look at the `squeeze` and `blockers` diagrams. Compare the pushes, the cars that ran dry and the
+missed pit entries that `feature_reach.test.ts` prints.
 
 ### `pit-exit-squeeze`
 
 **You see.** You are on the last cell of the pit lane and a car stands where you come out. The banner says "Pit exit
-blocked - squeeze out (+2 points per car)".
+blocked - push out (-7% tire per car) or skip".
 
 **The rule.**
 
-- Only from the pit exit cell, and only when the cell it leads to is taken.
-- You may go 1 to 3 cells along lane 1, through the cars, to a free cell.
-- Price = cells + 2 for each car passed. The usual cap and budget apply. No lane change.
+- The [push](#squeeze) from the pit exit cell: along lane 1, through the cars, to a free cell at most 3 cells out.
+- The points are those of [`pit-join`](#pit-join): 1, 3 or 6 for the first, second and third cell. Each car passed costs
+  7% tire.
+- Only from the exit cell itself. A move that reaches the exit from further back stops behind the car.
 - It counts as a normal exit: no lap, and you may stop again the next time you come in.
-- Example: one car on the first cell. Two cells out costs 2 + 2 = 4, three cells 3 + 2 = 5. With the first two cells
-  taken, only the third is left: 3 + 4 = 7.
+- Example: one car on the first cell. Two cells out costs 3 points and 7% tire, three cells 6 points and 7%. With the
+  first two cells taken, only the third is left: 6 points and 14%.
 
-![Pit exit squeeze: one car on the exit's lane-1 cell, then two cars in a row](img/pit-exit-squeeze.svg)
+![Pit exit push: one car on the exit's lane-1 cell, then two cars in a row](img/pit-exit-squeeze.svg)
 
 **Why.** The exit has a single way out, so one car could hold you there turn after turn while the field went by. #13
 
-**Works with.** [`squeeze`](#squeeze), [`pit-lane`](#pit-lane), [`no-second-stop`](#no-second-stop).
+**Works with.** [`squeeze`](#squeeze), [`pit-join`](#pit-join), [`no-second-stop`](#no-second-stop).
 
-**In the code.** `computePitExitSqueezeTargets` and `PIT_EXIT_SQUEEZE_RANGE` (`movement_system.ts`). Bots: as for
-`squeeze`. HUD: `HudSnapshot.pitExitBlocked`.
+**In the code.** `computeSqueezeTargets` with `PIT_JOIN_PRICES` (`movement_system.ts`). Bots: as for `squeeze`. HUD:
+`HudSnapshot.pitExitBlocked`.
 
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: prices, the 3-cell limit, nothing from other pit cells,
 the state after the exit.
 
-**Gaps and plans.** Three cells past a car cost 5 points, and 6 on a clear track ([`pit-join`](#pit-join)): the two are never
-offered together. It is rare: 7 times in 24 bot races of 25 laps with 11 cars (`feature_reach.test.ts` checks that it comes up).
+**Gaps and plans.** It needs a long race with many cars (`feature_reach.test.ts` checks that it comes up in 25 laps with 11
+cars).
 
 **When you change it.** Look at the `pit-exit-squeeze` diagram.
 
 ### `skip-only-when-stuck`
 
-**You see.** The Skip button works only when you have no move, or when your only move is into the pits. Then the banner
-says "Boxed in - skip, or go into the pits".
+**You see.** The Skip button works only when you have no move, or when all you can do is push past a car or go into the
+pits. The banner says so: "Boxed in - push past (-7% tire per car) or skip", or "Boxed in - skip, or go into the pits".
 
 **The rule.**
 
-- A skip is refused while the car has any target, a squeeze included.
-- One exception: on the track, with the pit entry as the only target, the car may skip or go in. This needs a blocked car
-  on the last inside cell before the entry with 3 points or fewer (the cheapest squeeze costs 4).
+- A skip is refused while the car has a normal move.
+- A [push](#squeeze) is no normal move, and on the track neither is the pit entry: a car with nothing else may take one of
+  them or skip.
 - In the pit lane there is no exception: a car that can go on goes on. One with a car right ahead of it has no move, so it
   skips: that is the wait of [`pit-lane-blocked`](#pit-lane-blocked).
 - A skip costs no points, tire or fuel. It uses one of the five turns of the [budget](#move-budget), ends the
@@ -340,20 +350,21 @@ says "Boxed in - skip, or go into the pits".
 - A stopped car does not skip: the engine passes its turn ([`pit-stop`](#pit-stop)).
 
 **Why.** Nobody may stand still on purpose to block the track or to wait for a better round. Older than the issue list.
-The exception is there because a stop costs many turns, and nobody should be forced into one. #338
+A push costs tire and a stop costs many turns, and nobody should be
+forced into either. #338, #331
 
 **Works with.** [`squeeze`](#squeeze), [`move-budget`](#move-budget), [`autopilot`](#autopilot) (a player out of time
 must be moved, not skipped).
 
 **In the code.** `canSkipTurn` (`race_engine.ts`) decides, for `applyAction` (which answers `moves_available`) and the
-button. Bots and the autopilot skip only with no target: they take the pit entry. HUD: `RaceSession.canSkip`
+button. Bots and the autopilot skip only with no target: they push, or take the pit entry. HUD: `RaceSession.canSkip`
 (`race_session.ts`). The feed says "skips (no moves)".
 
 **Tests.** `rules.contract.test.ts` (the server refuses it) and `race_engine.test.ts` (refused with a move, accepted
-without, and accepted or refused before the pit entry by the points left).
+without, and with only a push or the pit entry).
 
-**Gaps and plans.** The exception never came up in about 78,000 bot turns, so only `feature_reach.test.ts` prints its
-count. The feed says "skips (no moves)" for it too.
+**Gaps and plans.** Bots never use the choice, so `feature_reach.test.ts` only prints how often a player would have it. The
+feed says "skips (no moves)" for it too.
 
 **When you change it.** Check that every blocked car still has either a target or a legal skip. If not, the race hangs.
 
@@ -371,7 +382,8 @@ have a blue dashed ring.
 - Your **next** move then burns 20% less fuel (x0.8) and 10% less tire (x0.9), wherever the car ahead has gone.
 - The game counts such moves in a row. A move that ends elsewhere, a skip or a stop sets the count back to 0. The grid
   setup does not.
-- Squeezes get no saving, and driving in the pit lane wears nothing anyway. The step from the track onto the pit entry does.
+- A [push](#squeeze) gets the saving on its cells, not on the 7% per car. Driving in the pit lane wears nothing anyway. The
+  step from the track onto the pit entry gets the saving.
 - Example: hard tires, 5 laps, small oval, 8 cells in the middle lane: 3.8 tire and 5.2 fuel, or 3.4 and 4.2 in the tow.
 
 ![Drafting: the cells where a car is tucked in behind the one ahead, the same on the outer lane's bend, and the tow discount and the slingshot](img/drafting.svg)
@@ -379,7 +391,8 @@ have a blue dashed ring.
 **Why.** It rewards following closely, as in real racing. It is judged at the end of the move because by your next turn
 every car has moved on: judged at the start, it never happened in a real race. #55, #98
 
-**Works with.** [`slingshot`](#slingshot), [`wear-by-move-size`](#wear-by-move-size) and
+**Works with.** [`slingshot`](#slingshot), [`squeeze`](#squeeze) (right behind a car is where you can push),
+[`wear-by-move-size`](#wear-by-move-size) and
 [`lane-trade-off`](#lane-trade-off) (the savings multiply), [`leader-first`](#leader-first) (the car ahead has already
 played).
 
@@ -417,7 +430,7 @@ a double one when you could not reach the cell without it.
 
 **Works with.** [`drafting`](#drafting), [`lane-change-price`](#lane-change-price),
 [`lane-trade-off`](#lane-trade-off) (a free change to the outside gets its easy tire wear for nothing). Never in a
-[`squeeze`](#squeeze).
+[`squeeze`](#squeeze): it changes no lane.
 
 **In the code.** The `slingshot` part of `computeValidTargets` (`movement_system.ts`), `DRAFT_SLINGSHOT_TURNS`
 (`constants.ts`), the counter `Car.slingshots` (`race_engine.ts`). Bots: a cheaper pass, nothing more. HUD:
@@ -740,7 +753,7 @@ standings.
 
 **Why.** The car ahead moves first, so the car behind is seldom boxed in by cars about to leave. #137, #138
 
-**Works with.** [`squeeze`](#squeeze) (much rarer thanks to this), [`drafting`](#drafting), [`standings`](#standings),
+**Works with.** [`squeeze`](#squeeze) (a car is boxed in much less often thanks to this), [`drafting`](#drafting), [`standings`](#standings),
 [`finish`](#finish) (the leader has the first chance to cross).
 
 **In the code.** `nextTurn` and `selectNextPlayable` (`race_engine.ts`), `advanceTurn` (`turn_system.ts`). Bots: Hard
@@ -860,7 +873,8 @@ auto-played (timeout)".
 - The host picks the time per turn: off, 30 seconds, 60 (the default) or 120. It runs only on a person's turn. Changing the
   [grid setup](#grid-setup) does not restart it.
 - At zero the server plays one ordinary, mediocre move: the target nearest to the middle distance, in the same lane if
-  possible. It avoids the boxes unless nothing else is offered. It keeps the setup you have.
+  possible. It avoids the boxes unless nothing else is offered, and it pushes past a car only when no other move on the
+  track is left: the tire is yours. It keeps the setup you have.
 - The host may trigger the same move by hand for a player who is stuck.
 - There is no other penalty: you play again on your next turn. A disconnected player's car keeps racing this way. With
   the timer off, the race waits until the player plays or the host steps in.
@@ -878,7 +892,7 @@ gets a sensible load), [`pit-stop`](#pit-stop) (it plans none, so in a long race
 `DEFAULT_HOST_GRACE_SECONDS` (`config.ts`). Bots: it is the weakest step of the bot benchmark. HUD: countdown, and a
 "Skip their turn" button for the host.
 
-**Tests.** `race_engine.test.ts` (never goes further than a Normal bot, never pits, always legal), `afk.contract.test.ts` (timer
+**Tests.** `race_engine.test.ts` (never goes further than a Normal bot, never pits, always legal, no push it can avoid), `afk.contract.test.ts` (timer
 and host), `force_skip.contract.test.ts`.
 
 **Gaps and plans.** None known.
@@ -1088,7 +1102,7 @@ can keep up to the end.
 **Why.** The size of a move should be a decision about tires and fuel, not always the biggest one. #148
 
 **Works with.** [`compounds`](#compounds) (only soft reaches 9), [`race-sized-wear`](#race-sized-wear),
-[`slingshot`](#slingshot), [`squeeze`](#squeeze) (its surcharge counts in the price).
+[`slingshot`](#slingshot), [`squeeze`](#squeeze) (its cells count like any others).
 
 **In the code.** `MOVE_FACTOR` and `NORMAL_MOVE_POINTS` (`constants.ts`), `moveFactor` (`resource_system.ts`). Bots:
 `sustainablePace` (`bot_plan.ts`) is the size they try not to exceed. HUD: the same function, `HudCar.pace`.
@@ -1155,8 +1169,8 @@ empty one of them.
 
 **Why.** Running dry must hurt, but the car must still reach the pits. Older than the issue list.
 
-**Works with.** [`race-sized-wear`](#race-sized-wear), [`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (4 is the price of
-the cheapest one).
+**Works with.** [`race-sized-wear`](#race-sized-wear), [`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (a push can empty the tire,
+and on an empty tire it costs nothing more).
 
 **In the code.** `moveCap` (`resource_system.ts`), `MOVE_BUDGET.zeroResourceMax` (`constants.ts`). Bots: `crawlCost` and
 `resourceWeights` (`bot_plan.ts`) weigh the slow cells against a stop. HUD: `resourceWarning` (`hud.ts`), a sound at 20%
@@ -1167,13 +1181,16 @@ than half.
 
 **Gaps and plans.** #283 plans a smaller cap below 40% and 15% tire, instead of one step at 0.
 
-**When you change it.** Below 4, a boxed-in empty car would have no squeeze and could only skip.
+**When you change it.** Below 2, a boxed-in empty car would have no push and could only skip.
 
 ## History
 
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-27c: `squeeze` and `pit-exit-squeeze` become the push past a car: offered next to the normal moves instead of only
+  when boxed in, straight ahead only, for 7% tire per car instead of 2 points, and with the tow saving. A car with nothing
+  but pushes may skip (`skip-only-when-stuck`). #331
 - 2026-12-27b: a new pit lane: `own-pit-box`, `pit-join`, `pit-lane-blocked` and `equal-pit-stop` come in, `pit-lane` has a speed limit
   instead of one cell a turn and costs no points. `pit-lane-passing` (cars passed each other) and `pit-exit-skip` (a jump
   past the other box) are gone. #332

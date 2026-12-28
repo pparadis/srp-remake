@@ -77,7 +77,8 @@ On the board:
   (`RaceSession.draftLinks()`, `RaceScene.drawTow()`; redrawn on a turn change and hidden while cars glide).
 - **Targets:** a move that ends 1-2 behind a car in its lane has a blue dashed ring (`RaceSession.endsTucked`, the
   `tuck` layer in `baked_textures.ts`); a slingshot target has a gold ring, doubled when only the slingshot puts it in
-  reach (`TargetInfo.slingshotOnly`).
+  reach (`TargetInfo.slingshotOnly`). A push past a car has a dashed amber ring, with the blue one outside it when the push
+  ends in a tow.
 - **Tooltip and tap card:** "Draft: less wear", "Ends in the tow: less wear next move", "Slingshot: the lane change is
   free" or "Slingshot: only in reach thanks to the draft".
 
@@ -128,9 +129,9 @@ several turns), so the scene animates the difference:
 ### Preview and trail (issue #86)
 
 - **Preview:** the path of the move about to be made, drawn as a line along the road in the target lane's colour (gold
-  for a slingshot, amber for a squeeze, yellow for a pit stop) under a dark edge. The target is the picked one (a tap),
+  for a slingshot, amber for a push past a car, yellow for a pit stop) under a dark edge. The target is the picked one (a tap),
   else the one under the pointer (hover, or the dragged car). `RaceSession.previewFor(hoverCellId)` gives it (path
-  round the other cars, straight through them for a squeeze); `RaceScene.drawPreview()` redraws on hover or target
+  round the other cars, straight through them for a push); `RaceScene.drawPreview()` redraws on hover or target
   change only, never per frame.
 - **Trail:** each car's last move as a thin line in its colour, drawn when it sets off, fading to a faint line that stays
   until that car moves again. `RaceSession.lastMovePath(carId)` keeps it (solo: each applied action; online: the diff

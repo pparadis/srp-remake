@@ -103,53 +103,37 @@ describe('blockers diagram shows the Occupancy rules', () => {
       expect(pack.has(id)).toBe(false);
     }
   });
-  it('a full row stops everything behind it', () => {
+  it('a full row leaves one way on: a push past the car in the own lane (#331)', () => {
     expect(wall.has('Z13_L2_00')).toBe(true);
     for (const zone of [15, 16, 17]) {
-      for (const lane of [1, 2, 3]) expect(wall.has(`Z${zone}_L${lane}_00`)).toBe(false);
+      expect(wall.get(`Z${zone}_L2_00`)).toMatchObject({ squeezePassed: 1 });
+      for (const lane of [1, 3]) expect(wall.has(`Z${zone}_L${lane}_00`)).toBe(false);
     }
   });
 });
 
-describe('squeeze diagrams show the Squeeze rules', () => {
-  it('boxed in: only squeeze targets, +2 per car passed, the lane change on top', () => {
+describe('squeeze diagrams show the push past', () => {
+  it('on the track: next to a normal move, in the own lane, 7% tire per car and no extra points', () => {
     const offered = offeredFrom(positionOf(ctx, SQUEEZE_SPEC));
-    expect(offered.size).toBeGreaterThan(0);
-    for (const t of offered.values()) expect(t.squeezePassed).toBeGreaterThanOrEqual(1);
-    expect(offered.get('Z07_L1_00')).toMatchObject({ distance: 2, moveSpend: 4, squeezePassed: 1 });
-    expect(offered.get('Z07_L2_00')).toMatchObject({ distance: 2, moveSpend: 7, squeezePassed: 2 });
-    expect(squeezeParts(offered.get('Z07_L2_00')!)).toEqual({
-      cells: 2,
-      laneChange: 1,
-      passed: 2,
-      cars: 4
-    });
+    expect(offered.get('Z04_L1_00')!.squeezePassed).toBeUndefined();
+    expect(offered.get('Z06_L1_00')).toMatchObject({ distance: 3, moveSpend: 3, squeezePassed: 1 });
+    expect(offered.get('Z09_L1_00')).toMatchObject({ distance: 6, moveSpend: 6, squeezePassed: 2 });
+    expect(squeezeParts(offered.get('Z09_L1_00')!)).toMatchObject({ passed: 2, cars: 14 });
   });
-  it('pit exit: along lane 1, at most 3 cells, +2 per car, no lane-change charge', () => {
+  it('pit exit: along lane 1, at most 3 cells, at the prices of a clear exit', () => {
     const [one, two] = PIT_EXIT_CASES.map((c) => offeredFrom(positionOf(ctx, c.spec))) as [
       Offers,
       Offers
     ];
-    expect(one.get('Z15_L1_00')).toMatchObject({ distance: 2, moveSpend: 4, squeezePassed: 1 });
-    expect(one.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
+    expect(one.get('Z15_L1_00')).toMatchObject({ distance: 2, moveSpend: 3, squeezePassed: 1 });
+    expect(one.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 6, squeezePassed: 1 });
     expect(one.has('Z17_L1_00')).toBe(false);
-    expect(two.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
-    expect(squeezeParts(two.get('Z16_L1_00')!).laneChange).toBe(0);
+    expect(two.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 6, squeezePassed: 2 });
   });
-  it('rejects a squeeze price that is less than its parts', () => {
-    expect(() =>
-      squeezeParts({
-        distance: 3,
-        moveSpend: 4,
-        tireCost: 0,
-        fuelCost: 0,
-        isPitTrigger: false,
-        squeezePassed: 2
-      })
-    ).toThrow();
-    expect(() =>
-      squeezeParts({ distance: 3, tireCost: 0, fuelCost: 0, isPitTrigger: false })
-    ).toThrow('not a squeeze');
+  it('rejects a tire cost that is less than its parts', () => {
+    const info = { distance: 3, moveSpend: 3, fuelCost: 0, isPitTrigger: false };
+    expect(() => squeezeParts({ ...info, tireCost: 8, squeezePassed: 2 })).toThrow('its parts');
+    expect(() => squeezeParts({ ...info, tireCost: 0 })).toThrow('not a squeeze');
   });
 });
 
