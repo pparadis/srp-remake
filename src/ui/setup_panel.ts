@@ -4,6 +4,7 @@ import { editableSetup, nudgeFuel, nudgeWing } from '../game/systems/setup_edit'
 import type { PitStints } from '../game/systems/strategy';
 import type { Car } from '../game/types/car';
 import { formatStint } from './hud';
+import { withValues } from './values';
 
 // The car setup menu (compound, wing, fuel load) of the grid and of a pit stop: DOM, so the text is the page's own
 // and the panel scrolls on a short screen instead of fighting the HUD for room. No Phaser here, same split as the
@@ -178,15 +179,19 @@ export class SetupPanel {
       button.setAttribute('aria-pressed', String(setup.compound === c));
     }
     // The cycle budget is what the wing and the compound buy in pace; the wear shows in the stint lines below.
-    this.q('setup-wing').textContent = `${setup.wing} (pace ${options.pace(setup)})`;
-    this.q('setup-fuel').textContent = `${setup.fuelLoad ?? 100}%`;
-    this.q('setup-fuel-note').textContent = options.fuelNote(setup);
+    this.q('setup-wing').replaceChildren(
+      ...withValues(`${setup.wing} (pace ${options.pace(setup)})`)
+    );
+    this.q('setup-fuel').replaceChildren(...withValues(`${setup.fuelLoad ?? 100}%`));
+    this.q('setup-fuel-note').replaceChildren(...withValues(options.fuelNote(setup)));
     const stints = options.stints(setup);
     for (const c of COMPOUNDS) {
       const line = this.q(`setup-stint-${c}`);
       const name = document.createElement('b');
       name.textContent = `${setup.compound === c ? '>' : ' '} ${c} `;
-      line.replaceChildren(name, formatStint(stints[c]));
+      const stint = document.createElement('span'); // one grid cell for the whole sentence
+      stint.append(...withValues(formatStint(stints[c])));
+      line.replaceChildren(name, stint);
       line.classList.toggle('is-chosen', setup.compound === c);
     }
   }

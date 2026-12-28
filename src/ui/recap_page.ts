@@ -7,6 +7,7 @@ import type {
   RecapTurn
 } from '../game/systems/race_recap';
 import type { CarSetup } from '../game/types/car';
+import { withValues } from './values';
 
 // The recap page of a finished race (#169): the summary of every car, a car's moves and pit choices, and the race turn by
 // turn. DOM only, no Phaser; names are the players' own text, so everything goes in with `textContent`.
@@ -236,8 +237,10 @@ export function renderTurns(
           ? h(
               'div',
               { class: 'recap-hint' },
-              `${current.move.pit ? 'Pit stop' : `+${current.move.cells} cells`} for ${current.move.moveSpend} move points, ` +
-                `${laneText(current.move)}, tire ${whole(current.move.tireAfter)}%, fuel ${whole(current.move.fuelAfter)}%, P${current.move.place}.`
+              ...withValues(
+                `${current.move.pit ? 'Pit stop' : `+${current.move.cells} cells`} for ${current.move.moveSpend} move points, ` +
+                  `${laneText(current.move)}, tire ${whole(current.move.tireAfter)}%, fuel ${whole(current.move.fuelAfter)}%, P${current.move.place}.`
+              )
             )
           : null
       )

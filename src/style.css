@@ -690,6 +690,34 @@ body[data-screen='race'] #statusLine {
   font-weight: 800;
 }
 
+/* A number in a sentence (values.ts): full-strength ink and heavy, among softer words. On a warning it keeps the
+   warning's color. */
+.val {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+:is(.hud-warn, .hud-crit, .is-heavy) > .val {
+  color: inherit;
+}
+
+.hud-tooltip,
+.hud-select-info,
+:is(.hud-tooltip, .hud-select-info) .hud-ok {
+  color: var(--ink-soft);
+}
+
+/* "tire 100% → 96%" stays on one line */
+:is(.hud-tooltip, .hud-select-info) > span {
+  white-space: nowrap;
+}
+
+/* what is left after the move: the number to choose by */
+.val.is-result {
+  font-size: 1.15em;
+  font-weight: 900;
+}
+
 span.hud-crit::before {
   content: '! ';
 }
@@ -2114,7 +2142,14 @@ body[data-screen='home'] #screen-home {
   font-weight: 700;
 }
 
+.setup-stints > div > span {
+  color: var(--ink-soft);
+}
+
 .setup-stints > .is-chosen {
+  --ink: #fff;
+  --ink-soft: var(--fog);
+
   background: var(--navy);
   color: #fff;
 }
