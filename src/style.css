@@ -513,6 +513,9 @@ body[data-screen='race'] #statusLine {
 #hud {
   position: absolute;
   inset: 0;
+  /* only for hud.ts to read the safe area from: the panels are absolute, so it moves none of them */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   pointer-events: none;
   font-size: 15px;
   line-height: 1.2;
@@ -1141,39 +1144,29 @@ span.hud-crit::before {
 }
 
 .hud-tooltip {
-  position: fixed;
-  transform: translate(14px, -34px);
+  position: absolute;
+  /* its own width wherever it stands; hud.ts sets the place, and the most that fits the screen */
+  box-sizing: border-box;
+  width: max-content;
   padding: 4px 10px;
   border-radius: var(--corner);
   background: var(--navy);
-  white-space: nowrap;
+  z-index: 6;
 }
 
-/* Tap to move: the picked target's card, beside the cell (is-left / is-below pick the side with room). */
+/* Tap to move: the picked target's card, with its buttons. */
 #hud .hud-select {
-  position: fixed;
-  transform: translate(18px, calc(-100% - 12px));
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 8px 10px 12px;
   border-radius: var(--corner);
   background: var(--navy);
-  white-space: nowrap;
   pointer-events: auto;
   z-index: 6;
-}
-
-#hud .hud-select.is-left {
-  transform: translate(calc(-100% - 18px), calc(-100% - 12px));
-}
-
-#hud .hud-select.is-below {
-  transform: translate(18px, 12px);
-}
-
-#hud .hud-select.is-left.is-below {
-  transform: translate(calc(-100% - 18px), 12px);
 }
 
 .hud-select-actions {
@@ -1873,6 +1866,23 @@ body[data-screen='home'] #screen-home {
     grid-template-columns: auto auto;
   }
 
+  /* a short screen: the buttons beside the text, not under it */
+  #hud .hud-select {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+  }
+
+  #hud .hud-select-actions {
+    flex: none;
+    flex-direction: column;
+  }
+
+  #hud .hud-select-info {
+    max-width: 330px;
+  }
+
   /* bottom corners: Skip sits bottom centre */
   #hud .hud-banner {
     top: auto;
@@ -1927,7 +1937,7 @@ body[data-screen='home'] #screen-home {
     display: none;
     top: calc(44px + env(safe-area-inset-top));
     right: calc(6px + env(safe-area-inset-right));
-    max-height: calc(100% - 52px);
+    max-height: calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;
     pointer-events: auto;
     --hud-dock: none;

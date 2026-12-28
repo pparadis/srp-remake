@@ -954,6 +954,10 @@ export class RaceSession {
         : null;
     // while a target is picked, its card replaces the hover tooltip (on a phone the last tap would hover it too)
     const target = hoverCell && !selection ? this.validTargets.get(hoverCell.id) : undefined;
+    const hover =
+      hoverCell && target && view.showCarsAndMoves
+        ? this.targetHud(hoverCell, target, view.cellScreenPos(hoverCell.id))
+        : null;
     const boxedIn =
       this.canSkip() && [...this.validTargets.values()].some((t) => t.squeezePassed !== undefined);
     return {
@@ -978,11 +982,15 @@ export class RaceSession {
         this.activeCar.state === 'ACTIVE' &&
         this.cellMap.get(this.activeCar.cellId)?.laneIndex === PIT_LANE,
       pitExitBlocked: this.cellMap.get(this.activeCar.cellId)?.tags?.includes('PIT_EXIT') ?? false,
-      hover:
-        hoverCell && target && view.showCarsAndMoves
-          ? this.targetHud(hoverCell, target, view.cellScreenPos(hoverCell.id))
-          : null,
+      hover,
       selection,
+      ...(hover || selection
+        ? {
+            movesAt: [...this.validTargets.keys()]
+              .map((cellId) => view.cellScreenPos(cellId))
+              .filter((at) => at !== null)
+          }
+        : {}),
       debugText: view.showForwardIndex ? this.makeHudText(hoverCell) : null,
       log: this.logLines.map(({ text, kind, carId }) => ({
         text,

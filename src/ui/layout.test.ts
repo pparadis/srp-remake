@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hudGutters, isCompactHud } from './layout';
+import { hudGutters, isCompactHud, placeCard } from './layout';
 import styles from '../style.css?raw';
 import indexHtml from '../../index.html?raw';
 
@@ -21,6 +21,56 @@ const canvas = new DOMRect(0, 0, 1280, 800);
 function createHud(): HTMLElement {
   return document.body.appendChild(document.createElement('div'));
 }
+
+describe('placeCard', () => {
+  const area = { left: 70, top: 46, right: 804, bottom: 259 }; // a phone in landscape: bar, notch and home bar off
+  const size = { width: 330, height: 130 };
+  const around = (x: number, y: number, r = 10) => ({
+    box: { left: x - r, top: y - r, right: x + r, bottom: y + r },
+    weight: 1
+  });
+  const covers = (spot: { x: number; y: number }, { box }: ReturnType<typeof around>) =>
+    spot.x < box.right &&
+    spot.x + size.width > box.left &&
+    spot.y < box.bottom &&
+    spot.y + size.height > box.top;
+
+  it('stays inside the area wherever the point is, even off the screen', () => {
+    for (let x = -50; x <= 900; x += 50) {
+      for (let y = -50; y <= 350; y += 25) {
+        const spot = placeCard(size, area, { x, y }, [around(x, y)]);
+        expect(spot.x).toBeGreaterThanOrEqual(area.left);
+        expect(spot.y).toBeGreaterThanOrEqual(area.top);
+        expect(spot.x + size.width).toBeLessThanOrEqual(area.right);
+        expect(spot.y + size.height).toBeLessThanOrEqual(area.bottom);
+      }
+    }
+  });
+
+  it('covers no move when there is a free place, and stays as near as that allows', () => {
+    // the bottom straight, both lanes, as in the owner's picture
+    const moves = [406, 437, 468, 500, 530, 562].flatMap((x) => [around(x, 192), around(x, 204)]);
+    const spot = placeCard(size, area, { x: 406, y: 192 }, moves);
+    expect(moves.filter((m) => covers(spot, m))).toEqual([]);
+    expect(spot.x).toBeLessThanOrEqual(406);
+    expect(spot.x + size.width).toBeGreaterThanOrEqual(406);
+  });
+
+  it('covers what matters least when there is no free place', () => {
+    const wall = { box: { left: 0, top: 0, right: 420, bottom: 300 }, weight: 1 };
+    const button = { box: { left: 420, top: 0, right: 900, bottom: 300 }, weight: 3 };
+    expect(placeCard(size, area, { x: 700, y: 100 }, [wall, button]).x + size.width).toBeLessThan(
+      421
+    );
+  });
+
+  it('pins a card that is larger than the area to its top left corner', () => {
+    expect(placeCard({ width: 900, height: 400 }, area, { x: 400, y: 200 }, [])).toEqual({
+      x: 70,
+      y: 46
+    });
+  });
+});
 
 describe('hudGutters', () => {
   afterEach(() => document.body.replaceChildren());

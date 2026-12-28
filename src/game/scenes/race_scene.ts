@@ -1208,7 +1208,9 @@ export class RaceScene extends Phaser.Scene {
     // The camera's matrix and world view are rebuilt before the next render; pointer.worldX and cellScreenPos read them
     // now (a tap right after a pinch), so bring them up to date.
     cam.preRender();
-    if (this.zoomedIn() !== this.fitShown) this.emitHud();
+    // a move's card stands beside its cell: it goes along when the board moves (a pan, the browser's bars)
+    const cardShown = this.hoverCell !== null || this.session.selectedTarget() !== null;
+    if (cardShown || this.zoomedIn() !== this.fitShown) this.emitHud();
   }
 
   private setUserView(user: UserView) {
