@@ -253,20 +253,22 @@ button {
   color: #e0a030;
 }
 
-/* Off the race screen the status line and the version sit below the page, not over it: the screen scrolls inside the
-   space above them. Fixed in the corners, they were drawn over the home text on a landscape phone. */
-body:not([data-screen='race']) #statusLine,
-body:not([data-screen='race']) .version {
-  position: static;
-  flex: none;
-  align-self: flex-end;
-  max-width: calc(100vw - 16px);
-  margin: 0 8px 4px;
-  text-align: right;
-}
+/* On a phone (narrow, or short in landscape) the status line and the version sit below the home and lobby screens, not
+   over them: the screen scrolls inside the space above them, so they never cover the page. */
+@media (max-width: 700px), (max-height: 500px) {
+  body:not([data-screen='race']) #statusLine,
+  body:not([data-screen='race']) .version {
+    position: static;
+    flex: none;
+    align-self: flex-end;
+    max-width: calc(100vw - 16px);
+    margin: 0 8px 4px;
+    text-align: right;
+  }
 
-body:not([data-screen='race']) #statusLine {
-  align-self: flex-start;
+  body:not([data-screen='race']) #statusLine {
+    align-self: flex-start;
+  }
 }
 
 /* The race screen has its own HUD; the status line would sit on the canvas buttons. */
