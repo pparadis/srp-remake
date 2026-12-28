@@ -1,19 +1,12 @@
 // The race as one player's page sees it, without Phaser: the solo turn loop (the human's action, then the bots
 // until a human is on turn), the online state from the server, who may control the active car, the HUD snapshot,
 // the feel events and the sandbox edits. RaceScene owns one and only draws it; tests drive it directly.
-import {
-  DRAFT_SLINGSHOT_TURNS,
-  HEAVY_FUEL,
-  INNER_MAIN_LANE,
-  OUTER_MAIN_LANE,
-  PIT_LANE,
-  type Compound
-} from '../constants';
+import { DRAFT_SLINGSHOT_TURNS, HEAVY_FUEL, PIT_LANE, type Compound } from '../constants';
 import { must } from '../must';
 import type { BotLevel, Car } from '../types/car';
 import type { TrackCell, TrackData } from '../types/track';
 import { draftAhead } from '../systems/draft_system';
-import { laneTireFactor, setupFactors, type TargetInfo } from '../systems/movement_system';
+import { setupFactors, type TargetInfo } from '../systems/movement_system';
 import {
   bestSetup,
   buildPlanContext,
@@ -847,23 +840,12 @@ export class RaceSession {
       ...(target.slingshot ? { slingshot: true } : {}),
       ...(target.slingshotOnly ? { slingshotOnly: true } : {}),
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
-      ...this.laneTireHud(cell.laneIndex),
+      ...(target.bendTire ? { bendTire: target.bendTire } : {}),
       tireBefore: this.activeCar.tire,
       fuelBefore: this.activeCar.fuel,
       ...(target.distance > 0 && !fromPits
         ? { fuelPerCell: target.fuelCost / target.distance }
         : {})
-    };
-  }
-
-  /** The tooltip's lane line for a target lane (#268); nothing for the middle lane or the pit lane. */
-  private laneTireHud(laneIndex: number): Pick<HudHover, 'laneTire'> {
-    if (laneIndex !== INNER_MAIN_LANE && laneIndex !== OUTER_MAIN_LANE) return {};
-    return {
-      laneTire: {
-        lane: laneIndex === INNER_MAIN_LANE ? 'inside' : 'outside',
-        factor: laneTireFactor(laneIndex, this.ctx.trackIndex)
-      }
     };
   }
 
@@ -1031,12 +1013,12 @@ export class RaceSession {
 
     const tags = (cell.tags ?? []).join(', ') || HUD_LABELS.noneTags;
     const targetInfo = this.validTargets.get(cell.id);
-    const factors = targetInfo ? this.computeCostFactors(cell.laneIndex) : null;
+    const factors = targetInfo ? setupFactors(this.activeCar.setup) : null;
     const targetLine = targetInfo
-      ? `${HUD_LABELS.targetPrefix} d${targetInfo.distance}  tire-${targetInfo.tireCost}  fuel-${targetInfo.fuelCost}${targetInfo.isPitTrigger ? '  PIT' : ''}`
+      ? `${HUD_LABELS.targetPrefix} d${targetInfo.distance}  tire-${targetInfo.tireCost} (bend ${targetInfo.bendTire ?? 0})  fuel-${targetInfo.fuelCost}${targetInfo.isPitTrigger ? '  PIT' : ''}`
       : null;
     const factorLine = factors
-      ? `${HUD_LABELS.factorsPrefix} aeroT x${factors.aeroT.toFixed(2)}  aeroF x${factors.aeroF.toFixed(2)}  laneT x${factors.laneT.toFixed(2)}`
+      ? `${HUD_LABELS.factorsPrefix} aeroT x${factors.aeroTire.toFixed(2)}  aeroF x${factors.aeroFuel.toFixed(2)}`
       : null;
     return [
       `cell: ${cell.id}`,
@@ -1048,12 +1030,6 @@ export class RaceSession {
       ...(factorLine ? [factorLine] : []),
       `${HUD_LABELS.validTargetsPrefix} ${this.validTargets.size}`
     ].join('\n');
-  }
-
-  private computeCostFactors(laneIndex: number) {
-    const { aeroTire, aeroFuel } = setupFactors(this.activeCar.setup);
-    const laneT = laneTireFactor(laneIndex, this.ctx.trackIndex);
-    return { aeroT: aeroTire, aeroF: aeroFuel, laneT };
   }
 
   // ---- debug -----------------------------------------------------------------------------------------------------

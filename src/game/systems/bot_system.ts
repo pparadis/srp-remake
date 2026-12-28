@@ -11,6 +11,7 @@ import {
   resourceWeights,
   stopIsDue,
   sustainablePace,
+  tireStretch,
   wearPerCell,
   type BotPlanContext
 } from './bot_plan';
@@ -203,7 +204,12 @@ export function evaluateEasyTargets(
   const from = cellMap?.get(car.cellId);
   const follows = !!plan?.style && !!from && seededUnit(car, seed, -1) >= EASY_IGNORE_STYLE;
   const sloppy = plan ? EASY_NOISE : 0;
+  // It plans no stop, but it does save fuel and tires on the way to the flag (#297).
+  const pace =
+    plan && from && from.laneIndex !== PIT_LANE ? sustainablePace(car, from, plan) : Infinity;
   trace.candidates.forEach((c, i) => {
+    const overPace = Math.max(0, (c.info.moveSpend ?? c.info.distance) - pace);
+    c.score -= overPace * PERSONALITIES.balanced.paceWeight;
     // `follows` is only true when `plan`, `cellMap` and `from` exist
     if (follows && plan && cellMap) {
       const cell = cellMap.get(c.cellId);
@@ -279,8 +285,10 @@ const NORMAL = {
   pitEntryAvoid: 40,
   finalLapPitAvoid: 1000,
   landOnFeederBonus: 80,
-  overshootFeederPenalty: 60,
-  innerLaneBonus: 6
+  overshootFeederPenalty: 120,
+  // per cell the car stops too close behind a queue at the entry, and two more for being in that place at all
+  queuePenalty: 10,
+  innerLaneBonus: 20
 } as const;
 
 // `plan` carries the race context; without it the pit and final-lap parts are skipped.
@@ -305,8 +313,13 @@ export function evaluateNormalTargets(
   const toFeeder = plan && from && !inPitLane ? cellsToFeeder(from, plan) : null;
   const weights =
     plan && from && !inPitLane ? resourceWeights(car, from, plan) : { tire: 1, fuel: 1 };
-  // A due stop replaces the tires: saving them then only holds the car outside, past the pit entry (#289).
-  if (stopDue) weights.tire = 1;
+  // The pass before the last one: taken when the car happens to land on the feeder, so that a field on the same tires
+  // does not queue at the entry in one lap (#297).
+  const stopFits =
+    plan && from && !inPitLane && !stopDue ? stopIsDue(car, from, plan, true) : false;
+  // A due stop replaces the tires and fills the tank: saving them then only holds the car outside, past the pit entry
+  // (#289).
+  if (stopDue) weights.tire = weights.fuel = 1;
   let overshootPenalty: number = NORMAL.overshootFeederPenalty;
   if (stopDue && plan && from && toFeeder !== null) {
     // A miss also costs the cells crawled on empty before the entry comes round again, ten points each.
@@ -328,12 +341,13 @@ export function evaluateNormalTargets(
     const gain = forwardGain(from, cell, info.distance, plan);
     let score = gain * 10 - (info.tireCost + info.fuelCost) * style.wearWeight;
     // A resource that will run out before the flag is worth more than a point per unit, but only
-    // the part of a move's cost above the car's average wear per cell is a real saving or waste
-    // (rounding and lane factors); the average itself is paid for any progress.
+    // the part of a move's cost above what the same stretch of the lap costs on average is a real saving or waste
+    // (lane, move size, tow); the average itself, bends included, is paid for any progress.
     const hit = SQUEEZE_TIRE_PER_CAR * (info.squeezePassed ?? 0);
+    const tireCells = plan && from && cell ? tireStretch(from, cell, plan) : gain;
     score -=
-      (weights.tire - 1) * (info.tireCost - hit - info.distance * wear.tire) +
-      (weights.fuel - 1) * (info.fuelCost - info.distance * wear.fuel);
+      (weights.tire - 1) * (info.tireCost - hit - tireCells * wear.tire) +
+      (weights.fuel - 1) * (info.fuelCost - gain * wear.fuel);
     // The tire a squeeze costs is worth the cells it makes the car crawl later (up to a stop that is due, else to the
     // flag), ten points each, plus a cell per car: without that margin a fifth more cars ran dry (#331).
     if (hit > 0 && plan && from && !inPitLane) {
@@ -343,6 +357,12 @@ export function evaluateNormalTargets(
       };
       const extra = crawled(Math.max(0, car.tire - hit)) - crawled(car.tire);
       score -= (extra + (info.squeezePassed ?? 0)) * 10;
+    }
+
+    // Not at any price, though: a move that empties one loses cells on the next, unless it ends at the entry.
+    const after = { tire: car.tire - info.tireCost, fuel: car.fuel - info.fuelCost };
+    if (stopDue && Math.min(after.tire, after.fuel) <= 0 && gain !== toFeeder) {
+      score -= (fullCap - resources.moveCap({ tire: 0, fuel: 0, setup: car.setup })) * 10;
     }
 
     // Budget cycle: unspendable leftovers are lost, and a spend above the even share starves the
@@ -367,16 +387,27 @@ export function evaluateNormalTargets(
       const tags = cell.tags ?? [];
       if (cell.laneIndex === PIT_LANE && !inPitLane && tags.includes('PIT_ENTRY')) {
         if (finalLap) score -= NORMAL.finalLapPitAvoid;
-        else score += stopDue ? NORMAL.pitEntryBonus : -NORMAL.pitEntryAvoid;
-      } else if (stopDue && from && cell.laneIndex !== PIT_LANE) {
+        else score += stopDue || stopFits ? NORMAL.pitEntryBonus : -NORMAL.pitEntryAvoid;
+      } else if ((stopDue || stopFits) && from && cell.laneIndex !== PIT_LANE) {
         // Steer for the one cell a stop can start from: lane 1, landing exactly on it.
-        score += NORMAL.innerLaneBonus * (OUTER_MAIN_LANE - cell.laneIndex);
+        if (stopDue) score += NORMAL.innerLaneBonus * (OUTER_MAIN_LANE - cell.laneIndex);
         if (toFeeder !== null && toFeeder > 0) {
           const delta = (cell.forwardIndex - from.forwardIndex + plan.spineLen) % plan.spineLen;
           // Coming in takes at least a cell a lane: a car that ends closer than that has missed the feeder (#289).
           const wayIn = cell.laneIndex - 1;
           if (delta === toFeeder && cell.laneIndex === 1) score += NORMAL.landOnFeederBonus;
-          else if (delta + wayIn > toFeeder) score -= overshootPenalty;
+          else if (stopDue && delta + wayIn > toFeeder) score -= overshootPenalty;
+          else if (stopDue) {
+            // One car a turn goes in, and a car in the queue drives at least a cell a turn: with fewer cells left than
+            // cars ahead (and two a lane still to cross) it is pushed past the entry (#297).
+            const left = toFeeder - delta;
+            const queue = (plan.rivals ?? []).filter((r) => {
+              const ahead = (r.fwd - cell.forwardIndex + plan.spineLen) % plan.spineLen;
+              return ahead > 0 && ahead <= left;
+            }).length;
+            const short = queue + 2 * wayIn - left;
+            if (short > 0) score -= NORMAL.queuePenalty * (short + 2);
+          }
         }
       }
     }

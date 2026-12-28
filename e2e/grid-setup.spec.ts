@@ -11,7 +11,7 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   page
 }) => {
   const errors = collectErrors(page);
-  await quickRace(page, { bots: 2, laps: 3, keepGridSetup: true });
+  await quickRace(page, { bots: 2, laps: 8, keepGridSetup: true });
   const press = async (name: 'setup' | SetupButton) => {
     if (name === 'setup') await page.getByTestId('hud-setup').click();
     else await page.getByTestId(`setup-${name}`).click();
@@ -20,9 +20,9 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   const hudCompound = page.getByTestId('hud-compound');
   const budget = page.getByTestId('hud-budget');
 
-  // dealt medium tires and 95% fuel, which is heavy: 39 - 1
+  // dealt medium tires and the 90% fuel that 8 laps need, which is heavy: 39 - 1
   await expect(hudCompound).toHaveText('MED');
-  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 95%');
+  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 90%');
   await expect(budget).toHaveText('38 / 38');
   await expect(page.getByTestId('hud-pace')).toContainText('HEAVY');
   // nobody pressed Setup: the panel is already open
@@ -30,18 +30,17 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
 
   await press('compound-soft');
   await press('fuel-minus');
-  await press('fuel-minus'); // 95 -> 85, still heavy
+  await press('fuel-minus'); // 90 -> 80, still heavy
   await press('confirm');
 
   await expect(hudCompound).toHaveText('SOFT');
-  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 85%');
+  await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 80%');
   await expect(budget).toHaveText('41 / 41'); // soft 42, heavy -1
   // closed, and it does not come back by itself; the Setup button still opens it
   await expect(panel).toBeHidden();
   await press('setup');
   await press('fuel-minus');
-  await press('fuel-minus');
-  await press('fuel-minus'); // 85 -> 70: not heavy
+  await press('fuel-minus'); // 80 -> 70: not heavy
   await press('confirm');
   await expect(page.getByTestId('hud-fuel')).toHaveText('Fuel 70%');
   await expect(budget).toHaveText('42 / 42');

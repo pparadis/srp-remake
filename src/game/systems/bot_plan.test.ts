@@ -12,11 +12,13 @@ import {
   forwardGain,
   isFinalLap,
   progressOf,
+  projectedMoves,
   resourceWeights,
   servicedCar,
   stopIsDue,
   sustainablePace,
   sustainableSize,
+  tireStretch,
   wearPerCell as wearPerCellFor
 } from './bot_plan';
 
@@ -165,7 +167,7 @@ describe('wear plan by lane', () => {
   it('plans the tire at the middle lane per cell of progress, and fuel at the rate of a cell', () => {
     const { tireRate, fuelRate } = resources.wearRates(medium);
     const planned = wearPerCell(medium);
-    expect(planned.tire / tireRate).toBeCloseTo(0.99, 2); // 0.924 a cell, 30 cells for each 28 of progress
+    expect(planned.tire / tireRate).toBeCloseTo(51.55 / 28, 2); // a lap of lane 2 with its bends, for 28 of progress
     expect(planned.fuel).toBeCloseTo(fuelRate, 5);
   });
 
@@ -174,6 +176,43 @@ describe('wear plan by lane', () => {
     const outer = wearPerCellFor(medium, resources, 'outer');
     expect(outer.tire).toBeLessThan(inner.tire);
     expect(outer.fuel / inner.fuel).toBeCloseTo(32 / 28, 5);
+  });
+});
+
+// The tires wear in the bends (#297): the plan knows where in the lap that is.
+describe('bends in the plan', () => {
+  it('a lap is as long for the tires as for the fuel, a bend longer and a straight shorter than it looks', () => {
+    const p = plan(5);
+    const from = cell('Z01_L1_00');
+    expect(tireStretch(from, cell('Z06_L1_00'), p)).toBeLessThan(5);
+    expect(tireStretch(cell('Z06_L1_00'), cell('Z14_L1_00'), p)).toBeGreaterThan(8);
+    const half = tireStretch(from, cell('Z15_L1_00'), p);
+    expect(half + tireStretch(cell('Z15_L1_00'), from, p)).toBeCloseTo(28, 5);
+  });
+
+  it('the last move counts for the part it needs, so a slower setup does not tie with a faster one', () => {
+    const medium = (fuelLoad: number): CarSetup => ({
+      ...car().setup,
+      compound: 'medium',
+      fuelLoad
+    });
+    const moves = projectedMoves(medium(60), 100, resources);
+    expect(moves % 1).toBeGreaterThan(0);
+    expect(moves).toBeLessThan(projectedMoves(medium(60), 104, resources));
+  });
+
+  it('a pass early will do in a full field, where the last pass has a queue, and not for a car alone', () => {
+    const worn = car({
+      lapCount: 3,
+      tire: 30,
+      fuel: 60,
+      setup: { compound: 'medium', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'high' }
+    });
+    const start = cell('Z12_L1_00');
+    const field = Array.from({ length: 10 }, (_item, i) => ({ fwd: i, lane: 2 }));
+    expect(stopIsDue(worn, start, plan(10))).toBe(false);
+    expect(stopIsDue(worn, start, { ...plan(10), rivals: field }, true)).toBe(true);
+    expect(stopIsDue(worn, start, plan(10), true)).toBe(false);
   });
 });
 
@@ -197,8 +236,9 @@ describe('pace plan', () => {
       ...over
     });
 
-  it('plays the biggest move it can keep to the flag: soft cannot keep an 8 over 5 laps, a half-way medium can', () => {
-    expect(sustainableSize(softCar({ fuel: 95 }), 140, resources)).toBe(7);
+  it('plays the biggest move it can keep to the flag: soft cannot keep an 8 over 4 laps, a half-way medium can', () => {
+    expect(sustainableSize(softCar({ fuel: 95 }), 112, resources)).toBe(7);
+    expect(sustainableSize(softCar({ fuel: 95 }), 140, resources)).toBeNull(); // nor a 7 over 5
     const half = mediumCar({ tire: 60, fuel: 60 });
     expect(sustainableSize(half, 70, resources)).toBe(8);
     expect(sustainableSize(half, 35, resources)).toBe(8);
@@ -206,7 +246,7 @@ describe('pace plan', () => {
 
   it('plays a 9 only when the tires and the tank have slack for it', () => {
     expect(sustainableSize(softCar(), 30, resources)).toBe(9);
-    expect(sustainableSize(softCar(), 140, resources)).toBe(7);
+    expect(sustainableSize(softCar(), 112, resources)).toBe(7);
   });
 
   it('is null when not even a 7 reaches the flag, and the car runs flat out to a stop it can still take', () => {

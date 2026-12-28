@@ -103,7 +103,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   tests that guard it (`git grep '\[drafting\]'`), and `tools/features.test.ts` fails when the two disagree. A new rule
   gets an entry there, a tagged test and a line in its history.
 - **Changing a rule** (#311). The game has one set of rules, the live code in `src/game/systems/` (`movement_system.ts`,
-  `draft_system.ts`, `track_index.ts`, `resource_system.ts`, `lane_trade_off.ts`) and the engine. No code keeps an older
+  `draft_system.ts`, `track_index.ts`, `resource_system.ts`, `bend_wear.ts`) and the engine. No code keeps an older
   behaviour, and players never choose or see one. In one PR:
   1. Edit the live code and its tests.
   2. Set `RULES_ID` in `src/game/rules/rules_id.ts` to the date the change goes live (add a letter for a second one that day). It is an internal mark on stored
@@ -122,16 +122,17 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   reads `rulesId` from `GET /health` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
   preview with other rules is played solo only. The stored field and column are still called
   `rulesVersion` / `rules_version`, so the old rows can be read.
-- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, fuel load, wear by move size,
-  race length), never from a constant. The rule diagrams in `tools/diagrams/` put car 1 on soft tires, cap 9
+- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, fuel load, wear by move
+  size), never from a constant. The rule diagrams in `tools/diagrams/` put car 1 on soft tires, cap 9
   (`positionOf`); `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
 - Play order (#138): re-sorted by the standings every round, leader first (`nextTurn` in `race_engine.ts`); the server
   sends `turnOrder`.
-- Lanes as a trade-off (#268): tire wear per cell by lane from the track's lane lengths (`lane_trade_off.ts`,
-  `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the inside hard on tires, the outside easy for its extra cells) and fuel 1
-  per cell in every lane. `ResourceRules.laneWear` carries the table to the bots (`wearPerCell` plans the middle lane's tire)
-  and the HUD (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). The known racing gaps are the
-  `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`), left for #297.
+- Wear (#297) is the same on every track and at every race length, and no constant may be fitted to either: fuel 0.4% a cell
+  (a tank is 250 cells), tire 0.3 / 0.4 / 0.5% a cell (hard / medium / soft), times 1 + (degrees the lane turns in the
+  cell / 20)² in a bend (`bend_wear.ts`, `TrackIndex.bendFactor`). A route carries its tire wear, and of two at the same
+  price the one with less wear wins. `ResourceRules.laneWear` carries a lap's average by lane to the bots and the HUD
+  (`stintEstimate` returns `lapsInside` / `lapsOutside`). The outside lane is for passing and the slipstream only, until
+  #267. A known racing gap is a `KNOWN GAP` test (`it.fails`, listed in `docs/bot-system.md`).
 - Movement is BFS on `next[]`. Movement rules compare cells by lap position (`lapAhead` in `track_index.ts`), never by
   `forwardIndex`, which repeats on the outer lanes' bends (#114). Laps use `forwardIndex`.
 - No sideways lane changes: a lane-change target must be `DIAGONAL_MIN_GAIN` (0.5) ahead by lap position AND in a later

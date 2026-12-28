@@ -38,7 +38,7 @@ describe('[grid-setup] the car dealt', () => {
   it('gets medium tires, Medium wing and the fuel a race of 8s needs', () => {
     const state = race(5);
     const fuel = recommendedFuel({ raceLaps: 5, spineLen: ctx.trackIndex.spineLen });
-    expect(fuel).toBe(95);
+    expect(fuel).toBe(60); // 140 cells at 0.4
     for (const car of state.cars) {
       expect(car.setup).toMatchObject({ compound: 'medium', wing: 'medium', fuelLoad: fuel });
       expect(car.fuel).toBe(fuel);

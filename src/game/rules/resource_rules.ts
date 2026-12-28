@@ -1,11 +1,11 @@
 // The tire, fuel and move-size rules of one race (#148). The engine, the bots, the strategy readouts and the HUD ask
 // `resourcesOf(state, trackIndex)`; none of them reads a wear constant directly.
 import type { Car, CarSetup } from '../types/car';
-import type { LaneWear } from '../systems/lane_trade_off';
+import type { LaneWear } from '../systems/bend_wear';
 
 type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
 
-/** The length of the race: a tank and a tire set are sized to it. */
+/** The length of the race, for the fuel a car is dealt. */
 export interface RaceScale {
   raceLaps: number;
   spineLen: number;
@@ -27,7 +27,7 @@ export interface ResourceRules {
   moveCap(car: Wearing): number;
   /** The move points a move cycle holds for this car now. */
   cycleBudget(car: Wearing): number;
-  /** Per-cell wear before the setup, lane and tow factors. */
+  /** Wear of a cell on a straight before the setup, move size, bend and tow factors. */
   wearRates(setup: CarSetup): WearRates;
   /** What a move that spends `points` multiplies the per-cell wear by. */
   sizeFactor(points: number): { fuel: number; tire: number };
@@ -35,6 +35,6 @@ export interface ResourceRules {
   gridSetup(car: Wearing, setup: CarSetup): void;
   /** What a pit stop does to the car: fits `setup` (when given) and refills. */
   pitService(car: Wearing, setup: CarSetup | null): void;
-  /** What each main lane wears per cell of progress (#268): the bots' plan and the stint readout. */
+  /** What each main lane wears per cell of progress, its bends included: the bots' plan and the stint readout. */
   laneWear: LaneWear;
 }

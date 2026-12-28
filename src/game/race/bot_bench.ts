@@ -52,7 +52,8 @@ interface BenchFinisher {
 
 // What a car did about its tires and tank over a race (#289).
 interface BenchTally {
-  // Passes at the pit entry with a stop due (`stopIsDue`, read before the move): the car went in, or drove by.
+  // Times the car went in (a pass early included, #297), and times it drove by with a stop due (`stopIsDue`, read before
+  // the move).
   stopsTaken: number;
   stopsMissed: number;
   emptyTank: number; // turns begun on an empty tank
@@ -193,7 +194,7 @@ export function playBenchRace(
     const applied = applyAction(ctx, state, action);
     const to = must(ctx.cellMap.get(car.cellId), 'cell the car ended on');
     if (to.laneIndex in tally.lanes) tally.lanes[to.laneIndex as 0 | 1 | 2 | 3] += 1;
-    if (due && to.laneIndex === PIT_LANE) tally.stopsTaken += 1;
+    if (from.laneIndex !== PIT_LANE && to.laneIndex === PIT_LANE) tally.stopsTaken += 1;
     else if (
       due &&
       forwardGain(from, to, 0, plan) > must(cellsToFeeder(from, plan), 'cells to the feeder')

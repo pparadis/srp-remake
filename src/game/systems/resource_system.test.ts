@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RaceScale } from '../rules/resource_rules';
 import type { Car, CarSetup } from '../types/car';
-import {
-  capacityCells,
-  fuelPerCell,
-  isHeavy,
-  moveFactor,
-  recommendedFuel,
-  roundWear,
-  tirePerCell
-} from './resource_system';
+import bigOval from '../../../public/tracks/oval32_3lanes.json';
+import { parseTrack } from '../../validation/track_schema';
+import { isHeavy, moveFactor, recommendedFuel, resourcesOf, roundWear } from './resource_system';
 import { resources as rules } from './test_resources';
+import { buildTrackIndex } from './track_index';
 
 const race = (raceLaps: number): RaceScale => ({ raceLaps, spineLen: 28 });
 const setup = (over: Partial<CarSetup> = {}): CarSetup => ({
@@ -26,29 +21,21 @@ const car = (over: Partial<Pick<Car, 'tire' | 'fuel' | 'setup'>> = {}) => ({
   ...over
 });
 
-describe('[race-sized-wear] capacity and rates', () => {
-  it('sizes a tank and a tire set to the race, up to one stint of 6 laps', () => {
-    expect(capacityCells(race(1))).toBe(28);
-    expect(capacityCells(race(5))).toBe(140);
-    expect(capacityCells(race(6))).toBe(168);
-    expect(capacityCells(race(12))).toBe(168);
+describe('[wear-per-cell] the same rates everywhere', () => {
+  it('a full tank is 250 cells of 8s, and a softer tire wears faster per cell', () => {
+    const at = (compound: CarSetup['compound']) => rules.wearRates(setup({ compound }));
+    expect(100 / at('medium').fuelRate).toBeCloseTo(250, 5);
+    expect([at('hard'), at('medium'), at('soft')].map((r) => r.tireRate)).toEqual([0.3, 0.4, 0.5]);
   });
 
-  it('a full tank covers 1.1 stints at the normal pace: a race of 8s uses about 91 in 5 laps', () => {
-    expect(fuelPerCell(race(5))).toBeCloseTo(0.649, 3);
-    expect(fuelPerCell(race(5)) * 140).toBeCloseTo(90.9, 1);
-  });
-
-  it('is as tight in a short race and a stop is planned from 8 laps', () => {
-    expect(fuelPerCell(race(1)) * 28).toBeCloseTo(90.9, 1);
-    expect(fuelPerCell(race(8)) * 8 * 28).toBeGreaterThan(100);
-  });
-
-  it('wears the softer compound faster per cell', () => {
-    const at = (compound: 'hard' | 'medium' | 'soft') => tirePerCell(race(5), compound);
-    expect(at('hard')).toBeLessThan(at('medium'));
-    expect(at('medium')).toBeLessThan(at('soft'));
-    expect(at('hard') * 140 * 1.4).toBeCloseTo(100, 5);
+  it('do not know the track or the length of the race', () => {
+    const bigIndex = buildTrackIndex(parseTrack(bigOval));
+    for (const raceLaps of [1, 5, 50]) {
+      const big = resourcesOf({ raceLaps }, bigIndex);
+      for (const compound of ['hard', 'medium', 'soft'] as const) {
+        expect(big.wearRates(setup({ compound }))).toEqual(rules.wearRates(setup({ compound })));
+      }
+    }
   });
 });
 
@@ -68,13 +55,15 @@ describe('move size and rounding [wear-by-move-size]', () => {
 });
 
 describe('recommended fuel', () => {
-  it('is what a race of 8s needs, rounded up to 5: 95 for any race of 6 laps or less', () => {
-    for (const laps of [1, 3, 5, 6]) expect(recommendedFuel(race(laps))).toBe(95);
+  it('is what a race of 8s needs, rounded up to 5, and never below the lightest load', () => {
+    expect([1, 3, 5, 6, 8].map((laps) => recommendedFuel(race(laps)))).toEqual([
+      40, 40, 60, 70, 90
+    ]);
   });
 
-  it('is a full tank from 7 laps, where a stop is planned anyway', () => {
-    expect(recommendedFuel(race(7))).toBe(100);
-    expect(recommendedFuel(race(12))).toBe(100);
+  it('is a full tank from 9 laps of 28 cells', () => {
+    expect(recommendedFuel(race(9))).toBe(100);
+    expect(recommendedFuel(race(50))).toBe(100);
   });
 });
 
@@ -94,12 +83,6 @@ describe('the rules of a race', () => {
   it('keeps the budget under cap x 5', () => {
     // soft at Low wing and light: 42 + 1 = 43, under 45; the clamp only bites on a table change
     expect(rules.cycleBudget(car({ setup: setup({ compound: 'soft', wing: 'low' }) }))).toBe(43);
-  });
-
-  it('prices a cell from the race, the compound and nothing else', () => {
-    const rates = rules.wearRates(setup({ compound: 'hard' }));
-    expect(rates.fuelRate).toBe(fuelPerCell(race(5)));
-    expect(rates.tireRate).toBe(tirePerCell(race(5), 'hard'));
   });
 
   it('accepts the loads the grid allows and refuses the others', () => {

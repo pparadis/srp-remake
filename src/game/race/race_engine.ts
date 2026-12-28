@@ -190,14 +190,12 @@ export function createRace(
     if (seat.isBot) car.botLevel = seat.botLevel ?? 'normal';
     if (seat.isBot && seat.style) car.style = seat.style;
   });
-  // Everyone is dealt the default setup; bots then set up for the distance they must cover (Easy keeps the default it is
-  // dealt).
+  // Everyone is dealt the default setup; bots then set up for the distance they must cover.
   const resources = resourcesOf({ raceLaps }, ctx.trackIndex);
   const plan = buildPlanContext(ctx.trackIndex, raceLaps, resources);
   for (const car of cars) {
     resources.gridSetup(car, resources.defaultSetup(car.setup));
-    if (!car.isBot || car.botLevel === 'easy') continue;
-    resources.gridSetup(car, bestSetup(raceLaps * plan.spineLen, resources));
+    if (car.isBot) resources.gridSetup(car, bestSetup(raceLaps * plan.spineLen, resources));
   }
   return {
     cars,

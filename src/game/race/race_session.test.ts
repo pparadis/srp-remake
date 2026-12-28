@@ -78,8 +78,8 @@ describe('RaceSession: grid setup', () => {
     expect(hud(session)).toMatchObject({ canSetup: true, canSkip: false });
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
       wing: 'medium',
-      budget: 38, // medium tires and Medium wing, minus 1 while the tank is heavy
-      remaining: 38
+      budget: 39, // medium tires and Medium wing, on the light tank of a 2-lap race
+      remaining: 39
     });
 
     expect(session.applyLocal({ type: 'setup', setup: lowSoft })).toBe(true);
@@ -221,7 +221,8 @@ describe('RaceSession: solo', () => {
   });
 
   it('waits for the board: the bots have played at once, but the player acts once their cars have arrived (#189)', () => {
-    const session = solo({ botCars: 3 });
+    // 5 laps: over 2 the bots are on softs, one passes the player in the first round and plays twice
+    const session = solo({ botCars: 3, raceLaps: 5 });
     session.recomputeTargets();
     expect(session.applyLocal(furthestMove(session))).toBe(true);
     expect(session.recomputeTargets()).toBe(3); // the bots play in the state straight away
@@ -308,13 +309,13 @@ describe('RaceSession: solo', () => {
       );
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
       stint: stintOf(),
-      advice: 'ok'
+      advice: 'no-need' // 2 laps: the tires and the tank reach the flag
     });
     playMyTurn(session);
     const mine = hud(session).cars.find((c) => c.carId === 1)!;
     expect(mine.stint).toEqual(stintOf());
     expect(mine.stint.lapsInside).toBeGreaterThan(1);
-    expect(mine.advice).toBe('ok');
+    expect(mine.advice).toBe('no-need');
   });
 
   it("the pit stop menu's stints are for a full refill at the chosen setup", () => {
@@ -345,7 +346,6 @@ describe('RaceSession: solo', () => {
       fuelCost: target.fuelCost,
       fuelPerCell: expect.any(Number),
       isPit: false,
-      laneTire: { lane: 'inside', factor: expect.closeTo(1.05, 5) }, // the first target is in lane 1
       ...(target.laneChanges ? { laneChanges: target.laneChanges } : {}),
       tireBefore: car.tire,
       fuelBefore: car.fuel
@@ -520,7 +520,7 @@ describe('RaceSession: solo', () => {
   });
 
   it("remembers each car's last path until it moves again: the player first, then the bots, round the cars in the way", () => {
-    const session = solo({ botCars: 2 });
+    const session = solo({ botCars: 2, raceLaps: 5 }); // one move a bot, as above
     expect(session.lastMovePath(1)).toEqual([]);
     const before = new Map(session.cars.map((c) => [c.carId, c.cellId]));
     playMyTurn(session);
@@ -1176,7 +1176,7 @@ describe('RaceSession: following a car (#135)', () => {
   });
 
   it('records what each move did, the player and the bots alike', () => {
-    const session = solo();
+    const session = solo({ raceLaps: 5 }); // one move a bot
     const before = structuredClone(session.cars);
     playMyTurn(session);
     for (const prev of before) {
@@ -1229,7 +1229,7 @@ describe('RaceSession: following a car (#135)', () => {
   });
 
   it('a sandbox edit starts the history over; a new car composition forgets the followed car', () => {
-    const session = solo({ sandbox: true });
+    const session = solo({ sandbox: true, raceLaps: 5 }); // one move a bot
     session.setEditing(false);
     playMyTurn(session);
     session.followCar(2);
@@ -1254,7 +1254,6 @@ describe('setup panel data', () => {
     const stints = session.pitStints({ ...setup, fuelLoad: 60 });
     expect(stints.hard.cells).toBeGreaterThan(stints.medium.cells);
     expect(stints.medium.cells).toBeGreaterThan(stints.soft.cells);
-    // 60 fuel at 0.65 a cell is about 92 cells, whatever the tires could do
     const full = session.pitStints({ ...setup, fuelLoad: 100 });
     expect(stints.hard.cells).toBeLessThan(full.hard.cells);
   });
@@ -1263,7 +1262,7 @@ describe('setup panel data', () => {
     const session = fiveLaps();
     const setup = session.activeCar.setup;
     expect(session.fuelNote({ ...setup, fuelLoad: 100 })).toMatch(
-      /^5\.\d laps at 8s · heavy 1\.\d laps$/
+      /^8\.9 laps at 8s · heavy 2\.7 laps$/ // 250 cells, the first 75 of them heavy
     );
     expect(session.fuelNote({ ...setup, fuelLoad: 70 })).toMatch(/not heavy$/);
     // after the first move the setup is closed: a panel from here on is a stop, which tops up to the load
@@ -1289,10 +1288,10 @@ describe('setup panel data', () => {
       totalCars: 2,
       humanCars: 2,
       botCars: 0,
-      raceLaps: 5,
+      raceLaps: 8,
       seed: 0
     });
-    const race = createRace(session.ctx, SEATS, 5, 0);
+    const race = createRace(session.ctx, SEATS, 8, 0); // long enough to be dealt a heavy tank
     expect(session.applyServerState(lobbyOf(race), 'host')).toMatchObject({ applied: true });
     expect(session.canSetup()).toBe(true);
     const mine = session

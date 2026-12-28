@@ -29,7 +29,7 @@ The rule is [`lane-change-price`](features.md#lane-change-price). How it is comp
   position or more, `DIAGONAL_MIN_GAIN`) or sideways. Illegal links are left out: into the pit entry from another lane
   than 1, and into the rest of the pit lane from the track.
 - `searchRoutes` walks breadth-first over pairs (cell, diagonal changes so far) and keeps the cheapest route to each cell:
-  the lowest price, then the fewest cells. `price = cells + diagonal changes`.
+  the lowest price, then the least tire wear, then the fewest cells. `price = cells + diagonal changes`.
 - `TargetInfo.distance` is the cells of that route, `moveSpend` its price. `laneChanges` is set from 2 changes on.
 - Moves into and out of the pit lane have no route price: `computeMoveSpend` gives 1. Moves along it cost 0, and past the
   exit `PIT_JOIN_PRICES` (1, 3 or 6).
@@ -38,7 +38,7 @@ The rule is [`lane-change-price`](features.md#lane-change-price). How it is comp
 
 ## Costs
 
-The formula and the sizes are in [`race-sized-wear`](features.md#race-sized-wear); its factors each have an entry.
+The formula and the rates are in [`wear-per-cell`](features.md#wear-per-cell); its factors each have an entry.
 `computeCosts` multiplies them, once per target, and rounds to 0.1: whole numbers would swallow a factor of 15%. The
 screen shows whole percents.
 
@@ -47,22 +47,25 @@ tires, only the cap and the wear do.
 
 ### Resources (#148)
 
-`resource_system.ts` is the one copy of the math, and `constants.ts` has the numbers. What was settled by measuring:
+`resource_system.ts` is the one copy of the math, and `constants.ts` has the numbers. None of them is fitted to a track or
+to a race length (#297): a tank is 250 cells everywhere.
 
-- Medium's tire life was 1.1 at first, the same as the fuel margin: tires and fuel ran out together, so hard never won.
-  It is 1.0 since.
-- At 5 laps a full tank is 91% used by moves of 8, so the recommended load is 95.
+- Races of 5 laps and more must need care. In 5-lap bot races on the small oval the median car crosses the line with 5% fuel
+  and 18% tire, and 31% of its moves are 7 or less. Over 3 laps, a sprint, that is 15%.
 
-### Lanes as a trade-off (#268)
+### Bends and tires (#297)
 
-The rule and the table are in [`lane-trade-off`](features.md#lane-trade-off). Before it, lane 3 cost more of everything for
-nothing, and 76% of the moves ended in lane 1.
+The rule and the table are in [`bend-wear`](features.md#bend-wear). `bendFactors` reads the angle between the way into a
+cell and the way out of it, in the cell's own lane.
 
-- `LANE_TIRE_INNER` is 1.05, not 1.10: at 1.10 a medium set needs about 73% of its laps outside to finish 5 laps, and then
-  overruns the fuel margin. At 1.05 it needs about 35%.
-- On tires alone a fresh medium set at 8-point moves lasts about 4.8 laps of a 5-lap race in lane 1, and 5.4 in lane 3.
-  With the fuel the outside burns, neither extreme finishes by itself.
-- About 14% of the moves into lane 3 on the small oval are a slingshot, which skips the point of the lane change.
+- The angle is squared because the side force in a bend is what wears a tire, and it grows faster than the bend. At a
+  constant speed a tight bend and a wide one with the same total angle do not cost the same: the small oval's is worse.
+- The angle is rounded to 0.1 degree, so a browser and the server price a cell alike.
+- A route carries the sum of its cells' factors. It settles only a tie in price: it never makes a cell cheaper or dearer in
+  points.
+- Before it, each lane had one tire factor (#268), fitted so that the outside paid back most of its extra length. Real
+  tires do not work that way, and the outside then was a place to save tires. It is now a place to pass and to use the
+  slipstream, until bends have a speed of their own (#267).
 
 ### Play order (#138)
 

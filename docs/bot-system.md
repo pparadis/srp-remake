@@ -38,7 +38,7 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 | balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 0     | 0     | 0 / 0                            | the pre-personality Normal bot                                 |
 | Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-7 on medium), risks tire        |
 | Steady               | 1          | 48          | 1         | -3         | 0        | 0     | 0     | 0 / 0                            | even spend, inner lane, few lane changes                       |
-| Racer                | 1          | 2           | 0.7       | +2         | 30       | 10    | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
+| Racer                | 1          | 2           | 0.7       | +2         | 30       | 7     | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
 | Defender             | 1          | 2           | 1.2       | -8         | 0        | 0     | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
 | Strategist (pit)     | 1          | 2           | 0.8       | 0          | 0        | 0     | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
 | Adaptive (Hard only) | 1          | 0           | 0.9       | 0          | 0        | 0     | 0     | 0 / 0                            | Hard's own taste, see below                                    |
@@ -47,14 +47,10 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
   share of the cycle budget shrinks (a cell of progress is 10 points, so 48 forces an even spend and 0 front-loads).
 - `innerLane` is the share of `LANE_SPAN` (12 points) the driver sees between the inner and the outer lane (linear):
   the inner lane has 28 cells a lap against 30 and 32, so every move is worth a little more per lane inward.
-  The lanes carry their own tire price (#268), which the score already counts through `resourceWeights`, so this
-  flat term is only the geometry (it was 60 before): a car with tires to spare stays inside, a
-  car short of them drifts outside until it can finish. The plan (`wearPerCell`) counts the middle lane's tire per cell
-  of progress and fuel at 1; `ResourceRules.laneWear` carries the table. Measured at 12 seeds on `oval16_3lanes`
-  before and after the lane trade-off: lane use 76/21/3 to 53/33/15, overtakes 9.3 to 12.2, race length 203 to 198 turns, the order Hard <
-  Normal < Easy < Autopilot holds. Tows fall from 55% of moves to 38% (cars spread over more lanes) and slingshots from 21 to
-  14 a race. A larger `LANE_SPAN` brings the tows back (18-24, 4 seeds: 46-47%) but empties lane 3 (8-11%) and
-  shrinks Hard's lead over Normal to nothing.
+  What a move wears is priced apart, through `resourceWeights`. The plan (`wearPerCell`) takes the lap average of the
+  middle lane (`ResourceRules.laneWear`), and `tireStretch` how much of it lies in the stretch still to drive: a car that
+  stops before a bend has not saved anything. A lap costs almost the same tire in every lane (#297), so cars stay inside:
+  over 5 laps with 11 Normal bots, lane 1 gets 71% of the moves on the small oval and lane 3 5%.
 - `overtake` is points per car passed by the move, `queue` the penalty for ending 1-2 cells behind a car in the
   same lane (same-lane moves cannot pass it), `block` the bonus (scaled by closeness, within 6 cells) for ending in the
   lane of a rival behind.
@@ -67,7 +63,7 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
 | Easy      | follows its style sloppily: 30 % of decisions ignore it, `EASY_NOISE` (25 points = 2.5 cells) seeded noise on every score, picks the 1st/2nd/3rd best 50/30/20 % | high                 |
 | Normal    | follows its style consistently                                                                                                                                   | none                 |
-| Hard      | its own `adaptive` style + the lookahead + reads the field (`HARD_ADAPT`: overtake 14, queue 8, inner lane +0.3)                                                 | none                 |
+| Hard      | its own `adaptive` style + the lookahead + reads the field (`HARD_ADAPT`: overtake 14, inner lane +0.3)                                                          | none                 |
 | Autopilot | none (the AFK policy, unchanged)                                                                                                                                 | median-distance move |
 
 Hard does not use its seed style: with a seeded quirky style Hard lost its edge over Normal (the quirks cost it what
@@ -100,12 +96,12 @@ One level applies to every bot in a race: lobby/solo setting `botLevel` (`easy |
 stamped on each bot car as `Car.botLevel` by `createRace`. Humans have none. Timeouts and the host's force-skip
 pass `"autopilot"` explicitly.
 
-| Level     | What it does                                                                                                                                                                                                                                                                                                                                               |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Autopilot | AFK stand-in: the non-pit target closest to the median distance, current lane preferred, never pits. Deliberately mediocre; the weakest rung of the benchmark.                                                                                                                                                                                             |
-| Easy      | The base score below plus its style's lane/passing taste (30 % of decisions ignore it) and seeded noise: picks the best, 2nd or 3rd target (50/30/20 %) using a PRNG (FNV-1a + mulberry32) seeded by the race seed, car id, position, lap, move cycle and resources, so it is deterministic. Wants a pit box only at 10 % (threshold 10), keeps its setup. |
-| Normal    | The base score, but progress is the `forwardIndex` gain (outer lanes have cells that share an index, so cells walked over-count), plus the plan below and its personality.                                                                                                                                                                                 |
-| Hard      | One round of lookahead with an opponent model on top of Normal, below.                                                                                                                                                                                                                                                                                     |
+| Level     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Autopilot | AFK stand-in: the non-pit target closest to the median distance, current lane preferred, never pits. Deliberately mediocre; the weakest rung of the benchmark.                                                                                                                                                                                                                                                                                                     |
+| Easy      | The base score below plus its style's lane/passing taste (30 % of decisions ignore it) and seeded noise: picks the best, 2nd or 3rd target (50/30/20 %) using a PRNG (FNV-1a + mulberry32) seeded by the race seed, car id, position, lap, move cycle and resources, so it is deterministic. Is set up on the grid like the others and saves fuel and tires to the flag, but plans no stop: wants a pit box only at 10 % (threshold 10) and keeps its setup there. |
+| Normal    | The base score, but progress is the `forwardIndex` gain (outer lanes have cells that share an index, so cells walked over-count), plus the plan below and its personality.                                                                                                                                                                                                                                                                                         |
+| Hard      | One round of lookahead with an opponent model on top of Normal, below.                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Normal: budget, wear and pit plan (`bot_plan.ts`, `evaluateNormalTargets`)
 
@@ -145,13 +141,22 @@ pass `"autopilot"` explicitly.
   Measured before that, over 12 laps (4 cars, 6 seeds, every rotation), before and after, passes missed per Normal car: 1.50 to
   0.08 on `oval16_3lanes`, 0.63 to 0.08 on `oval32_3lanes`; every Hard and Normal car now stops. What is left is
   traffic at the entry (12 cars: 0.3 to 0.7 a car). Easy still plans no stop.
+- **The queue at the entry** (#297): one car a round goes in, and cars on the same tires want the same pass. Three things:
+  - `stopIsDue(..., early)` also accepts the pass before the last one, when `projectedMoves` says a stop now is no slower
+    than a stop a lap later plus the queue there (half the field, in turns). An early stop is only taken when the car lands
+    on the feeder anyway: no drifting in for it.
+  - With a stop due, a move that ends with fewer cells to the entry than cars ahead (and two a lane still to cross) costs
+    `queuePenalty` a cell: a car in a queue has to drive at least a cell a turn and would be pushed past.
+  - With a stop due, a move that empties the tires or the tank pays for the crawl after it, unless it ends at the entry.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
-  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns; 6 to 8 give the same results, 5 is worse at 20 laps) and takes the fastest. On
-  the small oval, up to 20 laps, it picks soft and High wing for most lengths, medium and High at 8, 14 and 15 laps,
-  soft and Medium at 9 and 10, and the plain medium pair at 1 and 3. It never picks hard or Low.
-  Normal and Hard set up on the grid in `createRace` (the setup cannot change after the first move) and service with
-  the same choice at a stop; Easy keeps the setup it is dealt (also at a stop). The model is
+  it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns; 6 to 8 give the same results, 5 is worse at 20 laps) and takes the fastest;
+  the last move counts for the part it needs, so that a lighter tank that saves half a move is not a tie. On
+  the small oval it picks soft tires up to 4 laps, medium at 5 and 6, hard at 7 and 8, and in longer races, with a stop,
+  any of the three. The fuel follows the distance (40 for 3 laps, 55 for 5, 75 for 8). Low wing: 2 laps on the small oval,
+  1 on the big one.
+  Every level is set up on the grid in `createRace` (the setup cannot change after the first move). Normal and Hard service
+  with the same choice at a stop, Easy keeps its setup there. The model is
   a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
 - **Final lap**: never enters the pit lane. A pit-lane crossing could now finish the race, but the lane is slow
   and the lap is not lost either way, so the rule is kept.
@@ -259,7 +264,24 @@ begun on an empty tank or tires, and the lanes used. Line-up entries `scripted` 
 (inner lane, 9-8-8-8-7, resp. the biggest move; they work their way in from the outer lane); `--strategist` plays it
 from every grid slot against 3 bots.
 
-Numbers from this version (commands above; all deterministic):
+#### Before and after wear per cell and bends (#297)
+
+48 seeds of 11 Normal bots, and 24 seeds of the four levels in every rotation. Laps 5 / 8 / 12, `main` first:
+
+|                                 | Small oval                               | Big oval                                  |
+| ------------------------------- | ---------------------------------------- | ----------------------------------------- |
+| Passes missed with a stop due   | 0 / 0 / 0.58 to 0 / 0 / 0.26             | 0 / 0.77 / 0.38 to 0 / 0.22 / 0.24        |
+| Cars that ran dry, %            | 0 / 12 / 32 to 0 / 1 / 17                | 0 / 31 / 37 to 0 / 7 / 7                  |
+| Turns to finish                 | 18.1 / 33.0 / 51.2 to 19.4 / 33.4 / 53.6 | 35.4 / 63.0 / 93.1 to 40.7 / 65.7 / 100.7 |
+| Moves started in a tow, %       | 48 / 42 / 39 to 60 / 54 / 49             | 47 / 38 / 33 to 59 / 46 / 38              |
+| Overtakes a race                | 74 / 133 / 225 to 71 / 99 / 199          | 173 / 338 / 364 to 226 / 290 / 364        |
+| Average place of Hard (mixed)   | 1.35 / 1.55 / 1.40 to 1.32 / 1.39 / 1.39 | 1.51 / 1.10 / 1.28 to 1.32 / 1.38 / 1.29  |
+| Average place of Normal (mixed) | 1.65 / 1.45 / 1.60 to 1.69 / 1.61 / 1.61 | 1.49 / 1.90 / 1.72 to 1.68 / 1.62 / 1.71  |
+
+Five Normal bots with one style each (600 races, 3 / 5 / 8 / 12 laps): best to worst average place is 0.80 apart on the small
+oval and 1.07 on the big one (0.43 and 0.94 before), and no style wins more than 30% (34% before).
+
+The numbers below are from before that.
 
 | Run                                                             | Policy    | Win rate       | Avg finish | Avg moves | ms / decision |
 | --------------------------------------------------------------- | --------- | -------------- | ---------- | --------- | ------------- |
@@ -341,7 +363,7 @@ pass); there is no separate "tuck in" term yet. `wearPerCell` and `bestSetup` do
 `tools/bot_bench.ts` prints **overtakes per race** (position swaps in the standings) to watch for trains.
 
 Since #98 the tow is judged at the END of a move (see `docs/movement-spec.md`), so bots get it constantly without
-trying: about 38% of their moves start in the tow over 5 laps (55 to 60% before the lane trade-off, #268), and a conga line of bots runs with `draftTurns` in
+trying: about 60% of their moves start in the tow over 5 laps with 11 cars, and a conga line of bots runs with `draftTurns` in
 the teens. With `--laps 5,8,12 --seeds 4`:
 
 |                              | start-of-turn rule (it never fired) | end-of-move rule (#98) |
@@ -357,7 +379,7 @@ medium now wins a race length too).
 ## The pace plan and the setup search (#148)
 
 The bots play the resource model of `docs/movement-spec.md`, "Resources" (`resourcesOf(state, trackIndex)`). The bands, the
-sweep and the personality numbers in this section were measured before the lane trade-off (#268) unless they say so.
+personality numbers in this section were measured before #297 unless they say so.
 
 - **Pace plan** (`sustainablePace` in `bot_plan.ts`): the largest move size (7, 8 or 9) a car can keep to the flag, or to
   its planned stop, with the tire and fuel it has (`sustainableSize`, with `PACE_MARGIN` 1.02 kept in hand). Normal
@@ -369,13 +391,13 @@ sweep and the personality numbers in this section were measured before the lane 
   (`pitService`: a stop tops up to the load, no further). A tie goes to the lightest tank. `stopIsDue` and Hard use
   `pitService` too instead of assuming a refill to 100. `strategy.ts` (`stintEstimate`, `pitAdvice`) is the same model.
 - **Bands** (`feature_reach.test.ts`, bot-only races): on 5 laps the median fuel at the flag is 15 or less and the
-  tire 30 or less; at least 15% of the moves are 7 or less (crawls left out); soft cars play 9s; a car runs dry in some
-  races and in fewer than half; no stop at 6 laps or fewer, at least one at 8 or more. Measured at 5 laps: fuel 7.8,
-  tire 5.4, 24% of moves 7 or less, soft 9s 37% of soft moves, 8 of 32 cars crawled, stops 0.0 a race; at 12 laps
-  3.0 stops a race.
-- **Setup sweep** (`--setups`, a lone car so a tow or a block does not decide it): every compound was the
-  fastest at some race length (no longer so for hard, see the known gaps) and no setup is fastest at every one. With
-  tire lives of 1.4 / 1.0 / 0.95 (`COMPOUND_TABLE`) it was, before the lane trade-off: soft/high wins 3-7 laps, medium/high 8-9 and 13, medium/medium 10-11, hard/high 8 and 14. Medium's tire life was 1.1 first, equal to `FUEL_MARGIN`: tires and fuel ran out together, so hard never won.
+  tire 30 or less; at least 15% of the moves are 7 or less (crawls left out); soft cars play 9s in a 3-lap sprint; a car
+  runs dry in some 12-lap races and in fewer than half; no stop at 6 laps or fewer, at least one at 12. Measured since #297
+  at 5 laps: fuel 5.4, tire 18.1, 31% of moves 7 or less, no car crawled; over 3 laps soft 9s are 51% of soft moves; at 12
+  laps 3.0 stops a race and 4 of 16 cars crawled.
+- **Setup sweep** (`bot_levels.test.ts`, a lone car so a tow or a block does not decide it): every compound is the
+  fastest at some race length and no setup is fastest at every one. `--setups` against three Normal bots (2 seeds): soft wins
+  3 laps, medium 5, 6, 9, 11 and 12, hard 7, 8, 10, 13 and 14.
 - **Levels** (4 races x 3 lengths x 8 seeds): Hard < Normal < Easy < Autopilot holds; Hard's edge over Normal is
   small, 0.02-0.08 places (adaptive inner lane 0.9). Do not tune a personality to help one level without
   re-running the ordering: pulling Racer's `queue` in from 10 to 4 improved Racer and with it Normal,
@@ -384,13 +406,12 @@ sweep and the personality numbers in this section were measured before the lane 
   before the resource model (about 0.2): the best (Pusher, 2.75) and the worst (Racer, 3.50) are 0.75 places apart,
   because Racer avoids queueing behind a car and so gives up the tow's saving. The test bound is 0.9, and the
   win-rate cap 35% (30.5% measured).
-- **Known gaps** (#311, to tune in #297; each is an `it.fails` test named `KNOWN GAP`, which goes red when it closes),
-  on `oval16_3lanes`, the numbers before the lane trade-off in brackets. A lone car is not fastest on hard tires at any length up to 14 laps: at 8 laps 32.00
-  turns against 31.75 on medium (32.00 against 32.25). From 3 to 20 laps hard wins only at 15 (63.29 against 65.00; before, at 8 and
-  15); with 4 cars hard wins at 8. The scripted strategist wins 1 of 48 5-lap
-  races and finishes 3.19 on average (5 of 48, 2.92). From last on the grid it is second in 10 of 13 3-lap races (0 of 13);
-  pole still always wins. The Defender alone on the track never leaves lane 3 (in lane 1 after 2 moves); in a field it
-  plays 53% of its moves inside and 25% outside (98% and 0%). The bots' setup search picks the low wing at no length from
-  1 to 50 laps, on either oval.
-- **Known, left open:** Low wing still wins by 0.2 moves at one length (it is not asserted); no stop at 8 laps (medium/high
-  at 7s beats a stop); `--setups` against three Normal bots (not the lone-car gate) is noisy at 8 laps.
+- **Known gap** (#311, an `it.fails` test named `KNOWN GAP`, which goes red when it closes), on `oval16_3lanes`: the
+  Defender alone on the track never leaves lane 3. The other five closed with #297: every compound is the fastest at some
+  length for a lone car, the setup search picks the low wing, and the scripted strategist wins some 5-lap races, places better
+  than third there and is not second from last on the grid over 3 laps.
+- **The scripted strategist since #297** (medium tires as dealt, 240 seeds): over 3 laps it places 3.43 and wins 6 of 46
+  from pole, because the bots start on softs; over 5 laps 2.13, and it wins 46 of 46 from pole. It never stops, so over 8
+  laps it is last.
+- **Known, left open:** no stop at 8 laps on the small oval (hard tires last); `--setups` against three Normal bots (not the
+  lone-car gate) is noisy.

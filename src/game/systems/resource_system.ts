@@ -5,37 +5,20 @@ import {
   COMPOUNDS,
   FUEL_LOAD_MIN,
   FUEL_LOAD_STEP,
-  FUEL_MARGIN,
+  FUEL_PER_CELL,
   HEAVY_FUEL,
   MOVE_BUDGET,
   MOVE_CYCLE,
   MOVE_FACTOR,
   NORMAL_MOVE_POINTS,
   SETUP_LIMITS,
-  STINT_LAPS,
   WING_EFFECTS,
-  WING_LEVELS,
-  type Compound
+  WING_LEVELS
 } from '../constants';
 import type { RaceScale, ResourceRules } from '../rules/resource_rules';
 import type { CarSetup } from '../types/car';
-import { laneWearPerProgress, type LaneWear } from './lane_trade_off';
+import { laneWearPerProgress, type LaneWear } from './bend_wear';
 import type { TrackIndex } from './track_index';
-
-/** Cells one tank and one tire set are sized for: a stint of at most STINT_LAPS laps. */
-export function capacityCells(race: RaceScale): number {
-  return Math.min(race.raceLaps, STINT_LAPS) * race.spineLen;
-}
-
-/** Fuel per cell at the normal pace: a full tank covers FUEL_MARGIN times the stint. */
-export function fuelPerCell(race: RaceScale): number {
-  return 100 / (capacityCells(race) * FUEL_MARGIN);
-}
-
-/** Tire wear per cell at the normal pace: a set lasts `tireLife` stints. */
-export function tirePerCell(race: RaceScale, compound: Compound): number {
-  return 100 / (capacityCells(race) * COMPOUND_TABLE[compound].tireLife);
-}
 
 /** The wear multipliers of a move that spends `points` move points. */
 export function moveFactor(points: number): { fuel: number; tire: number } {
@@ -54,7 +37,7 @@ export function fuelLoadOf(setup: Pick<CarSetup, 'fuelLoad'>): number {
 
 /** The fuel a race of 8s needs, rounded up to a grid step and kept inside what the grid allows. */
 export function recommendedFuel(race: RaceScale): number {
-  const need = race.raceLaps * race.spineLen * fuelPerCell(race);
+  const need = race.raceLaps * race.spineLen * FUEL_PER_CELL;
   const stepped = Math.ceil(need / FUEL_LOAD_STEP) * FUEL_LOAD_STEP;
   return Math.max(FUEL_LOAD_MIN, Math.min(100, stepped));
 }
@@ -74,20 +57,17 @@ function isValidFuelLoad(fuelLoad: number | undefined): boolean {
   );
 }
 
-// One rules object per race length and track, so a caller can key a cache on it (the bots' setup search does).
-const rulesByRace = new Map<string, ResourceRules>();
+// One rules object per track and race length, so a caller can key a cache on it (the bots' setup search does).
+const rulesByTrack = new WeakMap<TrackIndex, Map<number, ResourceRules>>();
 
-/** The tire, fuel and move-size rules of a race, sized to its length and its track's lanes. */
-export function resourcesOf(
-  state: { raceLaps: number },
-  trackIndex: Pick<TrackIndex, 'spineLen' | 'laneLength'>
-): ResourceRules {
-  const race = { raceLaps: state.raceLaps, spineLen: trackIndex.spineLen };
-  const key = `${race.raceLaps}x${race.spineLen}x${[...trackIndex.laneLength].join('x')}`;
-  let rules = rulesByRace.get(key);
+/** The tire, fuel and move-size rules of a race. The wear is the same at any length; only the fuel dealt depends on it. */
+export function resourcesOf(state: { raceLaps: number }, trackIndex: TrackIndex): ResourceRules {
+  let byLaps = rulesByTrack.get(trackIndex);
+  if (!byLaps) rulesByTrack.set(trackIndex, (byLaps = new Map()));
+  let rules = byLaps.get(state.raceLaps);
   if (!rules) {
-    rules = makeRules(race, laneWearPerProgress(trackIndex));
-    rulesByRace.set(key, rules);
+    const race = { raceLaps: state.raceLaps, spineLen: trackIndex.spineLen };
+    byLaps.set(state.raceLaps, (rules = makeRules(race, laneWearPerProgress(trackIndex))));
   }
   return rules;
 }
@@ -121,8 +101,8 @@ function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
     },
     wearRates(setup) {
       return {
-        tireRate: tirePerCell(race, setup.compound),
-        fuelRate: fuelPerCell(race),
+        tireRate: COMPOUND_TABLE[setup.compound].tirePerCell,
+        fuelRate: FUEL_PER_CELL,
         setup
       };
     },

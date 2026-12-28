@@ -358,10 +358,10 @@ describe('decideBotAction', () => {
     // the compound, wing and fuel load are the best for what is left of the 5 laps
     expect(decision.action).toMatchObject({
       type: 'pit',
-      setup: { compound: 'soft', wing: 'high', fuelLoad: 85 }
+      setup: { compound: 'medium', wing: 'high', fuelLoad: 55 }
     });
     expect(applyAction(ctx, state, decision.action).ok).toBe(true);
-    expect(car).toMatchObject({ tire: 100, fuel: 85, state: 'PITTING', pitServiced: true });
+    expect(car).toMatchObject({ tire: 100, fuel: 55, state: 'PITTING', pitServiced: true });
   });
 
   it('Easy pits at 10 and keeps its own setup', () => {
@@ -658,6 +658,7 @@ describe('squeeze: pushing past the car ahead (#331) [squeeze]', () => {
     // alone in front of it, car 2: 8 cells further without a push, 9 with one
     const state = placed(['Z03_L3_00', 'Z05_L3_00'], 9, 'normal');
     getActiveCar(state).lapCount = 4;
+    getActiveCar(state).setup.compound = 'soft'; // the one that can go 9
     const { action, targets } = decideBotAction(ctx, state);
     expect(targets.get('Z12_L3_00')).toMatchObject({ squeezePassed: 1, distance: 9 });
     expect(action).toEqual({ type: 'move', targetCellId: 'Z11_L3_00' });
@@ -790,7 +791,7 @@ describe('grid setup and the wing [grid-setup]', () => {
     expect(getActiveCar(state).setup.wing).toBe('medium');
   });
 
-  it('gives every non-Easy bot a setup for the distance on the grid, and Easy keeps the default', () => {
+  it('gives every bot a setup for the distance on the grid, and a human the default one', () => {
     const state = createRace(
       ctx,
       [
@@ -801,22 +802,10 @@ describe('grid setup and the wing [grid-setup]', () => {
       3,
       0
     );
-    // the bot is dealt the fuel a 3-lap race needs; Easy and the human keep the dealt load
-    expect(state.cars[0]!.setup).toMatchObject({
-      compound: 'medium',
-      wing: 'medium',
-      fuelLoad: 90
-    });
-    expect(state.cars[1]!.setup).toMatchObject({
-      compound: 'medium',
-      wing: 'medium',
-      fuelLoad: 95
-    });
-    expect(state.cars[2]!.setup).toMatchObject({
-      compound: 'medium',
-      wing: 'medium',
-      fuelLoad: 95
-    });
+    const sprint = { compound: 'soft', wing: 'medium', fuelLoad: 40 };
+    expect(state.cars[0]!.setup).toMatchObject(sprint);
+    expect(state.cars[1]!.setup).toMatchObject(sprint);
+    expect(state.cars[2]!.setup).toMatchObject({ ...sprint, compound: 'medium' });
   });
 });
 
@@ -1007,18 +996,20 @@ describe('the leader plays first each round (#138) [leader-first]', () => {
   });
 });
 
-describe('lanes as a trade-off (#268) [lane-trade-off]', () => {
+describe('bends wear the tires (#297) [bend-wear]', () => {
   const offered = () => {
     const state = createRace(ctx, [{ isBot: false, ownerId: 'P1' }], 5);
     const car = getActiveCar(state);
+    car.cellId = 'Z06_L2_00'; // the next cells are the first bend
     return { state, car, targets: computeTargets(ctx, state, car) };
   };
   const inLane = (targets: ReturnType<typeof computeTargets>, lane: number) =>
     [...targets].filter(([id]) => ctx.cellMap.get(id)!.laneIndex === lane);
 
-  it('wears the tires less in lane 2 than in lane 1 over the same cells', () => {
+  it('wears the tires less in the wider lane over the same cells of a bend', () => {
     const { targets } = offered();
     const tire = (lane: number) => inLane(targets, lane).find(([, t]) => t.distance === 5)![1];
+    expect(tire(3).tireCost).toBeLessThan(tire(2).tireCost);
     expect(tire(2).tireCost).toBeLessThan(tire(1).tireCost);
   });
 

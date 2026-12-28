@@ -46,9 +46,9 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`fuel-load`](#fuel-load)                       | Start with 40 to 100% fuel; a stop fills up to that load.                                 |
 | [`heavy-tank`](#heavy-tank)                     | Above 70% fuel you have one point less to spend.                                          |
 | [`wing`](#wing)                                 | A low wing gives a point and wears more, a high wing the opposite.                        |
-| [`race-sized-wear`](#race-sized-wear)           | Tires and fuel are sized to the race, up to 6 laps.                                       |
+| [`wear-per-cell`](#wear-per-cell)               | A cell costs the same tires and fuel on every track, at every race length.                |
 | [`wear-by-move-size`](#wear-by-move-size)       | Small moves wear less per cell, big ones more.                                            |
-| [`lane-trade-off`](#lane-trade-off)             | The inside lane is short and hard on tires, the outside long and easy.                    |
+| [`bend-wear`](#bend-wear)                       | Bends wear the tires, the tighter the more.                                               |
 | [`worn-out`](#worn-out)                         | With no tires or no fuel left you move at most 4 points.                                  |
 
 ## How to read an entry
@@ -105,7 +105,8 @@ against the code.
 
 - You may go to a free cell when a route over free cells leads there and its price fits your cap and what is left of
   your [budget](#move-budget).
-- When several routes lead there, you pay the cheapest one, and wear tires and fuel for the cells it drives.
+- When several routes lead there, you pay the cheapest one, and wear tires and fuel for the cells it drives. At the same
+  price it is the one that wears the tires least.
 - There is no limit on the number of cars passed. The route may use any lane, even two lanes away.
 - You never drive through a car, except in a [squeeze](#squeeze).
 - Example: one car is just ahead, in your lane. You can reach the cells beyond it by going out and back, for 2 points
@@ -179,8 +180,7 @@ the board changes, so run the bot benchmark.
 **Why.** Crossing the whole track takes two moves, so the lane you are in matters. The pit entry shows it: from the
 outside you must plan the way in. Older than the issue list.
 
-**Works with.** [`route-search`](#route-search), [`squeeze`](#squeeze) (stays in its lane), [`pit-entry`](#pit-entry),
-[`lane-trade-off`](#lane-trade-off).
+**Works with.** [`route-search`](#route-search), [`squeeze`](#squeeze) (stays in its lane), [`pit-entry`](#pit-entry).
 
 **In the code.** The lane check in `computeValidTargets` (`movement_system.ts`). Bots: a car
 due a stop starts moving inward early (`evaluateNormalTargets`, `bot_system.ts`). HUD: nothing of its own.
@@ -393,7 +393,7 @@ every car has moved on: judged at the start, it never happened in a real race. #
 
 **Works with.** [`slingshot`](#slingshot), [`squeeze`](#squeeze) (right behind a car is where you can push),
 [`wear-by-move-size`](#wear-by-move-size) and
-[`lane-trade-off`](#lane-trade-off) (the savings multiply), [`leader-first`](#leader-first) (the car ahead has already
+[`bend-wear`](#bend-wear) (the savings multiply), [`leader-first`](#leader-first) (the car ahead has already
 played).
 
 **In the code.** `draftAhead` (`draft_system.ts`), the count `Car.draftTurns` set in `applyAction` (`race_engine.ts`),
@@ -404,8 +404,8 @@ look for a tow. HUD: chip, streaks and rings, see
 **Tests.** `draft_system.test.ts` (who counts as ahead), `movement_system.test.ts` (the savings), `race_engine.test.ts`
 (the count), `feature_reach.test.ts` (10 to 95% of moves start in a tow).
 
-**Gaps and plans.** Since [`lane-trade-off`](#lane-trade-off) the field spreads over more lanes and tows are rarer: in
-5-lap bot races on the small oval, 38% of moves start in a tow, 55% before. #297 looks at it.
+**Gaps and plans.** None known. In 5-lap races of 11 bots on the small oval 60% of moves start in a tow; it was 48% while the
+lanes had a tire factor each (#297).
 
 **When you change it.** Read the tow share that `feature_reach.test.ts` prints, on both ovals. Look at the `drafting`
 diagram.
@@ -428,9 +428,8 @@ a double one when you could not reach the cell without it.
 
 **Why.** Following closely should pay off with a chance to pass. #55
 
-**Works with.** [`drafting`](#drafting), [`lane-change-price`](#lane-change-price),
-[`lane-trade-off`](#lane-trade-off) (a free change to the outside gets its easy tire wear for nothing). Never in a
-[`squeeze`](#squeeze): it changes no lane.
+**Works with.** [`drafting`](#drafting), [`lane-change-price`](#lane-change-price). Never in a [`squeeze`](#squeeze): it
+changes no lane.
 
 **In the code.** The `slingshot` part of `computeValidTargets` (`movement_system.ts`), `DRAFT_SLINGSHOT_TURNS`
 (`constants.ts`), the counter `Car.slingshots` (`race_engine.ts`). Bots: a cheaper pass, nothing more. HUD:
@@ -473,8 +472,7 @@ end of a move, so you plan your way in. The card says "Pit this lap", then "Pit 
 the whole pit lane in one move, to get past traffic. #329
 
 **Works with.** [`one-lane-a-move`](#one-lane-a-move), [`squeeze`](#squeeze) (offered next to it),
-[`skip-only-when-stuck`](#skip-only-when-stuck), [`lane-trade-off`](#lane-trade-off) (it draws cars away from the
-entry).
+[`skip-only-when-stuck`](#skip-only-when-stuck).
 
 **In the code.** `routeGraphOf` and `searchRoutes` for the way in, `computeValidTargets` for the distance
 (`movement_system.ts`). Bots: `stopIsDue` (`bot_plan.ts`) and the steering in `evaluateNormalTargets`
@@ -640,7 +638,7 @@ turn.
 
 **Why.** Fresh tires must cost time, so that stopping is a choice. #148 (what a stop fills), older for the rest.
 
-**Works with.** [`pit-lane`](#pit-lane), [`no-second-stop`](#no-second-stop), [`race-sized-wear`](#race-sized-wear) (it
+**Works with.** [`pit-lane`](#pit-lane), [`no-second-stop`](#no-second-stop), [`wear-per-cell`](#wear-per-cell) (it
 decides whether a race needs one), [`leader-first`](#leader-first) (the turn is lost, the place in the order is not).
 
 **In the code.** `applyPitStop` and `advancePitPenalty` (`pit_system.ts`), `pitService` (`resource_system.ts`), the
@@ -693,7 +691,8 @@ cleared by `applyMove` (`move_commit_system.ts`). Bots: no second stop is planne
 **Why.** 50 laps and 2000 turns keep a race and its record at a reasonable size (#211). The 11 cars are older than the
 issue list.
 
-**Works with.** [`race-sized-wear`](#race-sized-wear) follows the laps, [`seeded-grid`](#seeded-grid) the cars.
+**Works with.** [`grid-setup`](#grid-setup) (the fuel you are dealt) follows the laps, [`seeded-grid`](#seeded-grid) the
+cars.
 
 **In the code.** `MAX_CARS` and `MAX_RACE_LAPS` (`limits.ts`), `TRACK_CHOICES` (`track_ids.ts`), `createRace` (`race_engine.ts`). The
 lobby's selects in `index.html` list the numbers of cars by hand. Bots: Hard gets slower
@@ -910,8 +909,7 @@ and host), `force_skip.contract.test.ts`.
 
 - Free, and not a turn. You may change it as often as you like until your first turn is played, a skip included. After
   that, only a [stop](#pit-stop) changes it.
-- If you change nothing you have medium tires, a medium wing and the recommended fuel: 95 for races up to 6 laps, 100 for
-  longer ones.
+- If you change nothing you have medium tires, a medium wing and the [recommended fuel](#fuel-load) for this race.
 - Tire pressures still exist in the data (15 to 35), but do nothing, and no menu shows them.
 
 **Why.** Tires and fuel should be a decision before the race, at every race length. #48, #148. Pressures had one best
@@ -921,8 +919,8 @@ value, so they were not a choice. #163
 timer keeps running).
 
 **In the code.** The `setup` action in `applyAction` and `Car.setupLocked` (`race_engine.ts`); `isValidSetup`,
-`defaultSetup` and `gridSetup` (`resource_system.ts`). Bots: Normal and Hard are set up in `createRace` with `bestSetup`
-(`bot_plan.ts`), Easy keeps the default. HUD: `SetupPanel` (`setup_panel.ts`), see
+`defaultSetup` and `gridSetup` (`resource_system.ts`). Bots: every level is set up in `createRace` with `bestSetup`
+(`bot_plan.ts`). HUD: `SetupPanel` (`setup_panel.ts`), see
 [Car setup](strategy-and-feel.md#car-setup-compound-fuel-load-wing-148). Server: same rule, and the turn stays with the player.
 
 **Tests.** `race_engine.test.ts` (free, repeatable, refused after the first move), `car_resources.test.ts` (the default
@@ -940,47 +938,49 @@ new rules id, because stored races are replayed from it.
 
 **The rule.**
 
-| Tires  | Cap per move | Budget for 5 turns | Life of a set, in [stints](#race-sized-wear) |
-| ------ | ------------ | ------------------ | -------------------------------------------- |
-| Hard   | 8            | 36                 | 1.4                                          |
-| Medium | 8            | 39                 | 1.0                                          |
-| Soft   | 9            | 42                 | 0.95                                         |
+| Tires  | Cap per move | Budget for 5 turns | [Wear a cell](#wear-per-cell) | Laps on a set, small / big oval |
+| ------ | ------------ | ------------------ | ----------------------------- | ------------------------------- |
+| Hard   | 8            | 36                 | 0.3%                          | 6.3 / 4.8                       |
+| Medium | 8            | 39                 | 0.4%                          | 4.7 / 3.6                       |
+| Soft   | 9            | 42                 | 0.5%                          | 3.8 / 2.9                       |
 
-- The budget is for a medium wing and a tank that is not heavy. The life is for moves of 8 points, with lane factor 1.
+- The budget is for a medium wing and a tank that is not heavy. The wear is on a straight, for moves of 8 points; the laps
+  are in lane 1 with a medium wing, [bends](#bend-wear) included.
 - Tires change nothing about fuel.
 - A stop may fit any of the three, the same one too. No race makes you use two kinds.
 
 **Why.** Each compound should be the right one at some race length. #148
 
 **Works with.** [`move-budget`](#move-budget), [`wing`](#wing), [`wear-by-move-size`](#wear-by-move-size) (only soft can
-play 9), [`race-sized-wear`](#race-sized-wear), [`worn-out`](#worn-out).
+play 9), [`wear-per-cell`](#wear-per-cell), [`worn-out`](#worn-out).
 
-**In the code.** `COMPOUND_TABLE` (`constants.ts`), `moveCap`, `cycleBudget` and `tirePerCell` (`resource_system.ts`).
+**In the code.** `COMPOUND_TABLE` (`constants.ts`), `moveCap`, `cycleBudget` and `wearRates` (`resource_system.ts`).
 Bots: `bestSetup` (`bot_plan.ts`) plays out every tire, wing and fuel load on paper and takes the fastest. HUD: the chip,
 "Max 8 a move", one stint line for each compound in the panels.
 
-**Tests.** `car_resources.test.ts`: caps and budgets.
+**Tests.** `car_resources.test.ts`: caps and budgets. `bot_levels.test.ts`: each compound is the fastest at some race length
+for a car alone.
 
-**Gaps and plans.** A known gap (#297, `bot_levels.test.ts`): every compound should be the fastest at some race length for
-a car alone, but hard is not, up to 14 laps.
+**Gaps and plans.** None known.
 
 **When you change it.** Run the setup sweep, `npx tsx tools/bot_bench.ts --setups`: no setup may win at every length.
 
 ### `fuel-load`
 
 **You see.** You choose how much fuel to start with. The panel says how far it goes and how long the car is heavy:
-"5.2 laps at 8s · heavy 1.4 laps".
+"8.0 laps at 8s · heavy 1.8 laps".
 
 **The rule.**
 
 - 40 to 100, in steps of 5. On the grid the tank holds exactly that.
 - At a [stop](#pit-stop) the tank is filled **up to** the load. If more is left, nothing is taken out.
-- The recommended load is what moves of 8 need for the whole race, rounded up to 5: 95 up to 6 laps, 100 above.
+- The recommended load is what moves of 8 need for the whole race, rounded up to 5. On the small oval 40 up to 3
+  laps, 60 for 5, 90 for 8 and 100 from 9; on the big one 40 for 1 lap, 70 for 3 and 100 from 5.
 - Example: you arrive with 30 and choose 60, you leave with 60. You arrive with 70 and choose 60, you leave with 70.
 
 **Why.** Less fuel makes the car quicker at the start, but it cannot afford big moves later. #148
 
-**Works with.** [`heavy-tank`](#heavy-tank), [`race-sized-wear`](#race-sized-wear), [`pit-stop`](#pit-stop),
+**Works with.** [`heavy-tank`](#heavy-tank), [`wear-per-cell`](#wear-per-cell), [`pit-stop`](#pit-stop),
 [`worn-out`](#worn-out).
 
 **In the code.** `CarSetup.fuelLoad`, `recommendedFuel`, `gridSetup` and `pitService` (`resource_system.ts`),
@@ -1002,7 +1002,7 @@ the same constants.
 
 - While the tank holds more than 70, the [budget](#move-budget) is 1 point lower. At exactly 70 it is not.
 - Checked every turn, so the point comes back in the middle of a cycle. Never more than 1 point.
-- Example: 5 laps on the small oval from 95 fuel, with moves of 8: heavy for about 38 cells, 1.4 laps.
+- Example: from 90 fuel, with moves of 8, the car is heavy for 50 cells: 1.8 laps of the small oval.
 
 **Why.** A full tank must have a price, or everyone would start full. #148
 
@@ -1016,7 +1016,8 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 
 **Gaps and plans.** None known.
 
-**When you change it.** The recommended load (95 or 100) is over the limit, so this touches every default car.
+**When you change it.** In a longer race the recommended load is over the limit (from 7 laps on the small oval, 4 on the big
+one), so this touches the default car there.
 
 ### `wing`
 
@@ -1035,46 +1036,46 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 
 **Why.** The wing was a pure penalty with one best value. Now it trades speed for wear. #48
 
-**Works with.** [`move-budget`](#move-budget), [`compounds`](#compounds), [`race-sized-wear`](#race-sized-wear).
+**Works with.** [`move-budget`](#move-budget), [`compounds`](#compounds), [`wear-per-cell`](#wear-per-cell).
 
 **In the code.** `WING_EFFECTS` (`constants.ts`), `setupFactors` (`movement_system.ts`), `cycleBudget`
 (`resource_system.ts`). Bots: part of `bestSetup`, which mostly picks high. HUD: the wing chip, "pace" in the panels.
 
 **Tests.** `movement_system.test.ts`: low wears more tire than medium, high less.
 
-**Gaps and plans.** The low wing is not worth it today: the bots' setup search (`bestSetup`) picks it at no race length
-from 1 to 50 laps, on either track. A known gap (#297, `bot_levels.test.ts`).
+**Gaps and plans.** The low wing is for sprints only: the bots' setup search (`bestSetup`) picks it for 2 laps on the small
+oval and 1 on the big one.
 
 **When you change it.** Run the setup sweep (see [`compounds`](#compounds)): it covers every tire and wing.
 
-### `race-sized-wear`
+### `wear-per-cell`
 
-**You see.** Tires and fuel are tight in a race of any length. Up to 6 laps you can get home without a stop. From about 8
-laps a stop starts to pay.
+**You see.** A cell costs the same tires and fuel on every track and in every race. A sprint can be driven flat out. From 5
+laps you have to save, and a long race needs a stop.
 
 **The rule.**
 
-- A **stint** is the race distance, but at most 6 laps, in lane 1 cells. Tires and tank are sized to one stint.
-- Tire per cell = 100 / (stint x [life of the compound](#compounds)). Fuel per cell = 100 / (stint x 1.1): a full tank
-  has 10% to spare.
-- What a move wears:
-  `cells x rate x size of the move x wing x lane x tow`, rounded to 0.1, for tire and fuel each. Fuel has no lane factor.
+- Fuel: 0.4% a cell, so a full tank is 250 cells.
+- Tire: 0.3, 0.4 or 0.5% a cell for [hard, medium or soft](#compounds), on a straight. A [bend](#bend-wear) costs more.
+- What a move wears, rounded to 0.1:
+  - fuel = `cells x 0.4 x size of the move x wing x tow`
+  - tire = `cells, each times its bend x tire rate x size of the move x wing x tow`
 - Neither goes below 0. You may play a move that empties one.
-- Example: 5 laps on the small oval is a stint of 140 cells. Medium tires lose 100 / 140 = 0.71 a cell, and fuel 0.65. A
-  move of 8 cells in the inside lane with a medium wing wears 8 x 0.71 x 1.05 = 6.0 tire and 5.2 fuel.
+- Example: 8 cells of a straight on medium tires, with a medium wing: 8 x 0.4 = 3.2 tire and 3.2 fuel.
 
-**Why.** In a 5-lap race nobody cared about tires or fuel. Now they matter at every length. #148
+**Why.** A real car does not know how long the race is, or which track it is on. Before, wear was sized to the race, so the
+same car wore its tires at another rate on another track. #297, #148
 
 **Works with.** The factors: [`wear-by-move-size`](#wear-by-move-size), [`wing`](#wing),
-[`lane-trade-off`](#lane-trade-off), [`drafting`](#drafting). The end of the road: [`worn-out`](#worn-out).
+[`bend-wear`](#bend-wear), [`drafting`](#drafting). The end of the road: [`worn-out`](#worn-out).
 
-**In the code.** `capacityCells`, `fuelPerCell`, `tirePerCell` and `roundWear` (`resource_system.ts`), multiplied in
-`computeCosts` (`movement_system.ts`); `STINT_LAPS` and `FUEL_MARGIN` (`constants.ts`). Everyone reads the rates through
+**In the code.** `FUEL_PER_CELL` and `COMPOUND_TABLE` (`constants.ts`), `wearRates` and `roundWear`
+(`resource_system.ts`), multiplied in `computeCosts` (`movement_system.ts`). Everyone reads the rates through
 `resourcesOf`, never from a constant. Bots: `projectShortfall` and `stopIsDue` (`bot_plan.ts`). HUD: `stintEstimate`
 (`strategy.ts`) and "Pit this lap".
 
-**Tests.** `resource_system.test.ts` (sizes and rates), `feature_reach.test.ts` (bots reach the flag of a 5-lap race with
-little left, and stop in 12 laps but not in 5 or 6).
+**Tests.** `resource_system.test.ts` (the same rates on both ovals and at every length), `feature_reach.test.ts` (bots
+reach the flag of a 5-lap race with little left, and stop in 12 laps but not in 5 or 6).
 
 **Gaps and plans.** None known. #283 would make worn tires slower before they are empty.
 
@@ -1101,7 +1102,7 @@ can keep up to the end.
 
 **Why.** The size of a move should be a decision about tires and fuel, not always the biggest one. #148
 
-**Works with.** [`compounds`](#compounds) (only soft reaches 9), [`race-sized-wear`](#race-sized-wear),
+**Works with.** [`compounds`](#compounds) (only soft reaches 9), [`wear-per-cell`](#wear-per-cell),
 [`slingshot`](#slingshot), [`squeeze`](#squeeze) (its cells count like any others).
 
 **In the code.** `MOVE_FACTOR` and `NORMAL_MOVE_POINTS` (`constants.ts`), `moveFactor` (`resource_system.ts`). Bots:
@@ -1114,45 +1115,47 @@ moves of 7 or less, and soft cars play 9s).
 
 **When you change it.** `SLOWEST_SIZE` (`bot_plan.ts`) is the 7 the bots save with. Look at the `move-size` diagram.
 
-### `lane-trade-off`
+### `bend-wear`
 
-**You see.** The inside is the short way, but wears the tires most. The outside is longer and easier on them. A target
-says "Inside lane: hard on tires (x1.05)" or "Outside lane: easy on tires (x0.81)", and the stint line shows both.
+**You see.** Bends eat tires, straights do not. The tighter the bend, the more. A target through a bend says how much:
+"uses 8.2 tire (5.0 from the bend), 3.2 fuel".
 
 **The rule.**
 
-- Tire wear per cell depends on the lane, fuel does not.
+- Tire wear of a cell is multiplied by `1 + (degrees / 20)²`. The degrees are how much the lane turns in that cell. Fuel has
+  no such factor.
+- Each cell the move drives over counts for itself, whichever lane it is in. The pit lane has no factor.
+- Two routes at the same price to the same cell: the one with less tire wear is taken.
+- What it gives on the two ovals, in medium tires for a lap of 8s:
 
-  | Track      | Lane 1 | Lane 2 | Lane 3 | A lap in lane 3 against lane 1       |
-  | ---------- | ------ | ------ | ------ | ------------------------------------ |
-  | Small oval | x1.05  | x0.92  | x0.81  | 11.4% less tire for 14.3% more cells |
-  | Big oval   | x1.05  | x0.98  | x0.92  | 5.7% less tire for 7.1% more cells   |
+  | Track      | Hardest cell, lane 1 / 2 / 3 | A lap in lane 1 / 2 / 3 |
+  | ---------- | ---------------------------- | ----------------------- |
+  | Small oval | x3.3 / x2.8 / x2.4           | 21.1 / 20.6 / 20.4%     |
+  | Big oval   | x1.6 / x1.5 / x1.5           | 27.6 / 28.0 / 28.5%     |
 
-- From the lane lengths of the track: with `extra` the share by which the lane is longer than lane 1, the factor is
-  1.05 x (1 - 0.8 x extra) / (1 + extra).
-- The lane where the move **ends** counts, for the whole move. The pit lane has no factor.
-- The outside burns more fuel per lap, because it has more cells.
+- So the outside saves next to nothing over a lap, and burns more fuel. It is there to pass and to use the slipstream.
+- Example: 8 cells from `Z06_L1_00`, through the first bend of the small oval, on medium tires: 8.2 tire, where a straight
+  costs 3.2.
 
-**Why.** The inside was best at everything, so three quarters of all moves ended there. #268
+**Why.** In a real car it is the bends that wear the tires. The formula reads the track, so a new track needs no numbers of
+its own. #297. It replaces a factor for each lane, #268.
 
-**Works with.** [`race-sized-wear`](#race-sized-wear), [`slingshot`](#slingshot), [`one-lane-a-move`](#one-lane-a-move),
-[`pit-entry`](#pit-entry) (a car saving tires outside is two lanes from the pits), [`drafting`](#drafting) (tows got
-rarer).
+**Works with.** [`wear-per-cell`](#wear-per-cell), [`route-search`](#route-search), [`drafting`](#drafting) (the savings
+multiply), [`squeeze`](#squeeze) (its cells count like any others).
 
-**In the code.** `laneTireFactors` and `laneWearPerProgress` (`lane_trade_off.ts`), `LANE_TIRE_INNER` and `LANE_PAYBACK`
-(`constants.ts`). [Why these values](movement-spec.md#lanes-as-a-trade-off-268). Bots: the plan counts the middle lane
-(`wearPerCell`, `bot_plan.ts`), and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is worth to them. HUD:
-`RaceSession.laneTireHud`, `stintEstimate`.
+**In the code.** `bendFactors` and `laneWearPerProgress` (`bend_wear.ts`), `BEND_DEGREES` (`constants.ts`), `bendFactor` in
+the track index (`track_index.ts`), summed along the route by `searchRoutes` (`movement_system.ts`).
+[Why this formula](movement-spec.md#bends-and-tires-297). Bots: `tireStretch` (`bot_plan.ts`) knows which part of the lap is
+still to come, and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is worth to them. HUD: `HudHover.bendTire`,
+`stintEstimate`.
 
-**Tests.** `lane_trade_off.test.ts` (the table on both ovals), `race_engine.test.ts` (wear by lane, bots still reach the
-pits), `feature_reach.test.ts` (lane 3 gets 10 to 30% of the moves, more from cars short of tires).
+**Tests.** `bend_wear.test.ts` (the factors on both ovals, a move priced cell by cell), `race_engine.test.ts` (the wear of a
+real move), `feature_reach.test.ts` (most moves pay for a bend, and lane 3 is still used).
 
-**Gaps and plans.** To tune in #297: on the small oval the outside saves tires but the fuel runs out first, so a stint
-there is not longer. Known gaps: a scripted test driver should win some 5-lap races and on average place better than third
-(`bot_personalities.test.ts`), and a Defender bot alone on the track should work its way inside
-(`bot_style_score.test.ts`).
+**Gaps and plans.** Nothing makes the outside faster in a bend yet: #267. A known gap (`bot_style_score.test.ts`): a
+Defender bot alone on the track should work its way inside.
 
-**When you change it.** Check both ovals: the factors come from their lengths. Read the lane shares that
+**When you change it.** Check both ovals: the factors come from their shapes. Read the lane shares that
 `feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing
 once the gap closes. That is good news: make it a normal test.
 
@@ -1169,7 +1172,7 @@ empty one of them.
 
 **Why.** Running dry must hurt, but the car must still reach the pits. Older than the issue list.
 
-**Works with.** [`race-sized-wear`](#race-sized-wear), [`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (a push can empty the tire,
+**Works with.** [`wear-per-cell`](#wear-per-cell), [`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (a push can empty the tire,
 and on an empty tire it costs nothing more).
 
 **In the code.** `moveCap` (`resource_system.ts`), `MOVE_BUDGET.zeroResourceMax` (`constants.ts`). Bots: `crawlCost` and
@@ -1188,6 +1191,10 @@ than half.
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-28: `wear-per-cell` and `bend-wear`: tires and fuel cost the same a cell on every track and at every race length, and
+  bends wear the tires. They replace wear sized to the race (`race-sized-wear`) and the tire factor of each lane
+  (`lane-trade-off`). `route-search` prefers the route with less wear at the same price, and `grid-setup` deals the fuel
+  the race needs. #297
 - 2026-12-27c: `squeeze` and `pit-exit-squeeze` become the push past a car: offered next to the normal moves instead of only
   when boxed in, straight ahead only, for 7% tire per car instead of 2 points, and with the tow saving. A car with nothing
   but pushes may skip (`skip-only-when-stuck`). #331
@@ -1198,7 +1205,7 @@ name in brackets is what those stored races carry, and the git tag, where there 
   race replays the same, since only a refused action became legal. #338
 - 2026-12-26: `standings` and `finish` list level cars in the round's play order, as `leader-first` already did. No new
   rules id: a recap or replay of an earlier race under these rules may now list level cars the other way round. #339
-- 2026-12-25: `lane-trade-off` replaces the fixed wear per lane, and `pit-entry` ends the move. #268, #329, #311 (races of its PR preview: `v6`)
+- 2026-12-25: a tire factor for each lane replaces the fixed wear per lane, and `pit-entry` ends the move. #268, #329, #311 (races of its PR preview: `v6`)
 - 2026-11-24: a draft of the lane trade-off, played by choice only. #268 (`v5`)
 - 2026-10-31: `leader-first`, `pit-lane-passing`. #138, #249 (`v4`, tag `rules-v4`)
 - 2026-10-22: `compounds`, `fuel-load`, `heavy-tank`, `wear-by-move-size`; tire pressures cost nothing. #148, #163 (`v3`, tag `rules-v3`)

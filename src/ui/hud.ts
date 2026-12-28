@@ -82,8 +82,8 @@ export interface HudHover {
   fuelBefore: number;
   /** Fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). Absent for a stop. */
   fuelPerCell?: number;
-  /** The target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent) (#268). */
-  laneTire?: { lane: 'inside' | 'outside'; factor: number };
+  /** The part of `tireCost` a bend on the way costs (absent on a straight) (#297). */
+  bendTire?: number;
 }
 
 /** A point on the page. */
@@ -370,19 +370,13 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
     if (h.fuelPerCell !== undefined) {
       const rate = document.createElement('div');
       rate.className = 'hud-tooltip-rate';
+      const bend = h.bendTire ? ` (${h.bendTire.toFixed(1)} from the bend)` : '';
       rate.append(
         ...withValues(
-          `uses ${h.tireCost.toFixed(1)} tire, ${h.fuelCost.toFixed(1)} fuel (${h.fuelPerCell.toFixed(2)} fuel a cell)`
+          `uses ${h.tireCost.toFixed(1)} tire${bend}, ${h.fuelCost.toFixed(1)} fuel (${h.fuelPerCell.toFixed(2)} fuel a cell)`
         )
       );
       nodes.push(rate);
-    }
-    if (h.laneTire) {
-      const note = document.createElement('div');
-      note.className = 'hud-tooltip-rate';
-      const lane = h.laneTire.lane === 'inside' ? 'Inside lane: hard' : 'Outside lane: easy';
-      note.append(...withValues(`${lane} on tires (x${h.laneTire.factor.toFixed(2)})`));
-      nodes.push(note);
     }
     if (h.drafted || h.slingshot) {
       const note = document.createElement('div');

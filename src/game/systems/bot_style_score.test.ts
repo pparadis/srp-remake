@@ -25,8 +25,9 @@ function solo(
     laps,
     3
   );
-  // The plain setup (budget 40), whatever the bot would pick on the grid.
+  // The plain setup (budget 36, 35 while heavy) and a tank with fuel to spare, whatever the bot would pick on the grid.
   Object.assign(state.cars[0]!.setup, { compound: 'hard', wing: 'medium' });
+  state.cars[0]!.fuel = 95;
   return state;
 }
 
