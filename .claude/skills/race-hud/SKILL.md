@@ -78,6 +78,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   (`hudGutters`). Tap to move: a tap on the board (no drag) picks the nearest target in reach
   (`RaceSession.selectTarget`, cleared on every turn change); the HUD card's Move here / Cancel send
   `srp:hud-command`, and Move here goes through the same path as a drop (`resolvePlayerDragDrop`). Drag still works.
+  Both cards of a move (dragged or hovered, and tapped) are placed by `placeMoveCard` (`hud.ts`, `placeCard` in
+  `layout.ts`) from their real size: always whole inside the safe area and under the top bar, then off the moves
+  (`HudSnapshot.movesAt`) and the buttons, then near the cell. Do not place one with CSS offsets.
   Copying a cell id on press only happens with the F overlay on. `e2e/mobile.spec.ts` covers it. Add to Home Screen:
   `public/manifest.webmanifest` (fullscreen, landscape, relative URLs so the Pages base works) and the iOS tags in
   `index.html`; icons in `public/icons/` are rendered from `icon.svg` by `npm run gen:icons`. No service worker.

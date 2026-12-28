@@ -444,6 +444,62 @@ test('phone: the card of a picked move stays clear of the top bar, in the screen
   }
 });
 
+// The owner's phone, a browser's bars and the notches taken off: the card of a dragged car ran off the bottom.
+test('phone: the card of a move, tapped or dragged to, is whole and hides no move', async ({
+  page
+}) => {
+  const size = { width: 874, height: 288 };
+  await page.setViewportSize(size);
+  const cdp = await page.context().newCDPSession(page);
+  const insets = { left: 62, right: 62, bottom: 21 };
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await quickRace(page, { bots: 1, laps: 3 });
+  const snap = await page.evaluate(() => window.__srp!.state());
+  // moves along the bottom, the left, the top and the right of the track
+  for (const cellId of ['Z01_L1_00', 'Z08_L1_00', 'Z16_L1_00', 'Z24_L1_00']) {
+    const position = {
+      ...snap,
+      play: true,
+      activeCarId: 1,
+      // in the tow, so the card has its longest text but for a push past
+      cars: snap.cars.map((car) =>
+        car.carId === 1 ? { ...car, cellId, draftTurns: 2 } : { ...car, cellId: 'BOX_02' }
+      )
+    };
+    await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+    await waitForRace(page);
+    const { car, moves } = await page.evaluate(() => ({
+      car: window.__srp!.tokenScreenPos(1)!,
+      moves: window
+        .__srp!.state()
+        .movement.validTargets.map((t) => window.__srp!.cellScreenPos(t.cellId)!)
+    }));
+    const expectWhole = async (id: string) => {
+      await expect(tid(page, id)).toBeVisible();
+      const box = (await tid(page, id).boundingBox())!;
+      const right = box.x + box.width;
+      const bottom = box.y + box.height;
+      const label = `${cellId} ${id} ${JSON.stringify(box)}`;
+      expect(box.x, label).toBeGreaterThanOrEqual(insets.left);
+      expect(right, label).toBeLessThanOrEqual(size.width - insets.right);
+      expect(bottom, label).toBeLessThanOrEqual(size.height - insets.bottom);
+      const hidden = moves.filter((m) => m.x > box.x && m.x < right && m.y > box.y && m.y < bottom);
+      expect(hidden, label).toEqual([]);
+    };
+    const target = moves.at(-1)!;
+    await page.touchscreen.tap(target.x, target.y);
+    await expectWhole('hud-select');
+    await tid(page, 'hud-select-cancel').tap();
+    await expect(tid(page, 'hud-select')).toBeHidden();
+    await page.mouse.move(car.x, car.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 6 });
+    await expectWhole('hud-tooltip');
+    await page.mouse.move(car.x, car.y, { steps: 6 });
+    await page.mouse.up();
+  }
+});
+
 // The home bar of an iPhone lifts the buttons; the track has to make room, or they take the taps on its outer lane.
 for (const size of [
   { width: 874, height: 402 },

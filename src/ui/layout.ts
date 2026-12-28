@@ -8,6 +8,60 @@ export function isCompactHud(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(COMPACT_HUD_QUERY).matches;
 }
 
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Something a card should not cover, and how bad it is when it does. */
+export interface KeepClear {
+  box: Box;
+  weight: number;
+}
+
+/**
+ * Where a card about the point `at` goes: always inside `area`, over as little of `keepClear` as possible, then as close
+ * to the point as possible (above it when that is equal: a finger covers what is below).
+ */
+export function placeCard(
+  size: { width: number; height: number },
+  area: Box,
+  at: { x: number; y: number },
+  keepClear: readonly KeepClear[]
+): { x: number; y: number } {
+  const maxX = Math.max(area.left, area.right - size.width);
+  const maxY = Math.max(area.top, area.bottom - size.height);
+  const step = 8;
+  let best = { x: area.left, y: area.top };
+  let bestCost = Infinity;
+  for (let gridY = area.top; gridY < maxY + step; gridY += step) {
+    const y = Math.min(gridY, maxY);
+    for (let gridX = area.left; gridX < maxX + step; gridX += step) {
+      const x = Math.min(gridX, maxX);
+      const right = x + size.width;
+      const bottom = y + size.height;
+      let covered = 0;
+      for (const { box, weight } of keepClear) {
+        if (x < box.right && right > box.left && y < box.bottom && bottom > box.top) {
+          covered += weight;
+        }
+      }
+      const gap = Math.hypot(
+        Math.max(x - at.x, at.x - right, 0),
+        Math.max(y - at.y, at.y - bottom, 0)
+      );
+      const cost = covered * 10_000 + gap + (y > at.y ? 10 : 0);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
+}
+
 export type HudDock = 'left' | 'right' | 'top' | 'bottom';
 
 /**

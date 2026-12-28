@@ -9,7 +9,7 @@ import {
 import { must } from '../game/must';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
-import { isCompactHud } from './layout';
+import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
 
 export interface HudCar {
   carId: number;
@@ -85,6 +85,12 @@ export interface HudHover {
   laneTire?: { lane: 'inside' | 'outside'; factor: number };
 }
 
+/** A point on the page. */
+export interface ScreenPos {
+  x: number;
+  y: number;
+}
+
 export interface HudSnapshot {
   raceLaps: number;
   /** Cells in one lap, to turn a progress difference into laps. */
@@ -107,6 +113,8 @@ export interface HudSnapshot {
   hover: HudHover | null;
   /** Tap to move: the target the local player picked, with Move here / Cancel. */
   selection?: HudHover | null;
+  /** While a move's card shows: where the cells to choose from are on the page, for the card to keep off them. */
+  movesAt?: ScreenPos[];
   /** The cars still to play this round, the active one first (the order changes every round, #138). */
   toPlay: number[];
   /** The active car is boxed in: it can only push past cars (or take the pit entry), so it may skip (#331). */
@@ -406,20 +414,52 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
  * The card of a picked target: the move, then Move here / Pit here and Cancel. It sits beside the cell, on the side
  * with room, so it stays on screen and off the cell itself.
  */
-/** The picked target's card, on the side of the cell that has room for it, never above `minTop`. */
-function renderSelection(card: HTMLElement, sel: HudHover | null, minTop: number) {
-  card.hidden = !sel;
-  if (!sel) return;
-  renderTooltip(q(card, 'hud-select-info'), sel);
-  q(card, 'hud-select-confirm').textContent = sel.isPit ? 'Pit here' : 'Move here';
-  card.style.left = `${sel.x}px`;
-  card.style.top = `${sel.y}px`;
-  // 18 and 12 px: the gaps to the cell in style.css
-  const { innerWidth, innerHeight } = window;
-  const noRoomRight = sel.x + 18 + card.offsetWidth > innerWidth - 8;
-  const noRoomAbove = sel.y - 12 - card.offsetHeight < minTop;
-  card.classList.toggle('is-left', sel.x > innerWidth * 0.55 || noRoomRight);
-  card.classList.toggle('is-below', sel.y < innerHeight * 0.45 || noRoomAbove);
+/**
+ * Puts a move's card (the hover tooltip, or the picked target's with its buttons) near its cell, inside the part of the
+ * screen that shows, and off the other moves and the buttons as far as that goes. The positions are the HUD's own: both
+ * lie over the board, so a phone browser that shifts its viewport moves them together.
+ */
+function placeMoveCard(root: HTMLElement, card: HTMLElement, move: HudHover, movesAt: ScreenPos[]) {
+  const hud = root.getBoundingClientRect();
+  const boxOf = (el: Element): Box => {
+    const r = el.getBoundingClientRect();
+    return {
+      left: r.left - hud.left,
+      top: r.top - hud.top,
+      right: r.right - hud.left,
+      bottom: r.bottom - hud.top
+    };
+  };
+  const at = { x: move.x - hud.left, y: move.y - hud.top };
+  card.style.left = `${at.x}px`;
+  card.style.top = `${at.y}px`;
+  if (hud.width === 0) return; // the race screen is not shown: nothing to measure
+  // the padding of #hud is the safe area (the notch, the home bar)
+  const style = getComputedStyle(root);
+  const inset = (side: string) => 8 + Number(style.getPropertyValue(side).replace('px', ''));
+  const area = {
+    left: inset('padding-left'),
+    top: Math.max(inset('padding-top'), isCompactHud() ? boxOf(q(root, 'hud-card')).bottom + 8 : 0),
+    right: hud.width - inset('padding-right'),
+    bottom: hud.height - inset('padding-bottom')
+  };
+  card.style.maxWidth = `${Math.max(0, area.right - area.left)}px`;
+  const around = (p: ScreenPos, r: number, below = r): Box => ({
+    left: p.x - r,
+    top: p.y - r,
+    right: p.x + r,
+    bottom: p.y + below
+  });
+  const parts = (selector: string, weight: number): KeepClear[] =>
+    [...root.querySelectorAll(selector)].map((el) => ({ box: boxOf(el), weight }));
+  const spot = placeCard({ width: card.offsetWidth, height: card.offsetHeight }, area, at, [
+    { box: around(at, 18, 30), weight: 100 }, // the cell itself, and the finger on it
+    ...movesAt.map((p) => ({ box: around({ x: p.x - hud.left, y: p.y - hud.top }, 9), weight: 1 })),
+    ...parts('.hud-actions button, .hud-left > *, .hud-right > *', 3),
+    ...parts('.hud-status > *, .hud-banner', 0.5)
+  ]);
+  card.style.left = `${spot.x}px`;
+  card.style.top = `${spot.y}px`;
 }
 
 export function renderMute(root: Element, muted: boolean) {
@@ -639,12 +679,15 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
   if (s.hover) {
     const h = s.hover;
     renderTooltip(tip, h);
-    tip.style.left = `${h.x}px`;
-    tip.style.top = `${h.y}px`;
+    placeMoveCard(root, tip, h, s.movesAt ?? []);
   }
-  // on a phone the card stays under the top bar
-  const barBottom = isCompactHud() ? q(root, 'hud-card').getBoundingClientRect().bottom : 0;
-  renderSelection(q(root, 'hud-select'), s.selection ?? null, barBottom + 8);
+  const card = q(root, 'hud-select');
+  card.hidden = !s.selection;
+  if (s.selection) {
+    renderTooltip(q(card, 'hud-select-info'), s.selection);
+    q(card, 'hud-select-confirm').textContent = s.selection.isPit ? 'Pit here' : 'Move here';
+    placeMoveCard(root, card, s.selection, s.movesAt ?? []);
+  }
   const dbg = q(root, 'hud-debug');
   dbg.hidden = s.debugText === null;
   dbg.textContent = s.debugText ?? '';

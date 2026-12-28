@@ -438,15 +438,25 @@ describe('hud', () => {
       tireBefore: 80,
       fuelBefore: 90
     };
-    vi.stubGlobal('innerWidth', 1000);
-    vi.stubGlobal('innerHeight', 400);
+    // a short phone, the HUD 20 px down the page; the card is 400 x 110
+    root.getBoundingClientRect = () => new DOMRect(0, 20, 874, 288);
+    Object.defineProperty(card(), 'offsetWidth', { value: 400 });
+    Object.defineProperty(card(), 'offsetHeight', { value: 110 });
     renderHud(root, snap({ selection: pick }));
     expect(card().hidden).toBe(false);
     expect(text(root, 'hud-select-info')).toBe('Move 6 - tire 80% → 76% - fuel 90% → 87%');
     expect(text(root, 'hud-select-confirm')).toBe('Move here');
-    // near the right edge and the top: the card opens to the left and below the cell
-    expect(card().classList.contains('is-left')).toBe(true);
-    expect(card().classList.contains('is-below')).toBe(true);
+    const inScreen = () => {
+      const left = Number(card().style.left.replace('px', ''));
+      const top = Number(card().style.top.replace('px', ''));
+      expect(left).toBeGreaterThanOrEqual(8);
+      expect(left + 400).toBeLessThanOrEqual(866);
+      expect(top).toBeGreaterThanOrEqual(8);
+      expect(top + 110).toBeLessThanOrEqual(280);
+      return { left, top };
+    };
+    // the cell is 80 px down the HUD, too near the top for the card above it: it stands at the side
+    expect(inScreen().left + 400).toBeLessThan(700);
 
     const commands: string[] = [];
     const listener = (event: Event) =>
@@ -459,9 +469,14 @@ describe('hud', () => {
 
     renderHud(root, snap({ selection: { ...pick, x: 100, y: 300, isPit: true } }));
     expect(text(root, 'hud-select-confirm')).toBe('Pit here');
-    expect(card().classList.contains('is-left')).toBe(false);
-    expect(card().classList.contains('is-below')).toBe(false);
-    vi.unstubAllGlobals();
+    // near the bottom: above the cell
+    expect(inScreen().top + 110).toBeLessThan(280);
+
+    // the tooltip of a dragged car has the same care: the owner's phone cut its last lines off (#348)
+    const tip = root.querySelector<HTMLElement>('[data-testid="hud-tooltip"]')!;
+    Object.defineProperty(tip, 'offsetHeight', { value: 110 });
+    renderHud(root, snap({ hover: { ...pick, x: 406, y: 262 } }));
+    expect(Number(tip.style.top.replace('px', '')) + 110).toBeLessThanOrEqual(280);
   });
 
   it('follows a car: its last-lap moves newest first, its row marked, the feed titled with its name (#135)', () => {
