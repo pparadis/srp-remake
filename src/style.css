@@ -16,18 +16,18 @@
 @font-face {
   font-family: 'Sofia fallback';
   src: local('Arial'), local('Liberation Sans'), local('Roboto');
-  size-adjust: 84%;
-  ascent-override: 119%;
-  descent-override: 24%;
+  size-adjust: 91%;
+  ascent-override: 110%;
+  descent-override: 22%;
   line-gap-override: 0%;
 }
 
 @font-face {
   font-family: 'Bungee fallback';
   src: local('Arial Bold'), local('Arial'), local('Liberation Sans Bold'), local('Roboto Bold');
-  size-adjust: 115%;
-  ascent-override: 75%;
-  descent-override: 29%;
+  size-adjust: 103%;
+  ascent-override: 92%;
+  descent-override: 36%;
   line-gap-override: 0%;
 }
 
@@ -1717,6 +1717,7 @@ body[data-screen='home'] #screen-home {
 
   /* only the three bars: the word (still there for a screen reader) would push the car card onto a second line */
   #hud .hud-menu summary {
+    gap: 0;
     padding: 0 10px;
     font-size: 0;
   }
