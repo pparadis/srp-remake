@@ -391,12 +391,25 @@ describe('tire and fuel matter in play (#148)', () => {
 
   it('the size of a move is a decision: some are 7 or less, and soft cars play 9s [wear-by-move-size]', () => {
     expect(pct(five.conservative, five.moves), 'moves of 7 or less, %').toBeGreaterThanOrEqual(15);
-    expect(three.softMoves, 'soft cars on the grid').toBeGreaterThan(0);
-    expect(three.softNines, 'soft 9s').toBeGreaterThan(0);
+    expect(pct(three.softNines, three.softMoves), 'soft 9s, %').toBeGreaterThanOrEqual(25);
   });
 
-  it('[worn-out] a car runs dry in some races, but in fewer than half of the cars', () => {
-    expect(twelve.crawled, 'cars that crawled').toBeGreaterThan(0);
+  // Easy plans no stop, but it saves: without that nearly every Easy car ran dry here (#297). Over 12 laps it still does;
+  // the cars that do plan a stop are counted in "bots that need a stop make it" below.
+  it('[worn-out] Easy cars mostly get home over 5 laps of the big oval', () => {
+    const easy = runBench(bigCtx, {
+      lineup: ['hard', 'normal', 'easy', 'autopilot'],
+      laps: [5],
+      seeds
+    })
+      .results.flatMap((r) => r.finishers)
+      .filter((f) => f.policy === 'easy');
+    const dry = easy.filter((f) => f.tally.emptyTank + f.tally.emptyTires > 0).length;
+    console.log(`the big oval: 5 laps, ${easy.length} Easy cars: ${dry} ran dry`);
+    expect(pct(dry, easy.length), 'Easy cars that ran dry, %').toBeLessThanOrEqual(60);
+  });
+
+  it('[worn-out] fewer than half of the cars run dry over 5 laps', () => {
     expect(five.crawled / five.cars, 'share of cars that crawled').toBeLessThan(0.5);
     expect(twelve.crawled / twelve.cars, 'share, 12 laps').toBeLessThan(0.75);
   });
@@ -481,24 +494,31 @@ describe.each([
   }, 60_000);
 
   // In traffic a car waits a cell or two short of a taken entry instead of driving a lap on empty.
-  it('8 Normal cars seldom drive past the entry in traffic', () => {
-    const tallies = Array.from({ length: 12 }, (_slot, i) => i + 1).flatMap((seed) =>
-      playBenchRace(
-        raceCtx,
-        Array.from({ length: 8 }, () => 'normal' as const),
-        16,
-        seed
-      ).finishers.map((f) => f.tally)
-    );
-    const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0) / tallies.length;
-    const dry = pct(tallies.filter((t) => t.emptyTank + t.emptyTires > 0).length, tallies.length);
-    console.log(
-      `${name}: 16 laps, 8 Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(0)}% ran dry`
-    );
-    // Measured 0.51 and 27% (oval), 0.35 and 21% (big oval); 0.81 and 48%, 0.54 and 39% with a miss at a flat price.
-    expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.65);
-    expect(dry, 'cars that ran dry, %').toBeLessThanOrEqual(33);
-  }, 60_000);
+  it.each([
+    { cars: 8, laps: 16, races: 12 },
+    { cars: 11, laps: 12, races: 48 }
+  ])(
+    '$cars Normal cars seldom drive past the entry in traffic, over $laps laps [worn-out]',
+    ({ cars, laps, races }) => {
+      const tallies = Array.from({ length: races }, (_slot, i) => i + 1).flatMap((seed) =>
+        playBenchRace(
+          raceCtx,
+          Array.from({ length: cars }, () => 'normal' as const),
+          laps,
+          seed
+        ).finishers.map((f) => f.tally)
+      );
+      const missed = tallies.reduce((sum, t) => sum + t.stopsMissed, 0) / tallies.length;
+      const dry = pct(tallies.filter((t) => t.emptyTank + t.emptyTires > 0).length, tallies.length);
+      console.log(
+        `${name}: ${laps} laps, ${cars} Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(1)}% ran dry`
+      );
+      expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.33);
+      expect(dry, 'cars that ran dry, %').toBeGreaterThan(0);
+      expect(dry, 'cars that ran dry, %').toBeLessThanOrEqual(25);
+    },
+    60_000
+  );
 });
 
 // A bend costs tire by its angle (#297). The outside is for passing and the slipstream: no rule sends a car there.
@@ -548,8 +568,8 @@ describe('bends and lanes in play [bend-wear]', () => {
       `lane 3 share of the main-lane landings: ${use.lane3Share.toFixed(1)}%; ` +
         `lane 1 ${use.lane1Share.toFixed(1)}%; moves that pay for a bend ${use.bendShare.toFixed(0)}%`
     );
-    expect(use.bendShare, 'moves that pay for a bend, %').toBeGreaterThanOrEqual(30);
-    expect(use.lane3Share, 'lane 3 share, %').toBeGreaterThanOrEqual(2); // measured 8.7
+    expect(use.bendShare, 'moves that pay for a bend, %').toBeGreaterThanOrEqual(80);
+    expect(use.lane3Share, 'lane 3 share, %').toBeGreaterThanOrEqual(5); // 7 to 10 over 24 seed sets
     expect(use.lane3Share, 'lane 3 share, %').toBeLessThanOrEqual(30);
   }, 60_000);
 });

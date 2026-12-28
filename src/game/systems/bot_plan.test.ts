@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
+import bigOval from '../../../public/tracks/oval32_3lanes.json';
 import { createRaceContext } from '../race/race_engine';
+import { resourcesOf } from './resource_system';
 import { resources } from './test_resources';
 import type { Car, CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
@@ -8,10 +10,13 @@ import {
   bestSetup as bestSetupFor,
   buildPlanContext,
   cellsToFeeder,
+  cellsUntilEmpty,
   cycleSizes,
   forwardGain,
   isFinalLap,
+  pitSetupFor,
   progressOf,
+  projectShortfall,
   projectedMoves,
   resourceWeights,
   servicedCar,
@@ -179,6 +184,28 @@ describe('wear plan by lane', () => {
   });
 });
 
+// The box of a car can be past the start line, which its lap count has not seen yet: on the big oval cars 1 to 3 chose
+// their stop's setup for a lap too many (#297).
+describe('the setup of a stop', () => {
+  it.each([
+    ['oval16_3lanes', track],
+    ['oval32_3lanes', bigOval]
+  ])('is the same from every pit cell, before and after the start line, on %s', (_name, data) => {
+    const pits = createRaceContext(data as unknown as TrackData);
+    const rules = resourcesOf({ raceLaps: 12 }, pits.trackIndex);
+    const p = buildPlanContext(pits.trackIndex, 12, rules);
+    const fwd = (id: string) => pits.cellMap.get(id)!.forwardIndex;
+    const line = data.cells.find((c) => c.tags?.includes('PIT_LINE'))!.forwardIndex;
+    const exit = data.cells.find((c) => c.tags?.includes('PIT_EXIT'))!.id;
+    // from the exit to the flag, after 7 laps and the one the pit lane adds
+    const toFlag = 4 * p.spineLen - p.exitFwd;
+    for (const { id } of data.cells.filter((c) => c.laneIndex === 0 && fwd(c.id) <= fwd(exit))) {
+      const stopping = car({ cellId: id, lapCount: fwd(id) < line ? 7 : 8, tire: 10, fuel: 10 });
+      expect(pitSetupFor(stopping, pits.cellMap, p), id).toEqual(bestSetupFor(toFlag, rules, 10));
+    }
+  });
+});
+
 // The tires wear in the bends (#297): the plan knows where in the lap that is.
 describe('bends in the plan', () => {
   it('a lap is as long for the tires as for the fuel, a bend longer and a straight shorter than it looks', () => {
@@ -199,6 +226,24 @@ describe('bends in the plan', () => {
     const moves = projectedMoves(medium(60), 100, resources);
     expect(moves % 1).toBeGreaterThan(0);
     expect(moves).toBeLessThan(projectedMoves(medium(60), 104, resources));
+  });
+
+  it('a race setup keeps 5% in hand, so that a detour does not end in a crawl', () => {
+    for (const laps of [5, 6, 7, 8]) {
+      const setup = bestSetup(laps * 28);
+      const range = cellsUntilEmpty(100, setup.fuelLoad ?? 100, setup, resources, 1);
+      expect(range / (laps * 28), `${laps} laps`).toBeGreaterThanOrEqual(1.05);
+    }
+  });
+
+  it('the pace and the reach to the flag count the bends still to come', () => {
+    const last = (tire: number) => car({ lapCount: 4, tire, fuel: 60 });
+    // on the last straight half of the way is a bend, in the bend nearly all of it: at a flat price these are 7 and 9
+    expect(sustainablePace(last(14), cell('Z14_L1_00'), plan(5))).toBe(8);
+    expect(sustainablePace(last(8), cell('Z22_L1_00'), plan(5))).toBe(7);
+    // 4% tire carries further on the straight than 8% does in the bend; at a flat price 11 and 0 cells short
+    expect(projectShortfall(last(4), cell('Z14_L1_00'), plan(5)).shortfall).toBeLessThan(9);
+    expect(projectShortfall(last(8), cell('Z22_L1_00'), plan(5)).shortfall).toBeGreaterThan(1);
   });
 
   it('a pass early will do in a full field, where the last pass has a queue, and not for a car alone', () => {

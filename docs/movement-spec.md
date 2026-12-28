@@ -51,7 +51,7 @@ tires, only the cap and the wear do.
 to a race length (#297): a tank is 250 cells everywhere.
 
 - Races of 5 laps and more must need care. In 5-lap bot races on the small oval the median car crosses the line with 5% fuel
-  and 18% tire, and 31% of its moves are 7 or less. Over 3 laps, a sprint, that is 15%.
+  and 18% tire.
 
 ### Bends and tires (#297)
 

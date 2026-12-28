@@ -25,7 +25,7 @@ export function moveSizeSvg(): string {
       color: COLORS.text
     })
   ];
-  body.push(text(40, 70, 'Soft tires (cap 9), a lane-1 straight, 5 laps, full tank, no tow.'));
+  body.push(text(40, 70, 'Soft tires (cap 9), a lane-1 straight, full tank, no tow.'));
   body.push(
     text(
       40,

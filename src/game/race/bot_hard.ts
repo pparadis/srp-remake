@@ -66,7 +66,7 @@ function actionFor(
     ? {
         type: 'pit',
         targetCellId: cellId,
-        setup: pitSetupFor(car, must(ctx.cellMap.get(cellId), 'pit target cell'), plan)
+        setup: pitSetupFor(car, ctx.cellMap, plan)
       }
     : { type: 'move', targetCellId: cellId };
 }
@@ -101,7 +101,7 @@ function valueOf(ctx: RaceContext, sim: RaceState, meId: number, plan: BotPlanCo
     // Count the fresh tires and tank the stop gives, less the pit moves left.
     const fresh = {
       ...me,
-      ...servicedCar(me, pitSetupFor(me, myCell, plan), plan.resources)
+      ...servicedCar(me, pitSetupFor(me, ctx.cellMap, plan), plan.resources)
     };
     // Cells crawled on empty before the pit entry comes round.
     const late = inPitLane
