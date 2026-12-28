@@ -759,7 +759,8 @@
       },
       "next": [
         "Z55_L1_00",
-        "Z57_L2_00"
+        "Z57_L2_00",
+        "PIT_00"
       ]
     },
     {
@@ -773,8 +774,7 @@
       },
       "next": [
         "Z56_L1_00",
-        "Z58_L2_00",
-        "Z56_L0_00"
+        "Z58_L2_00"
       ]
     },
     {
@@ -2508,110 +2508,432 @@
       ]
     },
     {
-      "id": "Z56_L0_00",
-      "zoneIndex": 56,
+      "id": "PIT_00",
+      "zoneIndex": 55,
       "laneIndex": 0,
       "forwardIndex": 0,
       "pos": {
-        "x": 1363,
-        "y": 584
+        "x": 1429,
+        "y": 604
       },
       "next": [
-        "Z01_L0_00"
+        "PIT_01"
       ],
       "tags": [
         "PIT_ENTRY"
       ]
     },
     {
-      "id": "Z01_L0_00",
-      "zoneIndex": 1,
+      "id": "PIT_01",
+      "zoneIndex": 56,
       "laneIndex": 0,
-      "forwardIndex": 9,
+      "forwardIndex": 1,
       "pos": {
-        "x": 1298,
-        "y": 584
+        "x": 1363,
+        "y": 604
       },
       "next": [
-        "Z02_L0_00"
+        "PIT_02"
+      ]
+    },
+    {
+      "id": "PIT_02",
+      "zoneIndex": 1,
+      "laneIndex": 0,
+      "forwardIndex": 2,
+      "pos": {
+        "x": 1298,
+        "y": 604
+      },
+      "next": [
+        "PIT_03",
+        "BOX_01"
       ],
       "tags": [
         "PIT_LINE"
       ]
     },
     {
-      "id": "Z02_L0_00",
+      "id": "PIT_03",
       "zoneIndex": 2,
       "laneIndex": 0,
-      "forwardIndex": 18,
+      "forwardIndex": 3,
       "pos": {
         "x": 1233,
-        "y": 584
+        "y": 604
       },
       "next": [
-        "Z03_L0_00"
-      ],
-      "tags": [
-        "PIT_BOX"
+        "PIT_04",
+        "BOX_02"
       ]
     },
     {
-      "id": "Z03_L0_00",
+      "id": "PIT_04",
       "zoneIndex": 3,
       "laneIndex": 0,
-      "forwardIndex": 28,
+      "forwardIndex": 4,
       "pos": {
         "x": 1168,
-        "y": 584
+        "y": 604
       },
       "next": [
-        "Z04_L0_00"
-      ],
-      "tags": [
-        "PIT_BOX"
+        "PIT_05",
+        "BOX_03"
       ]
     },
     {
-      "id": "Z04_L0_00",
+      "id": "PIT_05",
       "zoneIndex": 4,
       "laneIndex": 0,
-      "forwardIndex": 37,
+      "forwardIndex": 5,
       "pos": {
         "x": 1103,
-        "y": 584
+        "y": 604
       },
       "next": [
-        "Z05_L0_00"
+        "PIT_06",
+        "BOX_04"
       ]
     },
     {
-      "id": "Z05_L0_00",
+      "id": "PIT_06",
       "zoneIndex": 5,
       "laneIndex": 0,
-      "forwardIndex": 46,
+      "forwardIndex": 6,
       "pos": {
         "x": 1038,
-        "y": 584
+        "y": 604
       },
       "next": [
-        "Z06_L0_00"
+        "PIT_07",
+        "BOX_05"
       ]
     },
     {
-      "id": "Z06_L0_00",
+      "id": "PIT_07",
       "zoneIndex": 6,
       "laneIndex": 0,
-      "forwardIndex": 55,
+      "forwardIndex": 7,
       "pos": {
         "x": 973,
-        "y": 584
+        "y": 604
       },
       "next": [
-        "Z07_L1_00"
+        "PIT_08",
+        "BOX_06"
+      ]
+    },
+    {
+      "id": "PIT_08",
+      "zoneIndex": 7,
+      "laneIndex": 0,
+      "forwardIndex": 8,
+      "pos": {
+        "x": 908,
+        "y": 604
+      },
+      "next": [
+        "PIT_09",
+        "BOX_07"
+      ]
+    },
+    {
+      "id": "PIT_09",
+      "zoneIndex": 8,
+      "laneIndex": 0,
+      "forwardIndex": 9,
+      "pos": {
+        "x": 843,
+        "y": 604
+      },
+      "next": [
+        "PIT_10",
+        "BOX_08"
+      ]
+    },
+    {
+      "id": "PIT_10",
+      "zoneIndex": 9,
+      "laneIndex": 0,
+      "forwardIndex": 10,
+      "pos": {
+        "x": 778,
+        "y": 604
+      },
+      "next": [
+        "PIT_11",
+        "BOX_09"
+      ]
+    },
+    {
+      "id": "PIT_11",
+      "zoneIndex": 10,
+      "laneIndex": 0,
+      "forwardIndex": 11,
+      "pos": {
+        "x": 713,
+        "y": 604
+      },
+      "next": [
+        "PIT_12",
+        "BOX_10"
+      ]
+    },
+    {
+      "id": "PIT_12",
+      "zoneIndex": 11,
+      "laneIndex": 0,
+      "forwardIndex": 12,
+      "pos": {
+        "x": 648,
+        "y": 604
+      },
+      "next": [
+        "PIT_13",
+        "BOX_11"
+      ]
+    },
+    {
+      "id": "PIT_13",
+      "zoneIndex": 12,
+      "laneIndex": 0,
+      "forwardIndex": 13,
+      "pos": {
+        "x": 583,
+        "y": 604
+      },
+      "next": [
+        "PIT_14"
+      ]
+    },
+    {
+      "id": "PIT_14",
+      "zoneIndex": 13,
+      "laneIndex": 0,
+      "forwardIndex": 14,
+      "pos": {
+        "x": 518,
+        "y": 604
+      },
+      "next": [
+        "PIT_15"
+      ]
+    },
+    {
+      "id": "PIT_15",
+      "zoneIndex": 14,
+      "laneIndex": 0,
+      "forwardIndex": 15,
+      "pos": {
+        "x": 453,
+        "y": 604
+      },
+      "next": [
+        "PIT_16"
+      ]
+    },
+    {
+      "id": "PIT_16",
+      "zoneIndex": 15,
+      "laneIndex": 0,
+      "forwardIndex": 16,
+      "pos": {
+        "x": 387,
+        "y": 604
+      },
+      "next": [
+        "Z16_L1_00"
       ],
       "tags": [
         "PIT_EXIT"
       ]
+    },
+    {
+      "id": "BOX_01",
+      "zoneIndex": 2,
+      "laneIndex": 0,
+      "forwardIndex": 3,
+      "pos": {
+        "x": 1233,
+        "y": 580
+      },
+      "next": [
+        "PIT_04"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 1
+    },
+    {
+      "id": "BOX_02",
+      "zoneIndex": 3,
+      "laneIndex": 0,
+      "forwardIndex": 4,
+      "pos": {
+        "x": 1168,
+        "y": 580
+      },
+      "next": [
+        "PIT_05"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 2
+    },
+    {
+      "id": "BOX_03",
+      "zoneIndex": 4,
+      "laneIndex": 0,
+      "forwardIndex": 5,
+      "pos": {
+        "x": 1103,
+        "y": 580
+      },
+      "next": [
+        "PIT_06"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 3
+    },
+    {
+      "id": "BOX_04",
+      "zoneIndex": 5,
+      "laneIndex": 0,
+      "forwardIndex": 6,
+      "pos": {
+        "x": 1038,
+        "y": 580
+      },
+      "next": [
+        "PIT_07"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 4
+    },
+    {
+      "id": "BOX_05",
+      "zoneIndex": 6,
+      "laneIndex": 0,
+      "forwardIndex": 7,
+      "pos": {
+        "x": 973,
+        "y": 580
+      },
+      "next": [
+        "PIT_08"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 5
+    },
+    {
+      "id": "BOX_06",
+      "zoneIndex": 7,
+      "laneIndex": 0,
+      "forwardIndex": 8,
+      "pos": {
+        "x": 908,
+        "y": 580
+      },
+      "next": [
+        "PIT_09"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 6
+    },
+    {
+      "id": "BOX_07",
+      "zoneIndex": 8,
+      "laneIndex": 0,
+      "forwardIndex": 9,
+      "pos": {
+        "x": 843,
+        "y": 580
+      },
+      "next": [
+        "PIT_10"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 7
+    },
+    {
+      "id": "BOX_08",
+      "zoneIndex": 9,
+      "laneIndex": 0,
+      "forwardIndex": 10,
+      "pos": {
+        "x": 778,
+        "y": 580
+      },
+      "next": [
+        "PIT_11"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 8
+    },
+    {
+      "id": "BOX_09",
+      "zoneIndex": 10,
+      "laneIndex": 0,
+      "forwardIndex": 11,
+      "pos": {
+        "x": 713,
+        "y": 580
+      },
+      "next": [
+        "PIT_12"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 9
+    },
+    {
+      "id": "BOX_10",
+      "zoneIndex": 11,
+      "laneIndex": 0,
+      "forwardIndex": 12,
+      "pos": {
+        "x": 648,
+        "y": 580
+      },
+      "next": [
+        "PIT_13"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 10
+    },
+    {
+      "id": "BOX_11",
+      "zoneIndex": 12,
+      "laneIndex": 0,
+      "forwardIndex": 13,
+      "pos": {
+        "x": 583,
+        "y": 580
+      },
+      "next": [
+        "PIT_14"
+      ],
+      "tags": [
+        "PIT_BOX"
+      ],
+      "box": 11
     }
   ]
 }
