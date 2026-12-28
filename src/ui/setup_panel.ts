@@ -115,11 +115,20 @@ export class SetupPanel {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && this.isActive()) this.options?.onCancel();
+    if (!this.isActive()) return;
+    if (event.key === 'Escape') this.options?.onCancel();
+    // Enter held down on the button that opened the menu would press Confirm, which has the focus now
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
   };
+
+  /** While the menu is open, the race behind it takes no focus and no press. */
+  private setRaceInert(inert: boolean): void {
+    document.getElementById('screen-race')?.toggleAttribute('inert', inert);
+  }
 
   /** Removes the panel and its key listener (the scene that made it is shutting down). */
   destroy(): void {
+    this.setRaceInert(false);
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
   }
@@ -132,6 +141,7 @@ export class SetupPanel {
     this.options = options;
     this.setup = editableSetup(options.setup);
     this.root.hidden = false;
+    this.setRaceInert(true);
     this.q('setup-title').textContent = options.title;
     this.q('setup-body').textContent = options.note ?? '';
     this.q('setup-body').hidden = !options.note;
@@ -141,6 +151,7 @@ export class SetupPanel {
 
   close(): void {
     this.root.hidden = true;
+    this.setRaceInert(false);
     this.setup = null;
     this.options = null;
   }

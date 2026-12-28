@@ -58,7 +58,7 @@ import { registerCameraGestures } from './input/register_camera_gestures';
 import { carColor } from '../systems/spawn_system';
 import { registerRaceSceneInputHandlers } from './input/register_race_scene_input_handlers';
 import { registerSandboxInputHandlers } from './input/register_sandbox_input_handlers';
-import { hudGutters, isCompactHud } from '../../ui/layout';
+import { hudGutters } from '../../ui/layout';
 import type { HudCommand } from '../../ui/hud';
 import { validateMoveAttempt } from '../systems/move_validation_system';
 import { resolvePlayerDragDrop } from './turns/resolve_player_drag_drop';
@@ -103,7 +103,7 @@ declare global {
         trails: Array<{ carId: number; cells: string[]; alpha: number }>;
       };
       /** The camera: the player's zoom (1 = fitted), the camera's own zoom and whether the Fit button shows. */
-      view: () => { userZoom: number; zoom: number; fitVisible: boolean };
+      view: () => { userZoom: number; zoom: number };
       status: () => {
         raceLaps: number;
         winnerCarId: number | null;
@@ -450,8 +450,7 @@ export class RaceScene extends Phaser.Scene {
         }),
         view: () => ({
           userZoom: this.userView.zoom,
-          zoom: this.cameras.main.zoom,
-          fitVisible: this.zoomedIn()
+          zoom: this.cameras.main.zoom
         }),
         overlays: () => ({
           preview: this.previewShown,
@@ -1171,12 +1170,11 @@ export class RaceScene extends Phaser.Scene {
     const hud = document.getElementById('hud');
     const css = hud
       ? hudGutters(hud, this.game.canvas.getBoundingClientRect())
-      : { left: 0, right: 0, top: 0 };
+      : { left: 0, right: 0, top: 0, bottom: 0 };
     const gl = css.left * s;
     const gr = css.right * s;
     const top = css.top * s;
-    // Room for the Skip button under the track (`.hud-actions` in style.css: 34 px tall, 5 px up on a phone, else 8).
-    const bottom = (isCompactHud() ? 44 : 50) * s;
+    const bottom = css.bottom * s;
     const zoom = Phaser.Math.Clamp(
       Math.min((w - gl - gr) / (maxX - minX), (h - top - bottom) / (maxY - minY)),
       0.4 * s,

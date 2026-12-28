@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CarSetup } from '../game/types/car';
 import { SetupPanel, type SetupPanelOptions } from './setup_panel';
 
@@ -40,6 +40,7 @@ describe('SetupPanel', () => {
     document.body.replaceChildren();
     panel = new SetupPanel(document.body);
   });
+  afterEach(() => panel.destroy());
 
   it('is hidden until opened, and shows the setup it is given', () => {
     expect(panel.isActive()).toBe(false);
@@ -49,6 +50,37 @@ describe('SetupPanel', () => {
     expect(el('setup-fuel').textContent).toBe('95%');
     expect(el('setup-stint-medium').textContent).toContain('> medium');
     expect(el('setup-stint-medium').textContent).toContain('4.5 laps inside');
+  });
+
+  it('puts the race behind it out of reach while it is open, and gives it back when closed or destroyed', () => {
+    const race = document.createElement('section');
+    race.id = 'screen-race';
+    document.body.append(race);
+    open(panel);
+    expect(race.hasAttribute('inert')).toBe(true);
+    panel.close();
+    expect(race.hasAttribute('inert')).toBe(false);
+    open(panel);
+    panel.destroy(); // the player left the race with the menu open
+    expect(race.hasAttribute('inert')).toBe(false);
+  });
+
+  it('ignores an Enter that is held down from the button that opened it', () => {
+    open(panel);
+    const enter = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat,
+        bubbles: true,
+        cancelable: true
+      });
+      el('setup-confirm').dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(enter(true)).toBe(true);
+    expect(enter(false)).toBe(false);
+    panel.close();
+    expect(enter(true)).toBe(false);
   });
 
   it('shows the title and the note it is given, and no note on the grid', () => {

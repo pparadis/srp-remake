@@ -47,8 +47,16 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   await expect(budget).toHaveText('42 / 42');
   await expect(page.getByTestId('hud-pace')).not.toContainText('HEAVY');
 
-  // Suggested fills the panel with the bots' pick; confirming it is a legal setup
-  await press('setup');
+  // Suggested fills the panel with the bots' pick; confirming it is a legal setup. Opened by an Enter held down: the
+  // repeats must not press Confirm, and Tab stays out of the race behind the menu
+  await page.getByTestId('hud-setup').focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(panel).toBeVisible();
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('#hud'))).toBe(false);
+  }
   await press('suggest');
   await press('confirm');
   await expect(panel).toBeHidden();

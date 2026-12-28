@@ -251,7 +251,9 @@ test('phone: pinch zooms the board, one finger on the empty board pans it, a dou
       { w: viewport.width, h: viewport.height }
     );
 
-  expect(await view()).toMatchObject({ userZoom: 1, fitVisible: false });
+  const fitButton = tid(page, 'hud-fit');
+  expect((await view()).userZoom).toBe(1);
+  await expect(fitButton).toBeHidden();
   const cx = viewport.width / 2;
   const cy = viewport.height / 2;
   const ruler = 'Z10_L2_00';
@@ -270,7 +272,7 @@ test('phone: pinch zooms the board, one finger on the empty board pans it, a dou
   }
   await touch('touchEnd', []);
   await expect.poll(async () => (await view()).userZoom).toBeGreaterThan(2);
-  expect((await view()).fitVisible).toBe(true);
+  await expect(fitButton).toBeVisible();
   await expect.poll(async () => (await cellAt(ruler)).x).not.toBeCloseTo(before.x, 0);
 
   // pan: one finger on the empty board moves the content with it
@@ -295,7 +297,7 @@ test('phone: pinch zooms the board, one finger on the empty board pans it, a dou
     touch('touchEnd', [])
   ]);
   await expect.poll(async () => (await view()).userZoom).toBe(1);
-  expect((await view()).fitVisible).toBe(false);
+  await expect(fitButton).toBeHidden();
   await expect.poll(async () => (await cellAt(ruler)).x).toBeCloseTo(before.x, 0);
   expect(errors).toEqual([]);
 });
@@ -360,20 +362,97 @@ test("phone, zoomed in and panned away: the camera brings the car back to the mi
   expect(Math.abs(after.token.x - middle.x), JSON.stringify(after)).toBeLessThan(
     viewport.width * 0.08
   );
+
+  // the Fit button brings the whole track back, and goes away
+  await tid(page, 'hud-fit').tap();
+  await expect.poll(async () => (await page.evaluate(() => window.__srp!.view())).userZoom).toBe(1);
+  await expect(tid(page, 'hud-fit')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
-test('phone held upright: the lobby settings wrap inside the card, none runs off the screen (#175)', async ({
+// The home bar of an iPhone lifts the buttons; the track has to make room, or they take the taps on its outer lane.
+for (const size of [
+  { width: 874, height: 402 },
+  { width: 667, height: 320 }
+]) {
+  test(`phone with a home bar, ${size.width}x${size.height}: no button lies on the track, and Skip turn skips`, async ({
+    page
+  }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize(size);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 21 } });
+    await quickRace(page, { bots: 2, laps: 3 });
+    const skip = tid(page, 'hud-skip');
+    const box = (await skip.boundingBox())!;
+    expect(size.height - box.y - box.height, 'the home bar is simulated').toBeGreaterThan(21);
+
+    // every cell takes its own taps: the canvas is what lies there, not a button (Setup shows on this first turn)
+    await expect(tid(page, 'hud-setup')).toBeVisible();
+    const covered = () =>
+      page.evaluate(async () => {
+        const data = await (await fetch('/tracks/oval16_3lanes.json')).json();
+        return (data.cells as { id: string }[])
+          .map((c) => c.id)
+          .filter((id) => {
+            const p = window.__srp!.cellScreenPos(id)!;
+            return document.elementFromPoint(p.x, p.y)?.closest('button');
+          });
+      });
+    expect(await covered()).toEqual([]);
+    const track = await trackBox(page);
+    expect(track.b, JSON.stringify({ track, box })).toBeLessThan(box.y);
+
+    // car 1 in the pit lane right behind another car: nothing to play, so Skip turn is the move
+    const snap = await page.evaluate(() => window.__srp!.state());
+    const at: Record<number, string> = { 1: 'PIT_01', 2: 'PIT_02', 3: 'Z20_L3_00' };
+    const position = {
+      ...snap,
+      play: true,
+      activeCarId: 1,
+      cars: snap.cars.map((car) => ({
+        ...car,
+        cellId: at[car.carId]!,
+        isBot: false // the turn stays with the next car
+      }))
+    };
+    await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+    await waitForRace(page);
+    await expect(skip).toBeEnabled();
+    await skip.tap();
+    await expect
+      .poll(() => page.evaluate(() => window.__srp!.state().activeCarId), { timeout: 10_000 })
+      .not.toBe(1);
+    // the turn of a player with a name as long as they come (24 letters) is announced beside the buttons, Fit included
+    const edges = await page.evaluate(() => {
+      const part = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      part('hud-fit').hidden = false;
+      part('hud-banner').textContent = `Waiting for ${'W'.repeat(24)}`;
+      return {
+        banner: part('hud-banner').getBoundingClientRect().right,
+        buttons: part('hud-skip').parentElement!.getBoundingClientRect().left
+      };
+    });
+    expect(edges.banner).toBeLessThan(edges.buttons);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('phone held upright: the lobby settings and buttons wrap inside the card, none runs off the screen (#175)', async ({
   page
 }) => {
-  await page.setViewportSize({ width: 430, height: 932 });
   await page.goto('/solo');
-  const card = (await tid(page, 'lobby-bots')
-    .locator('xpath=ancestor::div[contains(@class,"card")]')
-    .boundingBox())!;
-  for (const id of ['lobby-bots', 'lobby-laps', 'lobby-track', 'lobby-bot-level']) {
-    const box = (await tid(page, id).boundingBox())!;
-    expect(box.x + box.width, id).toBeLessThanOrEqual(card.x + card.width);
+  const settings = ['lobby-bots', 'lobby-laps', 'lobby-track', 'lobby-bot-level'];
+  const buttons = ['lobby-start', 'lobby-season', 'lobby-leave'];
+  for (const width of [430, 360]) {
+    await page.setViewportSize({ width, height: 932 });
+    const card = (await tid(page, 'lobby-bots')
+      .locator('xpath=ancestor::div[contains(@class,"card")]')
+      .boundingBox())!;
+    for (const id of [...settings, ...buttons]) {
+      const box = (await tid(page, id).boundingBox())!;
+      expect(box.x + box.width, `${id} at ${width}`).toBeLessThanOrEqual(card.x + card.width);
+    }
   }
 });
 
