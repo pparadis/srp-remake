@@ -187,6 +187,9 @@ hudPart('[data-testid="hud-mute"]').addEventListener('click', toggleMute);
 hudPart('[data-testid="hud-fps-toggle"]').addEventListener('click', toggleFps);
 renderFps(hud, fpsOn, 'fps \u2026'); // `?fps`: the meter itself starts with the game (ensureGameStarted)
 const hudTimer = hudPart('[data-testid="hud-timer"]');
+// the setup menu covers that timer and shows a copy. A live list: the scene makes the menu later, and the interval
+// below needs no `document` for it (it can outlive a test's page).
+const timerCopies = document.getElementsByClassName('turn-timer-copy');
 const hudForceSkip = hudPart<HTMLButtonElement>('[data-testid="hud-force-skip"]');
 
 // `?seed=N` reproduces a solo race (bot personalities and grid); otherwise each race gets a fresh
@@ -357,8 +360,7 @@ function renderTurnTimer() {
     !raceOver &&
     document.body.dataset.screen === 'race';
   const remainingMs = turnDeadlineAt === null ? null : turnDeadlineAt - Date.now();
-  // the setup menu covers the HUD's timer, so it shows a copy (the scene makes it, after main.ts has loaded)
-  for (const timer of [hudTimer, ...document.querySelectorAll<HTMLElement>('.turn-timer-copy')]) {
+  for (const timer of [hudTimer, ...(timerCopies as HTMLCollectionOf<HTMLElement>)]) {
     timer.hidden = !(live && remainingMs !== null);
     if (live && remainingMs !== null) {
       timer.textContent = `Auto-play in ${formatCountdown(remainingMs)}`;
