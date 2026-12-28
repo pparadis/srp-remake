@@ -155,6 +155,8 @@ export class RaceScene extends Phaser.Scene {
     cell: TrackCell;
     origin: { x: number; y: number };
   } | null = null;
+  /** The server's turn counter, from its last state (0 solo). The session's own index is the place in the round. */
+  private serverTurn = 0;
   private setupPanel!: SetupPanel;
   private skipButton!: Phaser.GameObjects.Text;
   private setupButton!: Phaser.GameObjects.Text;
@@ -551,6 +553,7 @@ export class RaceScene extends Phaser.Scene {
       this.emitHud();
     }
     if (!applied) return;
+    this.serverTurn = lobby.raceState?.turnIndex ?? 0;
     this.dropStalePit(lobby);
     if (this.carTokens.size !== this.cars.length) {
       this.clearCarVisuals();
@@ -1567,8 +1570,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private openPitModal(cell: TrackCell, origin: { x: number; y: number }) {
-    const { turnIndex } = this.session;
-    this.pendingPit = { carId: this.activeCar.carId, turnIndex, cell, origin };
+    this.pendingPit = { carId: this.activeCar.carId, turnIndex: this.serverTurn, cell, origin };
     const token = this.getActiveToken();
     if (token) token.disableInteractive();
     this.openSetupPanel({
@@ -1604,7 +1606,7 @@ export class RaceScene extends Phaser.Scene {
   private dropStalePit(lobby: PublicLobby) {
     if (!this.pendingPit) return;
     const finished = lobby.status === 'FINISHED' || this.session.finished;
-    if (!finished && this.session.turnIndex === this.pendingPit.turnIndex) return;
+    if (!finished && this.serverTurn === this.pendingPit.turnIndex) return;
     this.closePitModal(true); // the refresh that follows moves it to where the server says
     if (finished) return;
     window.dispatchEvent(

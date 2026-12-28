@@ -160,7 +160,12 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
 
 // Online the turn can end, or the race finish, with the pit menu open. Needs a real browser: what is checked is where the
 // scene draws the car tokens. The server's states are sent as the page events main.ts sends, so no timer is waited out.
-for (const scenario of ['the turn passes to the bot', 'the turn passes to a human', 'race ends']) {
+for (const scenario of [
+  'the turn passes to the bot',
+  'the turn passes to a human',
+  'the turn comes round again', // a dropped connection: the states in between never arrived
+  'race ends'
+]) {
   test(`a pit menu open when ${scenario}: it closes and every car is where the server says`, async ({
     page
   }) => {
@@ -226,6 +231,7 @@ for (const scenario of ['the turn passes to the bot', 'the turn passes to a huma
     await send(1, 0, false); // the same turn again (a chat, a reconnect): the menu stays
     await expect(panel).toBeVisible();
     if (scenario === 'race ends') await send(1, 0, true);
+    else if (scenario === 'the turn comes round again') await send(3, 0, false);
     else await send(2, 1, false);
     await expect(panel).toBeHidden();
     const toast = page.getByTestId('hud-toast');
