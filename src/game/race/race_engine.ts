@@ -489,7 +489,7 @@ export function decideBotAction(
   }
   if (action.type === 'pit') {
     // Easy keeps whatever setup it has; Normal and Hard service with the cheapest-to-run one.
-    const setup = level === 'easy' ? car.setup : pitSetupFor(car, action.target, plan);
+    const setup = level === 'easy' ? car.setup : pitSetupFor(car, ctx.cellMap, plan);
     decision = {
       action: { type: 'pit', targetCellId: action.target.id, setup: structuredClone(setup) },
       trace,

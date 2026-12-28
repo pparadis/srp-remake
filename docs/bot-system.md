@@ -148,6 +148,7 @@ pass `"autopilot"` explicitly.
   - With a stop due, a move that ends with fewer cells to the entry than cars ahead (and two a lane still to cross) costs
     `queuePenalty` a cell: a car in a queue has to drive at least a cell a turn and would be pushed past.
   - With a stop due, a move that empties the tires or the tank pays for the crawl after it, unless it ends at the entry.
+    It decides single moves (`race_engine.test.ts`, "drifts to lane 1") and changes no average below.
 - **Setup (on the grid and at a stop)**: 32 psi, and the compound, wing level and fuel load from `bestSetup(cells)` in
   `bot_plan.ts`: for each of the 117 choices it projects the moves to cover the distance still to go (`projectedMoves`:
   it plays the pace plan below cycle by cycle, a stop costing `PIT_STOP_MOVES` = 8 turns; 6 to 8 give the same results, 5 is worse at 20 laps) and takes the fastest;
@@ -156,8 +157,9 @@ pass `"autopilot"` explicitly.
   any of the three. The fuel follows the distance (40 for 3 laps, 55 for 5, 75 for 8). Low wing: 2 laps on the small oval,
   1 on the big one.
   Every level is set up on the grid in `createRace` (the setup cannot change after the first move). Normal and Hard service
-  with the same choice at a stop, Easy keeps its setup there. The model is
-  a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
+  with the same choice at a stop, Easy keeps its setup there. At a stop the distance is counted from the pit exit to the
+  flag (`pitSetupFor`), so it is the same from every box: the line is halfway along the pit lane, and the lap count
+  changes there. The model is a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
 - **Final lap**: never enters the pit lane. A pit-lane crossing could now finish the race, but the lane is slow
   and the lap is not lost either way, so the rule is kept.
 
@@ -266,20 +268,29 @@ from every grid slot against 3 bots.
 
 #### Before and after wear per cell and bends (#297)
 
-48 seeds of 11 Normal bots, and 24 seeds of the four levels in every rotation. Laps 5 / 8 / 12, `main` first:
+96 seeds of 11 Normal bots, and 48 seeds of the four levels in every rotation. Laps 5 / 8 / 12, `main` first:
 
-|                                 | Small oval                               | Big oval                                  |
-| ------------------------------- | ---------------------------------------- | ----------------------------------------- |
-| Passes missed with a stop due   | 0 / 0 / 0.58 to 0 / 0 / 0.26             | 0 / 0.77 / 0.38 to 0 / 0.22 / 0.24        |
-| Cars that ran dry, %            | 0 / 12 / 32 to 0 / 1 / 17                | 0 / 31 / 37 to 0 / 7 / 7                  |
-| Turns to finish                 | 18.1 / 33.0 / 51.2 to 19.4 / 33.4 / 53.6 | 35.4 / 63.0 / 93.1 to 40.7 / 65.7 / 100.7 |
-| Moves started in a tow, %       | 48 / 42 / 39 to 60 / 54 / 49             | 47 / 38 / 33 to 59 / 46 / 38              |
-| Overtakes a race                | 74 / 133 / 225 to 71 / 99 / 199          | 173 / 338 / 364 to 226 / 290 / 364        |
-| Average place of Hard (mixed)   | 1.35 / 1.55 / 1.40 to 1.32 / 1.39 / 1.39 | 1.51 / 1.10 / 1.28 to 1.32 / 1.38 / 1.29  |
-| Average place of Normal (mixed) | 1.65 / 1.45 / 1.60 to 1.69 / 1.61 / 1.61 | 1.49 / 1.90 / 1.72 to 1.68 / 1.62 / 1.71  |
+|                                 | Small oval                               | Big oval                                 |
+| ------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| Passes missed with a stop due   | 0 / 0 / 0.60 to 0 / 0 / 0.27             | 0 / 0.72 / 0.37 to 0 / 0.18 / 0.22       |
+| Cars that ran dry, %            | 0 / 12 / 31 to 0 / 1 / 18                | 0 / 30 / 35 to 0 / 5 / 6                 |
+| Turns to finish                 | 18.1 / 33.1 / 51.1 to 19.4 / 33.3 / 53.2 | 35.4 / 62.9 / 93.0 to 40.7 / 65.2 / 99.9 |
+| Moves started in a tow, %       | 48 / 41 / 39 to 60 / 54 / 48             | 48 / 36 / 33 to 58 / 46 / 39             |
+| Overtakes a race                | 77 / 131 / 224 to 72 / 95 / 199          | 177 / 316 / 356 to 223 / 285 / 352       |
+| Average place of Hard (mixed)   | 1.39 / 1.56 / 1.43 to 1.32 / 1.35 / 1.08 | 1.55 / 1.10 / 1.29 to 1.27 / 1.34 / 1.18 |
+| Average place of Normal (mixed) | 1.61 / 1.44 / 1.57 to 1.68 / 1.65 / 1.92 | 1.45 / 1.90 / 1.71 to 1.73 / 1.66 / 1.82 |
+
+Hard runs dry more often over 12 laps of the big oval: 21 of 480 cars, 1 before. They miss an entry, crawl about three
+turns and still finish 1.05 on average.
 
 Five Normal bots with one style each (600 races, 3 / 5 / 8 / 12 laps): best to worst average place is 0.80 apart on the small
-oval and 1.07 on the big one (0.43 and 0.94 before), and no style wins more than 30% (34% before).
+oval and 1.29 on the big one (0.35 and 1.05 before), and no style wins more than 29% (33% before).
+
+What each part is worth (11 Normal bots, 12 laps, small oval, 200 seeds, missed passes a car and cars that ran dry; 0.28
+and 18% with all of them): without the pass early 0.60 and 31%, without the queue penalty 0.37 and 24%, with the old
+overshoot penalty (60) 0.39 and 18%, with the old lane bonus (6) 0.29 and 20%. The bend-aware price of a move
+(`tireStretch`) costs a few missed passes (0.26 with it, 0.20 without) and brings overtakes (354 against 328 a race over
+12 laps of the big oval).
 
 The numbers below are from before that.
 

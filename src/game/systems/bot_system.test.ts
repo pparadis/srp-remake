@@ -392,7 +392,8 @@ describe('normal policy scoring', () => {
       spineLen: 28,
       lane1FwdByZone: new Map(),
       tireLap: evenLap,
-      feederFwd: 26
+      feederFwd: 26,
+      exitFwd: 0
     };
     const map = new Map([from, outer, inner].map((c) => [c.id, c]));
     expect(evaluateNormalTargets(targets, makeCar(), map, plan).selectedCellId).toBe('B');
@@ -420,6 +421,7 @@ describe('normal policy scoring', () => {
       lane1FwdByZone: new Map(),
       tireLap: evenLap,
       feederFwd: 26,
+      exitFwd: 0,
       style
     });
     expect(evaluateNormalTargets(targets, soft, map, plan()).selectedCellId).toBe('B');
@@ -431,5 +433,54 @@ describe('normal policy scoring', () => {
     expect(scoreOfNine(PERSONALITIES.pusher)).toBeGreaterThan(
       scoreOfNine(PERSONALITIES.balanced) + 20
     );
+  });
+
+  // The parts of the plan that came with wear per cell and bends (#297).
+  describe('with little tire and fuel left', () => {
+    const at = (id: string, forwardIndex: number, laneIndex = 1) => ({
+      ...makeCell(id, laneIndex),
+      forwardIndex
+    });
+    const map = new Map([at('A0', 0, 2), at('middle', 8, 2), at('inner', 7)].map((c) => [c.id, c]));
+    const plan = (tireLap = evenLap): BotPlanContext => ({
+      raceLaps: 12,
+      resources,
+      spineLen: 28,
+      lane1FwdByZone: new Map(),
+      tireLap,
+      feederFwd: 19,
+      exitFwd: 12
+    });
+    const stopDue = makeCar({ tire: 15, fuel: 20 });
+    // a car that has had its stop on this visit plans no other: it saves what it has
+    const noStop = makeCar({ tire: 15, fuel: 20, pitServiced: true });
+    const score = (info: Partial<TargetInfo>, who: Car, context = plan()) =>
+      evaluateNormalTargets(makeTargets([['middle', { ...t(8), ...info }]]), who, map, context)
+        .candidates[0]!.score;
+
+    it('a move through a bend is not a waste of tire: every car has to drive it', () => {
+      const bendAhead = evenLap.map((i) => (i < 4 ? i : Math.min(27, i + 8)));
+      expect(score({ tireCost: 8 }, noStop, plan(bendAhead))).toBeGreaterThan(
+        score({ tireCost: 8 }, noStop) + 5
+      );
+    });
+
+    it('before a stop that is due it saves neither tires nor fuel: the stop replaces both', () => {
+      const pointsAPercent = (who: Car, kind: 'tireCost' | 'fuelCost') =>
+        score({ [kind]: 2 }, who) - score({ [kind]: 3 }, who);
+      expect(pointsAPercent(stopDue, 'tireCost')).toBeCloseTo(1, 5);
+      expect(pointsAPercent(stopDue, 'fuelCost')).toBeCloseTo(1, 5);
+      expect(pointsAPercent(noStop, 'fuelCost')).toBeGreaterThan(5);
+    });
+
+    it('a stop that is due is worth a cell to move in a lane', () => {
+      const targets = makeTargets([
+        ['middle', t(8)],
+        ['inner', { ...t(7), moveSpend: 8 }]
+      ]);
+      const pick = (who: Car) => evaluateNormalTargets(targets, who, map, plan()).selectedCellId;
+      expect(pick(stopDue)).toBe('inner');
+      expect(pick(noStop)).toBe('middle');
+    });
   });
 });

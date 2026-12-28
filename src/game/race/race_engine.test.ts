@@ -355,13 +355,13 @@ describe('decideBotAction', () => {
     const { state, car } = wornInPitLane();
     const decision = decideBotAction(ctx, state);
 
-    // the compound, wing and fuel load are the best for what is left of the 5 laps
+    // the compound, wing and fuel load are the best for what is left of the 5 laps after the pit exit
     expect(decision.action).toMatchObject({
       type: 'pit',
-      setup: { compound: 'medium', wing: 'high', fuelLoad: 55 }
+      setup: { compound: 'soft', wing: 'high', fuelLoad: 50 }
     });
     expect(applyAction(ctx, state, decision.action).ok).toBe(true);
-    expect(car).toMatchObject({ tire: 100, fuel: 55, state: 'PITTING', pitServiced: true });
+    expect(car).toMatchObject({ tire: 100, fuel: 50, state: 'PITTING', pitServiced: true });
   });
 
   it('Easy pits at 10 and keeps its own setup', () => {

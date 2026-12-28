@@ -1179,8 +1179,8 @@ and on an empty tire it costs nothing more).
 `resourceWeights` (`bot_plan.ts`) weigh the slow cells against a stop. HUD: `resourceWarning` (`hud.ts`), a sound at 20%
 and at 0, feed lines.
 
-**Tests.** `resource_system.test.ts`: the cap of 4 for each compound. `feature_reach.test.ts`: some cars run dry, fewer
-than half.
+**Tests.** `resource_system.test.ts`: the cap of 4 for each compound. `feature_reach.test.ts`: some cars run dry in
+long races, but at most a quarter of a Normal field, and most Easy cars get home over 5 laps.
 
 **Gaps and plans.** #283 plans a smaller cap below 40% and 15% tire, instead of one step at 0.
 

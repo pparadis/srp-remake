@@ -46,6 +46,8 @@ export interface BotPlanContext {
   tireLap: readonly number[];
   // forwardIndex of the lane-1 cell that leads into PIT_ENTRY (the only place a stop can start).
   feederFwd: number | null;
+  // Lane-1 place of the pit exit (0 without a pit lane).
+  exitFwd: number;
   // Who is driving and what it sees; absent in the HUD advice and in unit tests (neutral bot).
   style?: Personality;
   // Hard: also reads the field (see HARD_ADAPT).
@@ -73,24 +75,25 @@ function tireLapOf({ track, bendFactor, spineLen }: TrackIndex): readonly number
   return factors.map((f, i) => (i === 0 ? 0 : (worn += f * scale)));
 }
 
-const feederCache = new WeakMap<TrackIndex, number | null>();
+const pitCache = new WeakMap<TrackIndex, Pick<BotPlanContext, 'feederFwd' | 'exitFwd'>>();
 
 export function buildPlanContext(
   trackIndex: TrackIndex,
   raceLaps: number,
   resources: ResourceRules
 ): BotPlanContext {
-  let feederFwd = feederCache.get(trackIndex);
-  if (feederFwd === undefined) {
-    feederFwd = null;
+  let pit = pitCache.get(trackIndex);
+  if (!pit) {
+    pit = { feederFwd: null, exitFwd: 0 };
     for (const cell of trackIndex.cellMap.values()) {
+      if (cell.tags?.includes('PIT_EXIT')) pit.exitFwd = trackFwd(cell, trackIndex.lane1FwdByZone);
       if (cell.laneIndex !== 1) continue;
       const leadsToEntry = cell.next.some((id) =>
         (trackIndex.cellMap.get(id)?.tags ?? []).includes('PIT_ENTRY')
       );
-      if (leadsToEntry) feederFwd = cell.forwardIndex;
+      if (leadsToEntry) pit.feederFwd = cell.forwardIndex;
     }
-    feederCache.set(trackIndex, feederFwd);
+    pitCache.set(trackIndex, pit);
   }
   let tireLap = tireLaps.get(trackIndex);
   if (!tireLap) tireLaps.set(trackIndex, (tireLap = tireLapOf(trackIndex)));
@@ -100,7 +103,7 @@ export function buildPlanContext(
     spineLen: trackIndex.spineLen,
     lane1FwdByZone: trackIndex.lane1FwdByZone,
     tireLap,
-    feederFwd
+    ...pit
   };
 }
 
@@ -328,13 +331,19 @@ function searchBestSetup(cells: number, resources: ResourceRules, carFuel: numbe
   return structuredClone(best);
 }
 
-// The setup a stop should service with: the best one for what the car still has to cover from this cell.
-export function pitSetupFor(car: Car, cell: TrackCell, plan: BotPlanContext): CarSetup {
-  return bestSetup(
-    Math.max(0, plan.raceLaps * plan.spineLen - progressOf(car, cell, plan)),
-    plan.resources,
-    car.fuel
-  );
+// The setup a stop should service with: the best one from the pit exit to the flag, as the pit lane wears nothing. Counted
+// from where the car stands, never from its box: that can be past the start line, which its lap count has not seen yet. So
+// every box gives the same answer.
+export function pitSetupFor(
+  car: Car,
+  cellMap: Map<string, TrackCell>,
+  plan: BotPlanContext
+): CarSetup {
+  const cell = must(cellMap.get(car.cellId), 'cell of the car');
+  const { raceLaps, spineLen, exitFwd } = plan;
+  const toExit = (exitFwd - trackFwd(cell, plan.lane1FwdByZone) + spineLen) % spineLen;
+  const left = raceLaps * spineLen - progressOf(car, cell, plan) - toExit;
+  return bestSetup(Math.max(0, left), plan.resources, car.fuel);
 }
 
 /**
