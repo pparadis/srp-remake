@@ -135,7 +135,7 @@ pass `"autopilot"` explicitly.
   own box and out again: a car that dawdles holds up the ones behind it.
 - **Pit stop and the lanes** (#289): saving tires pulls a car outside, two lanes from the entry, so a car short of tires drove past
   its stop and ran dry. A due stop renews tires and fuel, so saving them is then worth nothing extra, each lane
-  inward earns `innerLaneBonus` (20 points: at 6 more cars miss the entry, from 40 up two to three times as many run dry), and a move that ends with fewer cells to the
+  inward earns `innerLaneBonus` (20 points: at 6 more cars miss the entry, from 40 up two to four times as many run dry), and a move that ends with fewer cells to the
   feeder than lanes to cross counts as missing it. Hard's position value counts the stop still to come, plus the cells it
   would crawl before the entry; without that it saved tires for the flag in a race with a stop and lost to Normal on the big
   oval. In traffic the feeder is often taken, and a flat price for missing it (6 cells) made a car a cell or two short

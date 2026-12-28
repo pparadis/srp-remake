@@ -280,7 +280,7 @@ const NORMAL = {
   finalLapPitAvoid: 1000,
   landOnFeederBonus: 80,
   overshootFeederPenalty: 60,
-  // per lane inward with a stop due: at 6 more cars miss the entry, from 40 up most run dry (#297)
+  // per lane inward with a stop due: at 6 more cars miss the entry, from 40 up two to four times as many run dry (#297)
   innerLaneBonus: 20
 } as const;
 

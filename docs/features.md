@@ -296,7 +296,7 @@ HUD: `TargetInfo.squeezePassed`, amber ring and preview, "push past 1 car" in th
 to a normal move, an empty tire, boxed in, every bot level), `race_session.test.ts`, `hud.test.ts` and
 `race_feed.test.ts` (what the player reads), `feature_reach.test.ts` (it comes up by choice on both ovals).
 
-**Gaps and plans.** On the last lap tire is worth little, so a push is cheap there. #297 looks at the tuning.
+**Gaps and plans.** On the last lap tire is worth little, so a push is cheap there. #297 left it as it is.
 
 **When you change it.** Look at the `squeeze` and `blockers` diagrams. Compare the pushes, the cars that ran dry and the
 missed pit entries that `feature_reach.test.ts` prints.
@@ -384,7 +384,7 @@ have a blue dashed ring.
   setup does not.
 - A [push](#squeeze) gets the saving on its cells, not on the 7% per car. Driving in the pit lane wears nothing anyway. The
   step from the track onto the pit entry gets the saving.
-- Example: hard tires, 5 laps, small oval, 8 cells in the middle lane: 3.8 tire and 5.2 fuel, or 3.4 and 4.2 in the tow.
+- Example: hard tires, 5 laps, small oval, 8 cells in the middle lane: 3.8 tire and 4.8 fuel, or 3.4 and 3.9 in the tow.
 
 ![Drafting: the cells where a car is tucked in behind the one ahead, the same on the outer lane's bend, and the tow discount and the slingshot](img/drafting.svg)
 
@@ -734,7 +734,7 @@ the rows behind the line. The seed also deals the bots' driving styles
 
 **Tests.** `bot_style.test.ts`: every slot once, every car on pole equally often, the pole sitter plays first.
 
-**Gaps and plans.** A known gap (#297, `bot_personalities.test.ts`): a scripted test driver starting last of 4 should not
+**Gaps and plans.** A known gap (left open by #297, `bot_personalities.test.ts`): a scripted test driver starting last of 4 should not
 finish second in a 3-lap race, but did in 10 of 13 such races.
 
 **When you change it.** Many tests rely on seed 0. The seed is stored with each race: a new draw changes what the old
@@ -1045,7 +1045,7 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 **Tests.** `movement_system.test.ts`: low wears more tire than medium, high less.
 
 **Gaps and plans.** The low wing is not worth it today: the bots' setup search (`bestSetup`) picks it at no race length
-from 1 to 50 laps, on either track. A known gap (#297, `bot_levels.test.ts`).
+from 1 to 50 laps, on either track. A known gap (left open by #297, `bot_levels.test.ts`).
 
 **When you change it.** Run the setup sweep (see [`compounds`](#compounds)): it covers every tire and wing.
 

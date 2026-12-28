@@ -9,7 +9,7 @@
   one copy of it, shared by the engine costs, the bots, the HUD and the setup menu.
   The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (a lap burns the same fuel in
-  every lane, #297). `formatStint` shows the pair, "≈ 5.0 laps inside, 5.6 outside (~18 moves)", in the car card, the setup
+  every lane, #297). `formatStint` shows the pair, "≈ 5.0 laps inside, 5.6 outside (~19 moves)", in the car card, the setup
   menu and the setup panel. The outside is never the shorter one; the two are equal when the tank ends the stint. The target
   tooltip adds "Inside lane: hard on tires (x1.05)" or
   "Outside lane: easy on tires (x0.81)" (none for lane 2).
