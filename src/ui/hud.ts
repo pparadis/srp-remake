@@ -10,6 +10,7 @@ import { must } from '../game/must';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
 import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
+import { withValues } from './values';
 
 export interface HudCar {
   carId: number;
@@ -351,14 +352,15 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
     const after = Math.max(0, before - cost);
     const span = document.createElement('span');
     span.className = `hud-${resourceLevel(after)}`;
-    span.textContent = `${label} ${Math.round(before)}% → ${Math.round(after)}%`;
+    span.append(...withValues(`${label} ${Math.round(before)}% → ${Math.round(after)}%`));
+    span.lastElementChild?.classList.add('is-result');
     return { span, empty: after <= 0 };
   };
   const squeeze = h.squeezePassed
     ? `Push past ${h.squeezePassed} car${h.squeezePassed > 1 ? 's' : ''} (-${h.squeezePassed * SQUEEZE_TIRE_PER_CAR}% tire) - Move ${h.moveSpend} - `
     : null;
   const lanes = h.laneChanges ? ` (${h.laneChanges} lane changes)` : '';
-  const nodes: Array<string | HTMLElement> = [squeeze ?? `Move ${h.moveSpend}${lanes} - `];
+  const nodes = withValues(squeeze ?? `Move ${h.moveSpend}${lanes} - `);
   if (h.isPit) {
     nodes.push('PIT stop: tire and fuel refilled');
   } else {
@@ -368,16 +370,18 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
     if (h.fuelPerCell !== undefined) {
       const rate = document.createElement('div');
       rate.className = 'hud-tooltip-rate';
-      rate.textContent = `uses ${h.tireCost.toFixed(1)} tire, ${h.fuelCost.toFixed(1)} fuel (${h.fuelPerCell.toFixed(2)} fuel a cell)`;
+      rate.append(
+        ...withValues(
+          `uses ${h.tireCost.toFixed(1)} tire, ${h.fuelCost.toFixed(1)} fuel (${h.fuelPerCell.toFixed(2)} fuel a cell)`
+        )
+      );
       nodes.push(rate);
     }
     if (h.laneTire) {
       const note = document.createElement('div');
       note.className = 'hud-tooltip-rate';
-      note.textContent =
-        h.laneTire.lane === 'inside'
-          ? `Inside lane: hard on tires (x${h.laneTire.factor.toFixed(2)})`
-          : `Outside lane: easy on tires (x${h.laneTire.factor.toFixed(2)})`;
+      const lane = h.laneTire.lane === 'inside' ? 'Inside lane: hard' : 'Outside lane: easy';
+      note.append(...withValues(`${lane} on tires (x${h.laneTire.factor.toFixed(2)})`));
       nodes.push(note);
     }
     if (h.drafted || h.slingshot) {
@@ -410,10 +414,6 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
   tip.replaceChildren(...nodes);
 }
 
-/**
- * The card of a picked target: the move, then Move here / Pit here and Cancel. It sits beside the cell, on the side
- * with room, so it stays on screen and off the cell itself.
- */
 /**
  * Puts a move's card (the hover tooltip, or the picked target's with its buttons) near its cell, inside the part of the
  * screen that shows, and off the other moves and the buttons as far as that goes. The positions are the HUD's own: both
@@ -535,7 +535,7 @@ export function bannerText(s: HudSnapshot): string {
 
 function setMeter(valueEl: HTMLElement, barEl: HTMLElement, label: string, percent: number) {
   const pct = Math.max(0, Math.min(100, percent));
-  valueEl.textContent = `${label} ${Math.round(pct)}%`;
+  valueEl.replaceChildren(...withValues(`${label} ${Math.round(pct)}%`));
   barEl.style.width = `${pct}%`;
   const level = resourceLevel(pct);
   valueEl.className = `hud-${level}`;
@@ -610,11 +610,11 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     const wing = q(root, 'hud-wing');
     wing.textContent = me.wing === 'medium' ? 'MED' : me.wing.toUpperCase();
     wing.title = `${me.wing} wing`;
-    q(root, 'hud-budget').textContent = `${me.remaining} / ${me.budget}`;
-    q(root, 'hud-stint').textContent = formatStint(me.stint);
+    q(root, 'hud-budget').replaceChildren(...withValues(`${me.remaining} / ${me.budget}`));
+    q(root, 'hud-stint').replaceChildren(...withValues(formatStint(me.stint)));
     const pace = q(root, 'hud-pace');
     pace.hidden = me.cap === undefined;
-    pace.textContent = paceText(me);
+    pace.replaceChildren(...withValues(paceText(me)));
     pace.classList.toggle('is-heavy', me.heavy === true);
     const draft = q(root, 'hud-draft');
     const ready = me.draftTurns >= DRAFT_SLINGSHOT_TURNS;

@@ -106,6 +106,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   move points come from the car's move cycle, `-` when it rolled over). `lastLapMoves` keeps those that ended within
   `spineLen` cells of the car; `HudSnapshot.follow` lists them and `RaceScene.drawFollowedCar()` draws them (a faint white
   line, dots, a ring round the car; `C` hides it). Page-only: an online reload starts it empty. Sandbox edits clear it.
+- A number in a sentence the game wrote goes in with `withValues(text)` (`src/ui/values.ts`), which marks it `.val` (heavy,
+  full-strength ink; the warning's own color on a warning). Not for text with a player's name, which can hold digits.
 - Strategy readouts (stint estimate, pit chip, result-aware tooltip, pit-stop stints) come from
   `src/game/systems/strategy.ts`, which reuses the bots' wear math in `bot_plan.ts`: do not write a second copy.
 - Cars glide to their cells (#85): `RaceSession.drainMoves()` gives the cars that moved, in order, and

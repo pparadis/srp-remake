@@ -374,6 +374,45 @@ describe('hud', () => {
     );
   });
 
+  it('marks every value of a move card, the drag one and the tap one, and leaves the sentence as it reads', () => {
+    const move = {
+      x: 1,
+      y: 2,
+      distance: 7,
+      moveSpend: 7,
+      tireCost: 4.3,
+      fuelCost: 3.1,
+      fuelPerCell: 0.44,
+      laneTire: { lane: 'inside' as const, factor: 1.05 },
+      isPit: false,
+      squeezePassed: 2,
+      tireBefore: 100,
+      fuelBefore: 95
+    };
+    renderHud(root, snap({ hover: move, selection: move }));
+    for (const id of ['hud-tooltip', 'hud-select-info']) {
+      const card = root.querySelector(`[data-testid="${id}"]`)!;
+      const marked = (selector: string) =>
+        [...card.querySelectorAll(selector)].map((value) => value.textContent);
+      expect(marked('.val')).toEqual([
+        '2',
+        '-14%',
+        '7',
+        '100%',
+        '96%',
+        '95%',
+        '92%',
+        '4.3',
+        '3.1',
+        '0.44',
+        'x1.05'
+      ]);
+      expect(marked('.is-result')).toEqual(['96%', '92%']);
+      expect(card.textContent).toContain('tire 100% → 96% - fuel 95% → 92%');
+      expect(card.textContent).toContain('uses 4.3 tire, 3.1 fuel (0.44 fuel a cell)');
+    }
+  });
+
   it('tooltip names the lane changes of a route that changes lane 2 or more times', () => {
     const hover = {
       x: 1,
