@@ -16,7 +16,7 @@ import {
 import { must } from '../must';
 import { computeMoveSpend } from './move_budget_system';
 import { moveFactor, roundWear } from './resource_system';
-import { laneTireFactors } from './lane_trade_off';
+import { laneFuelFactor, laneTireFactors } from './lane_trade_off';
 
 export interface TargetInfo {
   distance: number;
@@ -76,7 +76,7 @@ export function setupFactors(setup: CarSetup): {
 }
 
 // The tire factor of a cell walked in a lane: the inside is hard on tires, the outside easy on them, from the track's
-// lane lengths (#268, lane_trade_off.ts). Fuel is the same in every lane.
+// lane lengths (#268, lane_trade_off.ts).
 export function laneTireFactor(laneIndex: number, trackIndex: TrackIndex): number {
   return laneFactor(laneIndex, laneTireFactors(trackIndex));
 }
@@ -100,7 +100,14 @@ function computeCosts(
   const tireCost = roundWear(
     distance * costs.tireRate * size.tire * aeroTire * tireLaneFactor * draftTire
   );
-  const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);
+  const fuelCost = roundWear(
+    distance *
+      costs.fuelRate *
+      size.fuel *
+      aeroFuel *
+      laneFuelFactor(laneIndex, trackIndex) *
+      draftFuel
+  );
 
   return { tireCost, fuelCost };
 }

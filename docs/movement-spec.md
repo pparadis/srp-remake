@@ -58,10 +58,11 @@ tires, only the cap and the wear do.
 The rule and the table are in [`lane-trade-off`](features.md#lane-trade-off). Before it, lane 3 cost more of everything for
 nothing, and 76% of the moves ended in lane 1.
 
-- `LANE_TIRE_INNER` is 1.05, not 1.10: at 1.10 a medium set needs about 73% of its laps outside to finish 5 laps, and then
-  overruns the fuel margin. At 1.05 it needs about 35%.
-- On tires alone a fresh medium set at 8-point moves lasts about 4.8 laps of a 5-lap race in lane 1, and 5.4 in lane 3.
-  With the fuel the outside burns, neither extreme finishes by itself.
+- `LANE_TIRE_INNER` is 1.05, not 1.10: at 1.10 a medium set needs about 73% of its laps outside to finish 5 laps. At 1.05
+  it needs about 35%.
+- A fresh medium set at 8-point moves lasts about 4.8 laps of a 5-lap race in lane 1, and 5.4 in lane 3.
+- Fuel goes by progress, not by cell (#297). At the same fuel per cell the longer lap emptied the tank first, so on the
+  small oval a stint outside was up to 13% shorter than one inside (hard tires) and never longer over 5 laps.
 - About 14% of the moves into lane 3 on the small oval are a slingshot, which skips the point of the lane change.
 
 ### Play order (#138)

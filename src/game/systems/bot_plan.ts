@@ -87,8 +87,8 @@ export function buildPlanContext(
 }
 
 /**
- * Wear per cell of progress (#268). The plan counts the middle lane's tire (a mixed race) and fuel at 1 (the tank's
- * margin covers the longer outside laps); a `lane` asks for that lane's own tire and fuel, as the stint readout does.
+ * Wear per cell of progress. Fuel is the same in every lane (#297); the plan counts the middle lane's tire (a mixed
+ * race), and a `lane` asks for that lane's own, as the stint readout does.
  */
 export function wearPerCell(
   setup: CarSetup,
@@ -97,9 +97,10 @@ export function wearPerCell(
 ): { tire: number; fuel: number } {
   const { aeroTire, aeroFuel } = setupFactors(setup);
   const { tireRate, fuelRate } = resources.wearRates(setup);
-  const tireLane = resources.laneWear.tire[lane ?? 'middle'];
-  const fuelLane = lane ? resources.laneWear.fuel[lane] : 1;
-  return { tire: tireRate * aeroTire * tireLane, fuel: fuelRate * aeroFuel * fuelLane };
+  return {
+    tire: tireRate * aeroTire * resources.laneTire[lane ?? 'middle'],
+    fuel: fuelRate * aeroFuel
+  };
 }
 
 export function progressOf(car: Car, cell: TrackCell, plan: BotPlanContext): number {

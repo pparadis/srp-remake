@@ -128,10 +128,10 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - Play order (#138): re-sorted by the standings every round, leader first (`nextTurn` in `race_engine.ts`); the server
   sends `turnOrder`.
 - Lanes as a trade-off (#268): tire wear per cell by lane from the track's lane lengths (`lane_trade_off.ts`,
-  `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the inside hard on tires, the outside easy for its extra cells) and fuel 1
-  per cell in every lane. `ResourceRules.laneWear` carries the table to the bots (`wearPerCell` plans the middle lane's tire)
-  and the HUD (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip a lane line). The known racing gaps are the
-  `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`), left for #297.
+  `LANE_TIRE_INNER` 1.05, `LANE_PAYBACK` 0.8: the inside hard on tires, the outside easy for its extra cells); a lap burns
+  the same fuel in every lane (`laneFuelFactor`, #297). `ResourceRules.laneTire` carries the tire table to the bots
+  (`wearPerCell` plans the middle lane's tire) and the HUD (`stintEstimate` returns `lapsInside` / `lapsOutside`, the tooltip
+  a lane line). The known racing gaps are the `KNOWN GAP` tests (`it.fails`, listed in `docs/bot-system.md`).
 - Movement is BFS on `next[]`. Movement rules compare cells by lap position (`lapAhead` in `track_index.ts`), never by
   `forwardIndex`, which repeats on the outer lanes' bends (#114). Laps use `forwardIndex`.
 - No sideways lane changes: a lane-change target must be `DIAGONAL_MIN_GAIN` (0.5) ahead by lap position AND in a later

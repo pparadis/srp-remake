@@ -452,11 +452,11 @@ describe('decideBotAction', () => {
       expect(cell.laneIndex).not.toBe(0);
     });
 
-    it('drifts to lane 1 towards the entry when a stop is due, and never overshoots it', () => {
-      // Z20_L2 is 7 cells before the entry; with 5 % tire left a long move would wear the tires out, so it
-      // takes a shorter one in lane 1.
+    it('drifts to lane 1 when a stop is due', () => {
+      // From Z20_L2 the cell that leads to the entry is a step to the side, which is no move: it goes to lane 1 for the
+      // next time round, with a move that does not empty its 5 % of tire.
       const cell = targetCell(setup(12, 4, 'Z20_L2_00'));
-      expect(cell.id).toBe('Z25_L1_00');
+      expect(cell.id).toBe('Z26_L1_00');
     });
   });
 

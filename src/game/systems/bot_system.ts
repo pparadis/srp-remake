@@ -280,7 +280,8 @@ const NORMAL = {
   finalLapPitAvoid: 1000,
   landOnFeederBonus: 80,
   overshootFeederPenalty: 60,
-  innerLaneBonus: 6
+  // per lane inward with a stop due: at 6 more cars miss the entry, from 40 up most run dry (#297)
+  innerLaneBonus: 20
 } as const;
 
 // `plan` carries the race context; without it the pit and final-lap parts are skipped.
@@ -305,8 +306,8 @@ export function evaluateNormalTargets(
   const toFeeder = plan && from && !inPitLane ? cellsToFeeder(from, plan) : null;
   const weights =
     plan && from && !inPitLane ? resourceWeights(car, from, plan) : { tire: 1, fuel: 1 };
-  // A due stop replaces the tires: saving them then only holds the car outside, past the pit entry (#289).
-  if (stopDue) weights.tire = 1;
+  // A due stop renews tires and fuel: saving them then only holds the car outside, past the pit entry (#289, #297).
+  if (stopDue) weights.tire = weights.fuel = 1;
   let overshootPenalty: number = NORMAL.overshootFeederPenalty;
   if (stopDue && plan && from && toFeeder !== null) {
     // A miss also costs the cells crawled on empty before the entry comes round again, ten points each.

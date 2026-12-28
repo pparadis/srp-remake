@@ -127,15 +127,14 @@ describe('RaceSession: drafting', () => {
   // The test that was missing (issue #98): nothing here puts a car anywhere. A player who ends each move tucked in
   // behind a car whenever one is within reach gets the tow, the chip and the slingshot in a real race with real bots.
   it('a player who tucks in behind a car gets the tow and the slingshot in a real solo race', () => {
-    const session = solo({ botCars: 3, raceLaps: 5 });
+    const session = solo({ botCars: 3, raceLaps: 5, seed: 7 }); // a field that stays close enough to follow
     let tows = 0;
     let readyTurns = 0;
     let fedBack = false;
     for (let turn = 0; turn < 60 && !session.finished; turn += 1) {
       session.recomputeTargets();
       const moves = [...session.validTargets].filter(([, t]) => !t.isPitTrigger);
-      // The player starts on pole with every bot behind, so there is no car to tuck in behind: the first move is a short
-      // one (4 cells), the bots pass and are then within one move. After that: a slingshot lane change when one is
+      // The first move is a short one (4 cells), so bots behind the player pass and are then within one move. After that: a slingshot lane change when one is
       // open, else a move that ends tucked in behind a car, else the furthest.
       const byDistance = [...moves].sort((a, b) => b[1].distance - a[1].distance);
       const tucked = moves

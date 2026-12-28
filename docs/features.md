@@ -404,8 +404,9 @@ look for a tow. HUD: chip, streaks and rings, see
 **Tests.** `draft_system.test.ts` (who counts as ahead), `movement_system.test.ts` (the savings), `race_engine.test.ts`
 (the count), `feature_reach.test.ts` (10 to 95% of moves start in a tow).
 
-**Gaps and plans.** Since [`lane-trade-off`](#lane-trade-off) the field spreads over more lanes and tows are rarer: in
-5-lap bot races on the small oval, 38% of moves start in a tow, 55% before. #297 looks at it.
+**Gaps and plans.** The aim is about 45% of moves starting in a tow (#268). With 11 Normal bots it is 48% over 5 laps on
+both ovals, but 44% (small) and 35% (big) over 12, and with 4 cars it is 10 to 28%. A tow of three cells instead of two
+measured 56 and 46% over 12 laps, 62% over 5: a question for the owner in #297.
 
 **When you change it.** Read the tow share that `feature_reach.test.ts` prints, on both ovals. Look at the `drafting`
 diagram.
@@ -441,8 +442,9 @@ The diagram is under [`drafting`](#drafting).
 
 **Gaps and plans.** On the small oval the slingshot often has nothing to waive: from 23 of the 32 outside-lane cells, all
 the straights included, and from 2 of the 30 middle-lane cells. There the way to the next lane starts with a step to the
-side, which has no surcharge. The inside lane and the big oval always have one. #297 looks at it. In 3-lap bot races it
-comes up 2.4 times a race on the small oval and 9.4 times on the big one, which is twice as long.
+side, which has no surcharge. The inside lane and the big oval always have one. In play it matters little over 5 laps
+(1% of the turns with the slingshot open have nothing to waive) and more over 12 (36%, 11 bots, #297). In 3-lap bot races
+it comes up 2.6 times a race on the small oval and about 10 times on the big one, which is twice as long.
 
 **When you change it.** Try both ovals and all three lanes: they do not have the same kinds of lane change.
 
@@ -959,10 +961,10 @@ play 9), [`race-sized-wear`](#race-sized-wear), [`worn-out`](#worn-out).
 Bots: `bestSetup` (`bot_plan.ts`) plays out every tire, wing and fuel load on paper and takes the fastest. HUD: the chip,
 "Max 8 a move", one stint line for each compound in the panels.
 
-**Tests.** `car_resources.test.ts`: caps and budgets.
+**Tests.** `car_resources.test.ts`: caps and budgets. `bot_levels.test.ts`: each compound is the fastest at some race length
+up to 14 laps, for a car alone.
 
-**Gaps and plans.** A known gap (#297, `bot_levels.test.ts`): every compound should be the fastest at some race length for
-a car alone, but hard is not, up to 14 laps.
+**Gaps and plans.** None known.
 
 **When you change it.** Run the setup sweep, `npx tsx tools/bot_bench.ts --setups`: no setup may win at every length.
 
@@ -1058,7 +1060,7 @@ laps a stop starts to pay.
 - Tire per cell = 100 / (stint x [life of the compound](#compounds)). Fuel per cell = 100 / (stint x 1.1): a full tank
   has 10% to spare.
 - What a move wears:
-  `cells x rate x size of the move x wing x lane x tow`, rounded to 0.1, for tire and fuel each. Fuel has no lane factor.
+  `cells x rate x size of the move x wing x lane x tow`, rounded to 0.1, for tire and fuel each.
 - Neither goes below 0. You may play a move that empties one.
 - Example: 5 laps on the small oval is a stint of 140 cells. Medium tires lose 100 / 140 = 0.71 a cell, and fuel 0.65. A
   move of 8 cells in the inside lane with a medium wing wears 8 x 0.71 x 1.05 = 6.0 tire and 5.2 fuel.
@@ -1121,34 +1123,39 @@ says "Inside lane: hard on tires (x1.05)" or "Outside lane: easy on tires (x0.81
 
 **The rule.**
 
-- Tire wear per cell depends on the lane, fuel does not.
+- A lap burns the same fuel in every lane. A lap outside wears the tires less, and takes more move points.
+- Wear per cell, for the tires:
 
   | Track      | Lane 1 | Lane 2 | Lane 3 | A lap in lane 3 against lane 1       |
   | ---------- | ------ | ------ | ------ | ------------------------------------ |
   | Small oval | x1.05  | x0.92  | x0.81  | 11.4% less tire for 14.3% more cells |
   | Big oval   | x1.05  | x0.98  | x0.92  | 5.7% less tire for 7.1% more cells   |
 
-- From the lane lengths of the track: with `extra` the share by which the lane is longer than lane 1, the factor is
-  1.05 x (1 - 0.8 x extra) / (1 + extra).
+- From the lane lengths of the track: with `extra` the share by which the lane is longer than lane 1, the tire factor is
+  1.05 x (1 - 0.8 x extra) / (1 + extra), and the fuel factor 1 / (1 + extra): x1, x0.93 and x0.88 on the small oval, x1,
+  x0.97 and x0.93 on the big one.
 - The lane where the move **ends** counts, for the whole move. The pit lane has no factor.
-- The outside burns more fuel per lap, because it has more cells.
+- Example: a fresh medium set and 95 fuel in a 5-lap race on the small oval last 5.0 laps inside and 5.6 outside. On hard
+  tires the fuel ends the stint, so both lanes last the same.
 
-**Why.** The inside was best at everything, so three quarters of all moves ended there. #268
+**Why.** The inside was best at everything, so three quarters of all moves ended there. #268 The outside then burned more
+fuel per lap, so on the small oval a stint there was the shorter one. #297
 
 **Works with.** [`race-sized-wear`](#race-sized-wear), [`slingshot`](#slingshot), [`one-lane-a-move`](#one-lane-a-move),
 [`pit-entry`](#pit-entry) (a car saving tires outside is two lanes from the pits), [`drafting`](#drafting) (tows got
 rarer).
 
-**In the code.** `laneTireFactors` and `laneWearPerProgress` (`lane_trade_off.ts`), `LANE_TIRE_INNER` and `LANE_PAYBACK`
-(`constants.ts`). [Why these values](movement-spec.md#lanes-as-a-trade-off-268). Bots: the plan counts the middle lane
+**In the code.** `laneTireFactors`, `laneFuelFactor` and `laneTirePerProgress` (`lane_trade_off.ts`), `LANE_TIRE_INNER` and
+`LANE_PAYBACK` (`constants.ts`). [Why these values](movement-spec.md#lanes-as-a-trade-off-268). Bots: the plan counts the middle lane
 (`wearPerCell`, `bot_plan.ts`), and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is worth to them. HUD:
 `RaceSession.laneTireHud`, `stintEstimate`.
 
-**Tests.** `lane_trade_off.test.ts` (the table on both ovals), `race_engine.test.ts` (wear by lane, bots still reach the
-pits), `feature_reach.test.ts` (lane 3 gets 10 to 30% of the moves, more from cars short of tires).
+**Tests.** `lane_trade_off.test.ts` (the table on both ovals, a stint outside at least as long as one inside),
+`race_engine.test.ts` (wear by lane, bots still reach the pits), `feature_reach.test.ts` (lane 3 gets 10 to 30% of the
+moves, more from cars short of tires).
 
-**Gaps and plans.** To tune in #297: on the small oval the outside saves tires but the fuel runs out first, so a stint
-there is not longer. Known gaps: a scripted test driver should win some 5-lap races and on average place better than third
+**Gaps and plans.** A car alone is still fastest inside: the outside makes tires last, it is not quicker. The rounding to
+0.1 can eat the fuel factor (hard tires and high wing, 12 laps on the big oval, moves of 7). Known gaps: a scripted test driver should win some 5-lap races and on average place better than third
 (`bot_personalities.test.ts`), and a Defender bot alone on the track should work its way inside
 (`bot_style_score.test.ts`).
 
@@ -1188,6 +1195,8 @@ than half.
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-28: `lane-trade-off`: a lap burns the same fuel in every lane, so a stint outside is no longer cut short by the
+  tank. It was the same fuel per cell. #297
 - 2026-12-27c: `squeeze` and `pit-exit-squeeze` become the push past a car: offered next to the normal moves instead of only
   when boxed in, straight ahead only, for 7% tire per car instead of 2 points, and with the tow saving. A car with nothing
   but pushes may skip (`skip-only-when-stuck`). #331

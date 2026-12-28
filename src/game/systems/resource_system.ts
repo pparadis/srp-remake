@@ -19,7 +19,7 @@ import {
 } from '../constants';
 import type { RaceScale, ResourceRules } from '../rules/resource_rules';
 import type { CarSetup } from '../types/car';
-import { laneWearPerProgress, type LaneWear } from './lane_trade_off';
+import { laneTirePerProgress, type LaneTable } from './lane_trade_off';
 import type { TrackIndex } from './track_index';
 
 /** Cells one tank and one tire set are sized for: a stint of at most STINT_LAPS laps. */
@@ -86,13 +86,13 @@ export function resourcesOf(
   const key = `${race.raceLaps}x${race.spineLen}x${[...trackIndex.laneLength].join('x')}`;
   let rules = rulesByRace.get(key);
   if (!rules) {
-    rules = makeRules(race, laneWearPerProgress(trackIndex));
+    rules = makeRules(race, laneTirePerProgress(trackIndex));
     rulesByRace.set(key, rules);
   }
   return rules;
 }
 
-function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
+function makeRules(race: RaceScale, laneTire: LaneTable): ResourceRules {
   const rules: ResourceRules = {
     isValidSetup(setup) {
       const { psi } = SETUP_LIMITS;
@@ -136,7 +136,7 @@ function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
       car.tire = 100;
       car.fuel = Math.max(car.fuel, fuelLoadOf(car.setup));
     },
-    laneWear
+    laneTire
   };
   return rules;
 }

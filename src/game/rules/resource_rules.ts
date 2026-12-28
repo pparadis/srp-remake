@@ -1,7 +1,7 @@
 // The tire, fuel and move-size rules of one race (#148). The engine, the bots, the strategy readouts and the HUD ask
 // `resourcesOf(state, trackIndex)`; none of them reads a wear constant directly.
 import type { Car, CarSetup } from '../types/car';
-import type { LaneWear } from '../systems/lane_trade_off';
+import type { LaneTable } from '../systems/lane_trade_off';
 
 type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
 
@@ -35,6 +35,6 @@ export interface ResourceRules {
   gridSetup(car: Wearing, setup: CarSetup): void;
   /** What a pit stop does to the car: fits `setup` (when given) and refills. */
   pitService(car: Wearing, setup: CarSetup | null): void;
-  /** What each main lane wears per cell of progress (#268): the bots' plan and the stint readout. */
-  laneWear: LaneWear;
+  /** What each main lane wears the tire per cell of progress (#268): the bots' plan and the stint readout. */
+  laneTire: LaneTable;
 }

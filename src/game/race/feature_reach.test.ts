@@ -158,8 +158,9 @@ describe.each([
   { name: 'the oval', raceCtx: ctx },
   { name: 'the big oval', raceCtx: bigCtx }
 ])('rules come up in play on $name', ({ name, raceCtx }) => {
-  // 3 laps; 4 and 8 cars (a thin field and a crowded one); 10 seeds: more than the 4 that once hid a failure.
-  const seeds = Array.from({ length: 10 }, (_slot, i) => i + 1);
+  // 3 laps; 4 and 8 cars (a thin field and a crowded one); 40 seeds: a push (0.35 a race on the small oval) and a pass of 2
+  // cars (0.06) are rare, and in 10 seeds they came up too little half the time (#297).
+  const seeds = Array.from({ length: 40 }, (_slot, i) => i + 1);
   const reach = play(raceCtx, [4, 8], seeds, 3);
 
   it('prints what the bots did, so a drift inside the bands is visible', () => {
@@ -496,7 +497,7 @@ describe.each([
     console.log(
       `${name}: 16 laps, 8 Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(0)}% ran dry`
     );
-    // Measured 0.51 and 27% (oval), 0.35 and 21% (big oval); 0.81 and 48%, 0.54 and 39% with a miss at a flat price.
+    // Measured 0.60 and 21% (oval), 0.23 and 15% (big oval); 0.81 and 48%, 0.54 and 39% with a miss at a flat price.
     expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.65);
     expect(dry, 'cars that ran dry, %').toBeLessThanOrEqual(33);
   }, 60_000);

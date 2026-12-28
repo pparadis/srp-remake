@@ -169,11 +169,11 @@ describe('wear plan by lane', () => {
     expect(planned.fuel).toBeCloseTo(fuelRate, 5);
   });
 
-  it('a lane asks for its own wear: the outside saves tire and burns fuel by its length', () => {
+  it('a lane asks for its own wear: the outside saves tire, and a lap burns the same fuel [lane-trade-off]', () => {
     const inner = wearPerCellFor(medium, resources, 'inner');
     const outer = wearPerCellFor(medium, resources, 'outer');
     expect(outer.tire).toBeLessThan(inner.tire);
-    expect(outer.fuel / inner.fuel).toBeCloseTo(32 / 28, 5);
+    expect(outer.fuel).toBe(inner.fuel);
   });
 });
 

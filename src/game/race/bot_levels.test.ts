@@ -131,12 +131,12 @@ describe('setup sweep', () => {
   });
   const gate = setupSweepGate(rows);
 
-  // `fails`: green while the check below does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP (#297): has every compound fastest at some race length', () => {
-    // measured: hard never is at these lengths (closest at 8: 32.00 turns, medium 31.75), only at 15 laps
+  // Hard was the fastest at none of these lengths while the outside burned more fuel a lap (#297).
+  it('has every compound fastest at some race length [compounds]', () => {
     expect(gate.everyCompoundWinsSomewhere, gate.winners.join(', ')).toBe(true);
   });
 
+  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
   it.fails('KNOWN GAP (#297): the bots pick the low wing at some race length [wing]', () => {
     // `createRace` deals `bestSetup`: high or medium at every length from 1 to 50 laps, on both ovals
     const wings = [ctx, createRaceContext(parseTrack(bigOval))].flatMap((raceCtx) =>
