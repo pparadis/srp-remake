@@ -103,7 +103,7 @@ export interface ServerStateResult {
 
 /** One move of a car, kept to show the followed car's last lap (#135). */
 export interface CarMove extends HudMove {
-  /** The cells it drove through, first cell included (movePath): the board's trail. */
+  /** The cells it drove through, first cell included (drivenPath): the board's trail. */
   path: string[];
   /** Where it ended, in cells from the start line (as HudCar.progress). */
   progress: number;
@@ -527,16 +527,17 @@ export class RaceSession {
     const standing = new Map(before.cars.map((car) => [car.carId, car.cellId]));
     for (const car of carsMovedInOrder(before, this.race)) {
       const from = standing.get(car.carId) ?? null;
+      const stood = before.cars.map((c) => ({ ...c, cellId: standing.get(c.carId) ?? c.cellId }));
       standing.set(car.carId, car.cellId);
       if (!this.movedCars.includes(car.carId)) this.movedCars.push(car.carId);
       if (from) {
-        const blocked = new Set(
-          [...standing].filter(([id]) => id !== car.carId).map(([, cellId]) => cellId)
+        const prev = must(
+          before.cars.find((c) => c.carId === car.carId),
+          'car in the earlier state'
         );
-        const path = movePath(this.ctx.trackIndex, from, car.cellId, blocked);
+        const path = this.drivenPath({ ...before, cars: stood }, prev, car.cellId);
         this.lastPaths.set(car.carId, path);
-        const prev = before.cars.find((c) => c.carId === car.carId);
-        if (prev) this.recordMove(prev, car, path, spentOn(prev, car));
+        this.recordMove(prev, car, path, spentOn(prev, car));
       }
     }
   }
@@ -563,17 +564,39 @@ export class RaceSession {
   // Cars that changed cell since the board last looked, in the order they moved (a car appears once).
   private movedCars: number[] = [];
 
-  // The cells each car drove through on its last move (movePath, round the cars standing there when it moved): the
+  // The cells each car drove through on its last move (drivenPath, with the cars standing where they stood then): the
   // board's trail, and "what happened while I waited". A car keeps its trail until it moves again.
   private readonly lastPaths = new Map<number, string[]>();
+
+  // The way `car` drives to a cell in `race`: round the other cars, or straight through them when the move is a push (#331).
+  private drivenPath(race: RaceState, car: Car, toCellId: string): string[] {
+    const pushed = computeTargets(this.ctx, race, car).get(toCellId)?.squeezePassed;
+    const others = pushed ? [] : race.cars.filter((c) => c.carId !== car.carId);
+    return movePath(
+      this.ctx.trackIndex,
+      car.cellId,
+      toCellId,
+      new Set(others.map((c) => c.cellId))
+    );
+  }
+
+  /** The way a car's token drives between two cells: its last move, or the one the server has not answered yet. */
+  glidePath(carId: number, fromCellId: string, toCellId: string): string[] {
+    const last = this.lastMovePath(carId);
+    if (last[0] === fromCellId && last.at(-1) === toCellId) return last;
+    const car = must(
+      this.cars.find((c) => c.carId === carId),
+      'car of a token'
+    );
+    return this.drivenPath(this.race, { ...car, cellId: fromCellId }, toCellId);
+  }
 
   private noteMoved(before: RaceState, carId: number, moveSpend: number) {
     const car = this.cars.find((c) => c.carId === carId);
     const prev = before.cars.find((c) => c.carId === carId);
     if (!car || !prev || car.cellId === prev.cellId) return;
     if (!this.movedCars.includes(carId)) this.movedCars.push(carId);
-    const blocked = new Set(this.cars.filter((c) => c.carId !== carId).map((c) => c.cellId));
-    const path = movePath(this.ctx.trackIndex, prev.cellId, car.cellId, blocked);
+    const path = this.drivenPath(before, prev, car.cellId);
     this.lastPaths.set(carId, path);
     this.recordMove(prev, car, path, moveSpend);
   }
@@ -671,10 +694,6 @@ export class RaceSession {
     const cellId = this.selectedTarget()?.cellId ?? hoverCellId;
     const info = cellId ? this.validTargets.get(cellId) : undefined;
     if (!cellId || !info) return null;
-    // a squeeze passes through the cars: do not route it round them
-    const blocked = info.squeezePassed
-      ? new Set<string>()
-      : new Set(this.cars.filter((c) => c.carId !== this.activeCar.carId).map((c) => c.cellId));
     const kind: MovePreview['kind'] = info.isPitTrigger
       ? 'pit'
       : info.squeezePassed
@@ -685,7 +704,7 @@ export class RaceSession {
     return {
       cellId,
       kind,
-      cells: movePath(this.ctx.trackIndex, this.activeCar.cellId, cellId, blocked)
+      cells: this.drivenPath(this.race, this.activeCar, cellId)
     };
   }
 

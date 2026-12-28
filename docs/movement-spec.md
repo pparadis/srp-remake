@@ -87,8 +87,10 @@ The rule is [`squeeze`](features.md#squeeze). `computeTargets` calls `computeSqu
   the first car is a target. There is one path, so the cars on it are the cars passed.
 - `tireCost` is the wear of the cells (with the tow saving) plus `SQUEEZE_TIRE_PER_CAR` for each car.
 - `TargetInfo.squeezePassed` is set on squeeze targets only.
-- The version before #331 could also end in the next lane. In 120,000 random crowded positions on both ovals, no car that
-  could squeeze then is without a target now.
+- The version before #331 could also end in the next lane, so a car with few points left behind a long queue (about 4 cars in
+  its lane) can have no target now where it had one then. It skips. This is rare: it came up in none of 120,000 random
+  crowded positions, nor in 32 bot races of 12 laps.
+- A push is drawn straight through the cars and any other move round them (`RaceSession.drivenPath`).
 
 ### Pit exit squeeze
 
