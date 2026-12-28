@@ -653,6 +653,15 @@ describe('squeeze: pushing past the car ahead (#331) [squeeze]', () => {
     expect(picks(100)).toBe(true);
     expect(picks(20)).toBe(false);
   });
+
+  it('a Normal bot does not pay the tire of a push for a single cell more, on a tire that would last', () => {
+    // alone in front of it, car 2: 8 cells further without a push, 9 with one
+    const state = placed(['Z03_L3_00', 'Z05_L3_00'], 9, 'normal');
+    getActiveCar(state).lapCount = 4;
+    const { action, targets } = decideBotAction(ctx, state);
+    expect(targets.get('Z12_L3_00')).toMatchObject({ squeezePassed: 1, distance: 9 });
+    expect(action).toEqual({ type: 'move', targetCellId: 'Z11_L3_00' });
+  });
 });
 
 describe('squeeze out of a blocked pit exit [pit-exit-squeeze]', () => {

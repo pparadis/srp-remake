@@ -25,7 +25,6 @@ import { play } from '../../ui/sound';
 import { Confetti } from './ui/confetti';
 import { carSprite } from '../systems/spawn_system';
 import type { RaceAction } from '../race/race_engine';
-import { movePath } from '../systems/move_path';
 import {
   RaceSession,
   SERVER_WAIT_MS,
@@ -713,8 +712,8 @@ export class RaceScene extends Phaser.Scene {
   }
 
   /**
-   * Moves a car's token to a cell: along the lane it drove (movePath, round the cars standing where they stood when it
-   * moved), turning with the road, once the glide of `afterCarId` (if it is still going) has ended or been stopped.
+   * Moves a car's token to a cell: along the way it drove (RaceSession.glidePath: round the cars, or straight through the ones
+   * it pushed past), turning with the road, once the glide of `afterCarId` (if it is still going) has ended or been stopped.
    * Chaining on the end of the one before, not on a summed delay, keeps the glides one after another whatever the frame
    * times (a tween's delay and its first frame are counted apart, so summed delays overlapped by about a frame).
    * Nothing glides when the token is already there or the move is instant. The token's cell is recorded at once, so a
@@ -749,12 +748,7 @@ export class RaceScene extends Phaser.Scene {
     // From the cell the token stands on; a token moved by hand (a drag, the sandbox) goes straight from where it is.
     const fromCell = fromId ? this.cellMap.get(fromId) : undefined;
     const onCell = !!fromCell && token.x === fromCell.pos.x && token.y === fromCell.pos.y;
-    let ids: string[] = [];
-    if (onCell && fromId) {
-      const blocked = new Set<string>();
-      for (const [otherId, cellId] of this.tokenCell) if (otherId !== carId) blocked.add(cellId);
-      ids = movePath(this.session.ctx.trackIndex, fromId, toCellId, blocked);
-    }
+    const ids = onCell && fromId ? this.session.glidePath(carId, fromId, toCellId) : [];
     const points =
       ids.length >= 2
         ? ids.map((id) => this.posOf(id))

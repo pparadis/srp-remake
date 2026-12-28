@@ -535,6 +535,21 @@ describe('RaceSession: solo', () => {
     expect(session.lastMovePath(1)[0]).toBe(mine.at(-1));
   });
 
+  it('[squeeze] a push drives straight through the cars, on the board and in the followed lap (#331)', () => {
+    const session = solo({ botCars: 3 });
+    ['Z05_L1_00', 'Z07_L1_00', 'Z08_L2_00', 'Z09_L1_00'].forEach((cellId, i) =>
+      Object.assign(session.cars[i]!, { cellId, lapCount: 1 })
+    );
+    session.recomputeTargets();
+    expect(session.validTargets.get('Z11_L1_00')?.squeezePassed).toBe(2);
+    const lane = ['05', '06', '07', '08', '09', '10', '11'].map((z) => `Z${z}_L1_00`);
+    expect(session.glidePath(1, 'Z05_L1_00', 'Z11_L1_00')).toEqual(lane);
+    session.applyLocal({ type: 'move', targetCellId: 'Z11_L1_00' });
+    expect(session.lastMovePath(1)).toEqual(lane);
+    expect(session.glidePath(1, 'Z05_L1_00', 'Z11_L1_00')).toEqual(lane);
+    expect(session.lastLapMoves(1).at(-1)?.path).toEqual(lane);
+  });
+
   it('a slingshot: the target says the tow puts it in reach, and playing it toasts once and logs it', () => {
     const session = solo({ botCars: 1 });
     const [me, bot] = session.cars as [Car, Car];
@@ -795,6 +810,42 @@ describe('RaceSession: online', () => {
     expect(path[0]).toBe(from);
     expect(path.at(-1)).toBe(c1.cellId);
     expect(guest.lastMovePath(2)).toEqual([]); // it has not moved
+  });
+
+  it('[squeeze] online, a push drives straight through the car, also when the state carries the turn before it (#331)', () => {
+    const { session: guest, server } = online('guest');
+    const [c1, c2] = server.race.cars as [Car, Car];
+    Object.assign(c1, { cellId: 'Z05_L1_00', lapCount: 1 });
+    Object.assign(c2, { cellId: 'Z03_L1_00', lapCount: 1, draftTurns: 0 });
+    guest.applyServerState(lobbyOf(server.race), 'guest');
+    const move = (targetCellId: string) =>
+      expect(applyAction(server.ctx, server.race, { type: 'move', targetCellId })).toMatchObject({
+        ok: true
+      });
+    move('Z06_L1_00'); // car 1 is one cell on when car 2 pushes past it
+    expect(computeTargets(server.ctx, server.race, c2).get('Z11_L1_00')?.squeezePassed).toBe(1);
+    move('Z11_L1_00');
+    guest.applyServerState(lobbyOf(server.race), 'guest');
+    expect(guest.lastMovePath(2)).toEqual(
+      ['03', '04', '05', '06', '07', '08', '09', '10', '11'].map((z) => `Z${z}_L1_00`)
+    );
+  });
+
+  it('online, a normal move still goes round a car that moved into the way in the same state (#331)', () => {
+    const { session: guest, server } = online('guest');
+    const [c1, c2] = server.race.cars as [Car, Car];
+    Object.assign(c1, { cellId: 'Z05_L2_00', lapCount: 1 });
+    Object.assign(c2, { cellId: 'Z03_L1_00', lapCount: 1 });
+    guest.applyServerState(lobbyOf(server.race), 'guest');
+    applyAction(server.ctx, server.race, { type: 'move', targetCellId: 'Z06_L1_00' });
+    expect(c1.cellId).toBe('Z06_L1_00');
+    expect(
+      computeTargets(server.ctx, server.race, c2).get('Z08_L1_00')?.squeezePassed
+    ).toBeUndefined();
+    applyAction(server.ctx, server.race, { type: 'move', targetCellId: 'Z08_L1_00' });
+    guest.applyServerState(lobbyOf(server.race), 'guest');
+    expect(guest.lastMovePath(2).at(-1)).toBe('Z08_L1_00');
+    expect(guest.lastMovePath(2)).not.toContain('Z06_L1_00');
   });
 
   it("logs another player's slingshot once from the server's counter", () => {

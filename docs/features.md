@@ -343,8 +343,8 @@ pits. The banner says so: "Boxed in - push past (-7% tire per car) or skip", or 
 - A skip is refused while the car has a normal move.
 - A [push](#squeeze) is no normal move, and on the track neither is the pit entry: a car with nothing else may take one of
   them or skip.
-- In the pit lane there is no exception: a car that can go on goes on. One with a car right ahead of it has no move, so it
-  skips: that is the wait of [`pit-lane-blocked`](#pit-lane-blocked).
+- In the pit lane a car that can go on goes on. The one choice is at a [blocked exit](#pit-exit-squeeze), where it may push
+  out or skip. Anywhere else in the pit lane, a car with another right ahead of it has no move, so it skips: that is the wait of [`pit-lane-blocked`](#pit-lane-blocked).
 - A skip costs no points, tire or fuel. It uses one of the five turns of the [budget](#move-budget), ends the
   [tow](#drafting) and closes the [grid setup](#grid-setup).
 - A stopped car does not skip: the engine passes its turn ([`pit-stop`](#pit-stop)).
