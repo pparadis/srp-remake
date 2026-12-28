@@ -81,7 +81,7 @@ describe('race session -> HUD', () => {
   });
 
   it('following a bot shows its moves and only its feed lines (#135)', () => {
-    const session = newSession(2, 2);
+    const session = newSession(2, 5); // over 2 laps a bot on softs passes the player and plays twice in a round
     session.followCar(2);
     playMyTurn(session);
     playMyTurn(session);
@@ -123,7 +123,7 @@ describe('race session -> HUD', () => {
     expect(tip.style.left).toBe('300px');
   });
 
-  describe('the lanes as a trade-off (#268)', () => {
+  describe('what a bend costs (#297)', () => {
     const solo = () => {
       const session = new RaceSession(TRACK, {
         totalCars: 1,
@@ -135,17 +135,17 @@ describe('race session -> HUD', () => {
       session.recomputeTargets();
       return session;
     };
-    const targetIn = (session: RaceSession, lane: number) =>
-      [...session.validTargets].find(
-        ([id, t]) => !t.isPitTrigger && session.cellMap.get(id)!.laneIndex === lane
-      )![0];
 
-    it('the tooltip says the inside lane is hard on tires, and nothing for the middle lane', () => {
-      const session = solo();
-      render(session, { cellId: targetIn(session, 1) });
-      expect(tid('hud-tooltip').textContent).toContain('Inside lane: hard on tires (x1.05)');
-      render(session, { cellId: targetIn(session, 2) });
-      expect(tid('hud-tooltip').textContent).not.toMatch(/lane:/);
+    it('the tooltip says how much of the tire is the bend, and nothing on a straight', () => {
+      const session = solo(); // on the line: 5 straight cells, then the bend
+      render(session, { cellId: 'Z06_L1_00' });
+      expect(tid('hud-tooltip').textContent).not.toContain('bend');
+      render(session, { cellId: 'Z09_L1_00' });
+      const { tireCost, bendTire } = session.validTargets.get('Z09_L1_00')!;
+      expect(tireCost - bendTire!).toBeCloseTo(8 * 0.4, 5);
+      expect(tid('hud-tooltip').textContent).toContain(
+        `uses ${tireCost.toFixed(1)} tire (${bendTire!.toFixed(1)} from the bend), `
+      );
     });
 
     it('the stint line gives the pair, inside and outside', () => {
@@ -161,13 +161,13 @@ describe('race session -> HUD', () => {
       totalCars: 1,
       humanCars: 1,
       botCars: 0,
-      raceLaps: 5,
+      raceLaps: 8,
       seed: 0
     });
     session.recomputeTargets();
     const [cellId] = [...session.validTargets].find(([, target]) => !target.isPitTrigger)!;
     render(session, { cellId });
-    // dealt medium tires and 95% fuel: heavy, and a medium car can keep an 8 over 5 laps
+    // dealt medium tires and the 90% fuel of 8 laps: heavy
     expect(tid('hud-compound').textContent).toBe('MED');
     expect(tid('hud-pace').hidden).toBe(false);
     expect(tid('hud-pace').textContent).toMatch(

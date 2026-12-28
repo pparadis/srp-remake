@@ -90,7 +90,9 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     label: 'Racer',
     innerLane: 0.7,
     overtake: 30,
-    queue: 10,
+    // at 10 it gave up too much tow and finished last (4.0 of 5) on the big oval (#297); at 6 or less the Normal bots
+    // catch up with Hard and miss more stops over 8 laps there
+    queue: 7,
     block: 10,
     laneChange: 2
   },
@@ -107,8 +109,9 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.8 }
 };
 
-// What Hard adds to its personality: it reads the field instead of only its own plan.
-export const HARD_ADAPT = { overtake: 14, queue: 8, block: 0, innerLane: 0.3 } as const;
+// What Hard adds to its personality: it reads the field instead of only its own plan. It does not mind a car right ahead:
+// the tow saves tire and fuel (with a queue of 8 it lost to Normal on the big oval, #297).
+export const HARD_ADAPT = { overtake: 14, queue: 0, block: 0, innerLane: 0.3 } as const;
 // Points between the inner and the outer lane at innerLane = 1: the geometry alone, about 0.6 cells a lane a move. The
 // tire price of a lane is already in the score (#268).
 export const LANE_SPAN = 12;

@@ -3,8 +3,6 @@ import type { CarSetup } from '../types/car';
 import { DIAGONAL_MIN_GAIN, lapAhead, type TrackIndex } from './track_index';
 import {
   INNER_MAIN_LANE,
-  MIDDLE_MAIN_LANE,
-  OUTER_MAIN_LANE,
   PIT_LANE,
   PIT_JOIN_PRICES,
   PIT_SPEED,
@@ -16,13 +14,14 @@ import {
 import { must } from '../must';
 import { computeMoveSpend } from './move_budget_system';
 import { moveFactor, roundWear } from './resource_system';
-import { laneTireFactors } from './lane_trade_off';
 
 export interface TargetInfo {
   distance: number;
   moveSpend?: number;
   tireCost: number;
   fuelCost: number;
+  // Set only when the route runs through a bend: the part of `tireCost` its cells cost above straight ones (#297).
+  bendTire?: number;
   isPitTrigger: boolean;
   // Set only for squeeze targets ("push past" on screen): number of cars passed. Each adds
   // SQUEEZE_TIRE_PER_CAR to the tire cost.
@@ -55,16 +54,6 @@ interface MovementCostContext extends MovementCostRates {
   setup: CarSetup;
 }
 
-function laneFactor(
-  laneIndex: number,
-  factors: { inner: number; middle: number; outer: number }
-): number {
-  if (laneIndex === INNER_MAIN_LANE) return factors.inner;
-  if (laneIndex === MIDDLE_MAIN_LANE) return factors.middle;
-  if (laneIndex === OUTER_MAIN_LANE) return factors.outer;
-  return 1;
-}
-
 // Setup multipliers on per-cell wear (1 = no penalty). Exported so bots can project wear. The tire pressures are not
 // here: they change nothing (32 was always the best, so the choice had no trade-off, #163).
 export function setupFactors(setup: CarSetup): {
@@ -75,39 +64,34 @@ export function setupFactors(setup: CarSetup): {
   return { aeroTire, aeroFuel };
 }
 
-// The tire factor of a cell walked in a lane: the inside is hard on tires, the outside easy on them, from the track's
-// lane lengths (#268, lane_trade_off.ts). Fuel is the same in every lane.
-export function laneTireFactor(laneIndex: number, trackIndex: TrackIndex): number {
-  return laneFactor(laneIndex, laneTireFactors(trackIndex));
-}
-
 // The wear of `distance` cells walked in a move that spends `movePoints` (#148); the move size scales it (a 9 burns
-// more per cell than an 8, a 7 less) and the cost is kept to 0.1.
+// more per cell than an 8, a 7 less) and the cost is kept to 0.1. Fuel counts the cells, tire their bend factors
+// (`tireUnits`, their sum: #297, bend_wear.ts).
 function computeCosts(
-  trackIndex: TrackIndex,
   distance: number,
+  tireUnits: number,
   movePoints: number,
-  laneIndex: number,
   costs: MovementCostContext,
   drafting = false
-): { tireCost: number; fuelCost: number } {
+): Pick<TargetInfo, 'tireCost' | 'fuelCost' | 'bendTire'> {
   const { aeroTire, aeroFuel } = setupFactors(costs.setup);
-  const tireLaneFactor = laneTireFactor(laneIndex, trackIndex);
   const draftTire = drafting ? DRAFT_TIRE_FACTOR : 1;
   const draftFuel = drafting ? DRAFT_FUEL_FACTOR : 1;
   const size = moveFactor(movePoints);
+  const tirePerUnit = costs.tireRate * size.tire * aeroTire * draftTire;
 
-  const tireCost = roundWear(
-    distance * costs.tireRate * size.tire * aeroTire * tireLaneFactor * draftTire
-  );
+  const tireCost = roundWear(tireUnits * tirePerUnit);
   const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);
+  const bendTire = roundWear((tireUnits - distance) * tirePerUnit);
 
-  return { tireCost, fuelCost };
+  return { tireCost, fuelCost, ...(bendTire > 0 ? { bendTire } : {}) };
 }
 
-// The cheapest route to a cell: `steps` cells walked (what tire and fuel are charged on), `price` the move points.
+// The cheapest route to a cell: `steps` cells walked (what fuel is charged on), `tireUnits` their bend factors added up
+// (what tire is charged on), `price` the move points.
 interface Route {
   steps: number;
+  tireUnits: number;
   price: number;
   laneChanges: number;
 }
@@ -118,6 +102,7 @@ interface RouteNode {
   id: string;
   index: number;
   pitLane: boolean;
+  bendFactor: number;
   edges: RouteEdge[];
 }
 interface RouteEdge {
@@ -138,6 +123,7 @@ function routeGraphOf(trackIndex: TrackIndex): RouteGraph {
     id: c.id,
     index,
     pitLane: c.laneIndex === PIT_LANE,
+    bendFactor: trackIndex.bendFactor.get(c.id) ?? 1,
     edges: []
   }));
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -164,8 +150,10 @@ function routeGraphOf(trackIndex: TrackIndex): RouteGraph {
 }
 
 const MAX_DIAGONALS = 12; // state slots per cell: more diagonal changes than that never fit the 9-point cap
+const TIRE_EPSILON = 1e-9; // the same bends added up in another order are no saving
 
-// Breadth-first over (cell, diagonal lane changes): the fewest steps per state, then the cheapest state per cell.
+// Breadth-first over (cell, diagonal lane changes): the fewest steps per state, then the cheapest state per cell. Of two
+// routes at the same price the one that wears the tires less wins (#297), then the one with fewer cells.
 // Same traversal rules as the plain search (occupied cells block, pit entry only from lane 1, pit lane only from the
 // pit lane). Results come in order of first discovery. Price: every lane change costs +1 move point on top of the cells walked. A sideways change (less
 // than DIAGONAL_MIN_GAIN of lap position) is paid by the extra cell it walks; each diagonal one adds +1 (one change +1,
@@ -188,13 +176,13 @@ function searchRoutes(
     const node = g.byId.get(id);
     if (node && node !== start) blocked[node.index] = 1;
   }
-  const seen = new Uint8Array(g.nodes.length * MAX_DIAGONALS);
-  seen[start.index * MAX_DIAGONALS] = 1;
+  const seen = new Uint8Array(g.nodes.length * MAX_DIAGONALS); // the step each state was reached at
+  seen[start.index * MAX_DIAGONALS] = 255;
   const best = new Map<string, Route & { minSteps: number }>();
-  let frontier = [{ node: start, diagonals: 0, laneChanges: 0 }];
+  let frontier = [{ node: start, diagonals: 0, laneChanges: 0, tireUnits: 0 }];
   for (let steps = 1; steps <= maxSteps && frontier.length > 0; steps += 1) {
     const nextFrontier: typeof frontier = [];
-    for (const { node, diagonals, laneChanges } of frontier) {
+    for (const { node, diagonals, laneChanges, tireUnits: worn } of frontier) {
       if (pitEndsRoute && node.pitLane) continue;
       for (const { to, changesLane, diagonal } of node.edges) {
         if (blocked[to.index]) continue;
@@ -202,18 +190,30 @@ function searchRoutes(
         // Even the cheapest price of this route (cells + surcharges beyond the first) is over budget: prune.
         if (nextDiagonals > 1 && steps + nextDiagonals - 1 > maxSteps) continue;
         const key = to.index * MAX_DIAGONALS + nextDiagonals;
-        if (seen[key]) continue;
-        seen[key] = 1;
+        // Reached before: only another way of as many cells, easier on the tires, replaces it.
+        if (seen[key] && seen[key] !== steps) continue;
+        const tireUnits = worn + to.bendFactor;
         const nextChanges = changesLane ? laneChanges + 1 : laneChanges;
-        nextFrontier.push({ node: to, diagonals: nextDiagonals, laneChanges: nextChanges });
+        const state = { node: to, diagonals: nextDiagonals, laneChanges: nextChanges, tireUnits };
+        if (seen[key]) {
+          const at = nextFrontier.findIndex((s) => s.node === to && s.diagonals === nextDiagonals);
+          const known = must(nextFrontier[at], 'state reached in this step');
+          if (tireUnits >= known.tireUnits - TIRE_EPSILON) continue;
+          nextFrontier[at] = state;
+        } else {
+          seen[key] = steps;
+          nextFrontier.push(state);
+        }
         if (trace) trace.parent[key] = node.index * MAX_DIAGONALS + diagonals;
         const price = steps + nextDiagonals;
         const known = best.get(to.id);
-        // frontiers go by steps, so the first visit has the fewest; later visits can only win on price.
-        if (known && price >= known.price) continue;
+        // frontiers go by steps, so the first visit has the fewest; later visits can win on price, then on tire.
+        if (known && price > known.price) continue;
+        if (known?.price === price && tireUnits >= known.tireUnits - TIRE_EPSILON) continue;
         if (trace) trace.best[to.index] = key;
         best.set(to.id, {
           steps,
+          tireUnits,
           price,
           laneChanges: nextChanges,
           minSteps: known ? known.minSteps : steps
@@ -227,7 +227,7 @@ function searchRoutes(
 
 /**
  * The cells of the route the engine prices for a main-lane target (start and target included): the cheapest by move
- * points, the fewest cells among those, as `computeValidTargets` charges it. Null when the search does not reach the
+ * points, the least tire wear among those, as `computeValidTargets` charges it. Null when the search does not reach the
  * target within `maxSteps` (pit lane, squeeze), so the caller draws something else.
  */
 export function routeCells(
@@ -321,19 +321,10 @@ export function computeValidTargets(
     if (slingshot) moveSpend -= 1;
     if (moveSpend > maxSteps) continue;
 
-    const { tireCost, fuelCost } = computeCosts(
-      trackIndex,
-      steps,
-      moveSpend,
-      cell.laneIndex,
-      costs,
-      drafted
-    );
     const info: TargetInfo = {
       distance: steps,
       moveSpend,
-      tireCost,
-      fuelCost,
+      ...computeCosts(steps, route?.tireUnits ?? steps, moveSpend, costs, drafted),
       isPitTrigger: false
     };
     if (route && route.laneChanges >= 2) info.laneChanges = route.laneChanges;
@@ -388,15 +379,17 @@ function computePitLaneTargets(
     current = ahead;
   }
   if (!(current.tags ?? []).includes('PIT_EXIT')) return targets;
+  let tireUnits = 0;
   for (const [i, moveSpend] of PIT_JOIN_PRICES.entries()) {
     const ahead = current.next
       .map((id) => cellMap.get(id))
       .find((c) => c?.laneIndex === INNER_MAIN_LANE);
     if (!ahead || occupied.has(ahead.id) || moveSpend > maxSteps) break;
+    tireUnits += trackIndex.bendFactor.get(ahead.id) ?? 1;
     targets.set(ahead.id, {
       distance: driven + i + 1,
       moveSpend,
-      ...computeCosts(trackIndex, i + 1, moveSpend, ahead.laneIndex, costs),
+      ...computeCosts(i + 1, tireUnits, moveSpend, costs),
       isPitTrigger: false
     });
     current = ahead;
@@ -427,24 +420,26 @@ export function computeSqueezeTargets(
 
   let current = startCell;
   let passed = 0;
+  let tireUnits = 0;
   for (let steps = 1; ; steps += 1) {
     const moveSpend = inPit ? PIT_JOIN_PRICES[steps - 1] : steps;
     if (moveSpend === undefined || moveSpend > maxSteps) return targets;
     const ahead = current.next.map((id) => cellMap.get(id)).find((c) => c?.laneIndex === lane);
     if (!ahead) return targets;
     current = ahead;
+    tireUnits += trackIndex.bendFactor.get(ahead.id) ?? 1;
     if (occupied.has(ahead.id)) {
       passed += 1;
       continue;
     }
     if (passed === 0) continue;
-    const wear = computeCosts(trackIndex, steps, moveSpend, lane, costs, drafted);
+    const wear = computeCosts(steps, tireUnits, moveSpend, costs, drafted);
     targets.set(ahead.id, {
       distance: steps,
       moveSpend,
+      ...wear,
       // the tow makes the drive cheaper, not the contact
       tireCost: roundWear(wear.tireCost + SQUEEZE_TIRE_PER_CAR * passed),
-      fuelCost: wear.fuelCost,
       isPitTrigger: false,
       squeezePassed: passed,
       ...(drafted ? { drafted } : {})

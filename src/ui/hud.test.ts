@@ -355,7 +355,7 @@ describe('hud', () => {
     expect(text(root, 'hud-tooltip')).not.toContain('Draft:');
   });
 
-  it('tooltip names an outside lane as easy on tires and formats the stint pair (#268)', () => {
+  it('tooltip says how much of the tire a bend costs (#297), and formats the stint pair (#268)', () => {
     const hover = {
       x: 1,
       y: 2,
@@ -367,8 +367,8 @@ describe('hud', () => {
       tireBefore: 90,
       fuelBefore: 90
     };
-    renderHud(root, snap({ hover: { ...hover, laneTire: { lane: 'outside', factor: 0.814 } } }));
-    expect(text(root, 'hud-tooltip')).toContain('Outside lane: easy on tires (x0.81)');
+    renderHud(root, snap({ hover: { ...hover, fuelPerCell: 0.4, bendTire: 0.8 } }));
+    expect(text(root, 'hud-tooltip')).toContain('uses 2.0 tire (0.8 from the bend), 2.0 fuel');
     expect(formatStint({ moves: 18.4, lapsInside: 4.5, lapsOutside: 5.1 })).toBe(
       '≈ 4.5 laps inside, 5.1 outside (~18 moves)'
     );

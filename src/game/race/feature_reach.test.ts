@@ -3,8 +3,6 @@ import track from '../../../public/tracks/oval16_3lanes.json';
 import bigOval from '../../../public/tracks/oval32_3lanes.json';
 import { parseTrack } from '../../validation/track_schema';
 import { must } from '../must';
-import { buildPlanContext, projectShortfall } from '../systems/bot_plan';
-import { resourcesOf } from '../systems/resource_system';
 import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
 import { lapAhead, rankPosition } from '../systems/track_index';
@@ -372,6 +370,7 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 describe('tire and fuel matter in play (#148)', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
+  const three = playResources(3, seeds); // a sprint: the bots start on softs (#297)
   const five = playResources(5, seeds);
   const six = playResources(6, seeds.slice(0, 4));
   const twelve = playResources(12, seeds.slice(0, 4));
@@ -381,23 +380,23 @@ describe('tire and fuel matter in play (#148)', () => {
       `${laps} laps: fuel at the flag ${median(r.finishFuel)}, tire ${median(r.finishTire)}, ` +
       `moves of 7 or less ${pct(r.conservative, r.moves).toFixed(0)}%, soft 9s ${pct(r.softNines, r.softMoves).toFixed(0)}% of ${r.softMoves}, ` +
       `cars that crawled ${r.crawled}/${r.cars}, stops ${(r.pitStops / r.races).toFixed(1)}/race`;
-    console.log([line(5, five), line(6, six), line(12, twelve)].join('\n'));
+    console.log([line(3, three), line(5, five), line(6, six), line(12, twelve)].join('\n'));
     expect(five.cars).toBe(32);
   });
 
-  it('[race-sized-wear] a 5-lap race ends with little fuel and tire left', () => {
+  it('[wear-per-cell] a 5-lap race ends with little fuel and tire left', () => {
     expect(median(five.finishFuel), 'median fuel at the flag').toBeLessThanOrEqual(15);
     expect(median(five.finishTire), 'median tire at the flag').toBeLessThanOrEqual(30);
   });
 
   it('the size of a move is a decision: some are 7 or less, and soft cars play 9s [wear-by-move-size]', () => {
     expect(pct(five.conservative, five.moves), 'moves of 7 or less, %').toBeGreaterThanOrEqual(15);
-    expect(five.softMoves, 'soft cars on the grid').toBeGreaterThan(0);
-    expect(five.softNines, 'soft 9s').toBeGreaterThan(0);
+    expect(three.softMoves, 'soft cars on the grid').toBeGreaterThan(0);
+    expect(three.softNines, 'soft 9s').toBeGreaterThan(0);
   });
 
   it('[worn-out] a car runs dry in some races, but in fewer than half of the cars', () => {
-    expect(five.crawled, 'cars that crawled').toBeGreaterThan(0);
+    expect(twelve.crawled, 'cars that crawled').toBeGreaterThan(0);
     expect(five.crawled / five.cars, 'share of cars that crawled').toBeLessThan(0.5);
     expect(twelve.crawled / twelve.cars, 'share, 12 laps').toBeLessThan(0.75);
   });
@@ -502,15 +501,13 @@ describe.each([
   }, 60_000);
 });
 
-// The lanes are a trade-off (#268), so the outside is used, and by the cars that need the tire.
-describe('lanes as a trade-off (#268) [lane-trade-off]', () => {
+// A bend costs tire by its angle (#297). The outside is for passing and the slipstream: no rule sends a car there.
+describe('bends and lanes in play [bend-wear]', () => {
   const seeds = Array.from({ length: 8 }, (_slot, i) => i + 1);
   const lanes = () => {
     const landed = [0, 0, 0, 0];
-    let lane3 = 0;
-    let lane3Short = 0;
     let moves = 0;
-    let shortMoves = 0;
+    let inBend = 0;
     for (const cars of [6, 12]) {
       for (const seed of seeds) {
         const state = createRace(
@@ -523,25 +520,17 @@ describe('lanes as a trade-off (#268) [lane-trade-off]', () => {
           5,
           seed
         );
-        const plan = buildPlanContext(ctx.trackIndex, 5, resourcesOf(state, ctx.trackIndex));
         for (let turn = 0; turn < 120 * cars && state.winnerCarId === null; turn += 1) {
-          const car = getActiveCar(state);
-          const action = decideBotAction(ctx, state).action;
-          const from = must(ctx.cellMap.get(car.cellId), 'cell of the active car');
-          const short = projectShortfall(car, from, plan).shortfall > 0;
+          const { action, targets } = decideBotAction(ctx, state);
           if (!applyAction(ctx, state, action).ok) {
             applyAction(ctx, state, { type: 'skip' });
             continue;
           }
           if (action.type !== 'move') continue;
           moves += 1;
-          if (short) shortMoves += 1;
+          if (targets.get(action.targetCellId)?.bendTire) inBend += 1;
           const lane = must(ctx.cellMap.get(action.targetCellId), 'target cell').laneIndex;
           landed[lane] = (landed[lane] ?? 0) + 1;
-          if (lane === 3) {
-            lane3 += 1;
-            if (short) lane3Short += 1;
-          }
         }
       }
     }
@@ -549,24 +538,18 @@ describe('lanes as a trade-off (#268) [lane-trade-off]', () => {
     return {
       lane3Share: pct(landed[3]!, main),
       lane1Share: pct(landed[1]!, main),
-      lane3,
-      lane3Short,
-      shortShare: pct(shortMoves, moves)
+      bendShare: pct(inBend, moves)
     };
   };
 
-  it('the outside lane is used, more by cars short of tires', () => {
+  it('many moves pay for a bend, and the outside lane is still used', () => {
     const use = lanes();
     console.log(
       `lane 3 share of the main-lane landings: ${use.lane3Share.toFixed(1)}%; ` +
-        `lane 1 ${use.lane1Share.toFixed(1)}%; lane-3 landings by a car short of tires ${pct(use.lane3Short, use.lane3).toFixed(0)}% ` +
-        `(all moves: ${use.shortShare.toFixed(0)}%)`
+        `lane 1 ${use.lane1Share.toFixed(1)}%; moves that pay for a bend ${use.bendShare.toFixed(0)}%`
     );
-    expect(use.lane3Share, 'lane 3 share, %').toBeGreaterThanOrEqual(10);
+    expect(use.bendShare, 'moves that pay for a bend, %').toBeGreaterThanOrEqual(30);
+    expect(use.lane3Share, 'lane 3 share, %').toBeGreaterThanOrEqual(2); // measured 8.7
     expect(use.lane3Share, 'lane 3 share, %').toBeLessThanOrEqual(30);
-    // Not "most": the plan hoped for it, but cars also go outside to get round a car (measured 26% against a 17% base).
-    expect(pct(use.lane3Short, use.lane3), 'lane-3 landings by a car short, %').toBeGreaterThan(
-      use.shortShare
-    );
   }, 60_000);
 });

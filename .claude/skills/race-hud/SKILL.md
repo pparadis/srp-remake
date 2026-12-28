@@ -85,10 +85,10 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   `public/manifest.webmanifest` (fullscreen, landscape, relative URLs so the Pages base works) and the iOS tags in
   `index.html`; icons in `public/icons/` are rendered from `icon.svg` by `npm run gen:icons`. No service worker.
 - Car setup (#48, #148): `CarSetup.wing` is `low | medium | high` (`WING_EFFECTS` in `constants.ts`), with
-  `compound` `hard | medium | soft` (`COMPOUND_TABLE`: cap, cycle budget, tire life) and `fuelLoad` (a multiple of 5, 40 to
+  `compound` `hard | medium | soft` (`COMPOUND_TABLE`: cap, cycle budget, tire a cell) and `fuelLoad` (a multiple of 5, 40 to
   100; missing = 100). The cycle budget, cap and wear of a car are `resourcesOf(state, trackIndex)`'s (the compound's
-  budget plus the wing, minus 1 while the tank holds over `HEAVY_FUEL`; wear sized to the race length, by move points 7 /
-  8 / 9, rounded to 0.1), never `MOVE_CYCLE.budget` for a car. The `setup` action (grid setup, before the first move, not
+  budget plus the wing, minus 1 while the tank holds over `HEAVY_FUEL`; wear per cell, the same on every track, more tire in a
+  bend, by move points 7 / 8 / 9, rounded to 0.1), never `MOVE_CYCLE.budget` for a car. The `setup` action (grid setup, before the first move, not
   a turn) sets it and `car.fuel = fuelLoad`; a stop refuels to `max(fuel, fuelLoad)`. Bots set up in `createRace` with
   `bestSetup`; the human's panel opens by itself on its first turn. A change to the numbers must keep
   `npx tsx tools/bot_bench.ts --setups` passing the gate (`docs/bot-system.md`).

@@ -1,17 +1,20 @@
 // Diagram: the size of a move is a resource decision (docs/movement-spec.md, "Resources"). One soft-tyre car
 // (cap 9) on an empty lane 1 and its 7, 8 and 9 point targets: the fuel and the tire each costs come from
 // `computeTargets`, so a change of the factors changes the picture.
-import type { RaceContext } from '../../src/game/race/race_engine';
+import bigOval from '../../public/tracks/oval32_3lanes.json';
+import { parseTrack } from '../../src/validation/track_schema';
 import { priceBar, SEGMENT_COLORS } from './price_bar';
-import { offeredFrom, positionOf } from './scenario';
+import { contextOf, offeredFrom, positionOf } from './scenario';
 import { COLORS, document, panel, text } from './svg';
 
 export const SIZE_START = 'Z05_L1_00';
-// 7, 8 and 9 cells down lane 1 (one cell a zone): the points are the cells, no lane change.
+// 7, 8 and 9 cells down lane 1 (one cell a zone): the points are the cells, no lane change. On the big oval, whose straight
+// is long enough: in a bend the tire would pay for that too.
 export const SIZE_TARGETS = ['Z12_L1_00', 'Z13_L1_00', 'Z14_L1_00'];
 const LABELS = ['7: conservative', '8: normal', '9: high consumption'];
 
-export function moveSizeSvg(ctx: RaceContext): string {
+export function moveSizeSvg(): string {
+  const ctx = contextOf(parseTrack(bigOval));
   const targets = offeredFrom(
     positionOf(ctx, { start: SIZE_START, cars: [], edit: { compound: 'soft' } })
   );

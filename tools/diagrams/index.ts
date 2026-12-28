@@ -24,6 +24,6 @@ export function allDiagrams(track: TrackData): Map<string, string> {
     ['pit-lane-blocked.svg', pitBlockedSvg(ctx)],
     ['laps.svg', lapsSvg(ctx)],
     ['drafting.svg', draftingSvg(ctx)],
-    ['move-size.svg', moveSizeSvg(ctx)]
+    ['move-size.svg', moveSizeSvg()]
   ]);
 }

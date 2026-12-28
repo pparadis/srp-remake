@@ -117,7 +117,7 @@ for (const [policy, s] of [...stats].sort((a, b) => a[1].avgFinish - b[1].avgFin
   );
 }
 console.log(
-  '\nper car and race: passes at the pit entry with a stop due (taken, missed), turns begun on empty, lane use'
+  '\nper car and race: stops (taken, or missed when due), turns begun on empty, lane use'
 );
 console.log(
   'policy      stops due  taken  missed  empty tank  empty tires  ran dry  lanes 1/2/3 %'

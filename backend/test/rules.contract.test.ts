@@ -338,7 +338,7 @@ test('the human is dealt medium tires and a fuel load, and a grid setup takes bo
   t.after(() => app.close());
   assert.deepEqual(
     [raceState.cars[0]!.setup.compound, raceState.cars[0]!.setup.fuelLoad, raceState.cars[0]!.fuel],
-    ['medium', 95, 95]
+    ['medium', 40, 40] // 3 laps of 28 cells at 0.4 a cell need 34; the least a car may load is 40
   );
 
   const bad = await submit({ type: 'setup', setup: { ...MEDIUM_SETUP, fuelLoad: 62 } }, 'load-bad');

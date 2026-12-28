@@ -9,10 +9,9 @@
   one copy of it, shared by the engine costs, the bots, the HUD and the setup menu.
   The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (the outside burns more fuel by its
-  length). `formatStint` shows the pair, "≈ 4.9 laps inside, 4.9 outside (~19 moves)", in the car card, the setup menu
-  and the setup panel. On the default fuel load the tank, not the tire, is what ends the outside stint: the pair says
-  that neither extreme is the answer, a mix is. The target tooltip adds "Inside lane: hard on tires (x1.05)" or
-  "Outside lane: easy on tires (x0.81)" (none for lane 2).
+  length). `formatStint` shows the pair, "≈ 4.7 laps inside, 4.7 outside (~17 moves)", in the car card, the setup menu
+  and the setup panel. It is an average over the lap: the bends (#297) take most of the tire. The target tooltip says how
+  much of a move that is: "uses 8.2 tire (5.0 from the bend), 3.2 fuel".
 - `cellsToPitEntry(cell, plan)`: cells until the car stands on the lane-1 cell next to `PIT_ENTRY` (the only
   place a stop can start).
 - `pitAdvice(car, cell, plan)`: `no-need` (serviced, final lap, or the car can finish as it is), `ok`,
@@ -56,10 +55,10 @@ menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
   (`bestSetup`) for this race.
 - **Compound:** a three-way selector, and a stint line for each (laps inside, laps outside and moves until tire or fuel runs
   out at that compound with the tank the load gives, not a full one).
-- **Fuel load:** a -/+ row in steps of 5 with what the load buys: "5.2 laps at 8s · heavy 1.4 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".
+- **Fuel load:** a -/+ row in steps of 5 with what the load buys: "8.0 laps at 8s · heavy 1.8 laps" (`RaceSession.fuelNote`); in a stop it says "refuels to N%".
 - **Car card:** a `MED` chip next to `SOFT` and `HARD`, the cap of a move, `HEAVY` while the tank is over 70, and "pace
   to the flag: 7/8/9", the largest move size the car can keep to the end (the bots' `sustainablePace`).
-- **Target tooltip:** the fuel and tire a move uses and the fuel a cell ("2.70 fuel a cell").
+- **Target tooltip:** the fuel and tire a move uses and the fuel a cell ("0.40 fuel a cell").
 - **Feed:** a grid setup says "Car N sets up: soft tires, high wing, 95% fuel"; a stop says how far it refuelled.
 - **Sandbox:** the compound picker has medium, and a fuel-load field.
 

@@ -9,8 +9,8 @@ const ctx = createRaceContext(track as unknown as TrackData);
 
 // The seed decides the personalities, the grid and the play order. These are the acceptance tests of
 // the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
-// The spread bound is 0.9: a tow saves fuel and tire, and Racer (queue 10) avoids queueing behind a car, so it gives that
-// saving up and finishes last. Pulling it in (queue 4) also strengthens Normal and breaks Hard < Normal (#148).
+// The spread bound is 0.9: a tow saves fuel and tire, and Racer (queue 7) avoids queueing behind a car, so it gives some of
+// that saving up. Pulling it further in (queue 4) also strengthens Normal and takes Hard's lead away (#148, #297).
 describe('personalities do not dominate', () => {
   // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
   // so every personality also starts from every grid slot.
@@ -75,13 +75,12 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
     expect(avgPlace).toBeGreaterThan(2.0);
   });
 
-  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP (#297): wins some of the 5-lap races', () => {
-    expect(winRate).toBeGreaterThan(0.05); // measured 2 %; 10 % before the lanes cost tire (#268)
+  it('wins some of the 5-lap races', () => {
+    expect(winRate).toBeGreaterThan(0.05); // measured 27 %
   });
 
-  it.fails('KNOWN GAP (#297): finishes better than third on average over 5 laps', () => {
-    expect(avgPlace).toBeLessThan(3.0); // measured 3.19; 2.92 before the lanes cost tire
+  it('finishes better than third on average over 5 laps', () => {
+    expect(avgPlace).toBeLessThan(3.0); // measured 2.00
   });
 
   const threeLaps = races(3);
@@ -92,8 +91,8 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
     expect(from(0).every((f) => f.place === 1)).toBe(true);
   });
 
-  it.fails('KNOWN GAP (#297): from last on the grid it never finishes second', () => {
-    expect(from(3).every((f) => f.place >= 3)).toBe(true); // measured second in 10 of 13; 0 of 13 before the lanes cost tire
+  it('from last on the grid it never finishes second', () => {
+    expect(from(3).every((f) => f.place >= 3)).toBe(true);
   });
 });
 

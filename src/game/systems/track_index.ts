@@ -1,6 +1,7 @@
 import type { TrackCell, TrackData } from '../types/track';
 import { PIT_LANE } from '../constants';
 import { must } from '../must';
+import { bendFactors } from './bend_wear';
 
 export interface TrackIndex {
   track: TrackData;
@@ -16,6 +17,8 @@ export interface TrackIndex {
   laneLength: Map<number, number>;
   // Unrounded lap position of each cell (see lapPositions): compares cars in different lanes (#114).
   lapPos: Map<string, number>;
+  // Tire wear multiplier of each main-lane cell: 1 on a straight, more in a bend (#297).
+  bendFactor: Map<string, number>;
 }
 
 const lane1Cache = new WeakMap<Map<string, TrackCell>, Map<number, number>>();
@@ -74,7 +77,8 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
     pitLineFwd,
     lane1FwdByZone,
     laneLength,
-    lapPos: lapPositions(track, spineCells, lane1FwdByZone)
+    lapPos: lapPositions(track, spineCells, lane1FwdByZone),
+    bendFactor: bendFactors(track)
   };
 }
 

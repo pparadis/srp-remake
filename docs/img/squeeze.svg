@@ -85,6 +85,6 @@
 <text x="92.5" y="372.7" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
 <rect x="40" y="463.8" width="760" height="96" rx="10" fill="#111821" stroke="#2a3642"/>
 <text x="60" y="491.8" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">What two of those cost</text>
-<text x="60" y="519.8" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z06_L1_00: 3 points, 9.1% tire = 2.1 for the cells + 7 for 1 car</text>
-<text x="60" y="543.8" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z09_L1_00: 6 points, 18.3% tire = 4.3 for the cells + 14 for 2 cars</text>
+<text x="60" y="519.8" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z06_L1_00: 3 points, 8.4% tire = 1.4 for the cells + 7 for 1 car</text>
+<text x="60" y="543.8" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z09_L1_00: 6 points, 19% tire = 5 for the cells + 14 for 2 cars</text>
 </svg>

@@ -1180,19 +1180,19 @@ describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
   it('wears less on a move that starts in the tow: fuel x0.8, tire x0.9', () => {
     const plain = targets('Z05_L1_00', []).get('Z06_L1_00')!;
     const drafted = targets('Z05_L1_00', [], { drafted: true }).get('Z06_L1_00')!;
-    // 20 a cell, lane 1 (tires x1.05), a 1-point move (tires x0.9, fuel x0.85), kept to 0.1
-    expect(plain).toMatchObject({ tireCost: 18.9, fuelCost: 17 });
+    // 20 a cell, a straight one, a 1-point move (tires x0.9, fuel x0.85), kept to 0.1
+    expect(plain).toMatchObject({ tireCost: 18, fuelCost: 17 });
     expect(plain.drafted).toBeUndefined();
-    expect(drafted).toMatchObject({ tireCost: 17, fuelCost: 13.6, drafted: true });
+    expect(drafted).toMatchObject({ tireCost: 16.2, fuelCost: 13.6, drafted: true });
   });
 
   it('does not look at the cars now: a car right behind another is not discounted unless it ended its move there', () => {
     expect(targets('Z05_L1_00', ['Z07_L1_00']).get('Z06_L1_00')).toMatchObject({
-      tireCost: 18.9,
+      tireCost: 18,
       fuelCost: 17
     });
     expect(targets('Z05_L1_00', ['Z20_L3_00'], { drafted: true }).get('Z06_L1_00')).toMatchObject({
-      tireCost: 17,
+      tireCost: 16.2,
       fuelCost: 13.6,
       drafted: true
     });

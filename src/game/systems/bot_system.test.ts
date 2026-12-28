@@ -34,6 +34,9 @@ const evaluateNormalTargets = (
   plan?: BotPlanContext
 ) => evaluateNormalTargetsOf(targets, car, cellMap, resources, plan);
 
+// A plan's lap with no bend that wears more than the rest.
+const evenLap = Array.from({ length: 28 }, (_cell, i) => i);
+
 function makeCar(overrides: Partial<Car> = {}): Car {
   return {
     carId: 1,
@@ -383,7 +386,14 @@ describe('normal policy scoring', () => {
       ['A', t(9)],
       ['B', t(8)]
     ]);
-    const plan = { raceLaps: 5, resources, spineLen: 28, lane1FwdByZone: new Map(), feederFwd: 26 };
+    const plan = {
+      raceLaps: 5,
+      resources,
+      spineLen: 28,
+      lane1FwdByZone: new Map(),
+      tireLap: evenLap,
+      feederFwd: 26
+    };
     const map = new Map([from, outer, inner].map((c) => [c.id, c]));
     expect(evaluateNormalTargets(targets, makeCar(), map, plan).selectedCellId).toBe('B');
     // Without the plan it only knows distance.
@@ -399,15 +409,16 @@ describe('normal policy scoring', () => {
       ['A', { ...t(9), tireCost: 6, fuelCost: 6 }],
       ['B', { ...t(7), tireCost: 4, fuelCost: 4 }]
     ]);
-    // a fresh soft car on 32 psi keeps a 7 over 5 laps, not a 9
+    // a fresh soft car keeps a 7 over 4 laps, not a 9
     const soft = makeCar({
       setup: { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' }
     });
     const plan = (style = PERSONALITIES.balanced) => ({
-      raceLaps: 5,
+      raceLaps: 4,
       resources,
       spineLen: 28,
       lane1FwdByZone: new Map(),
+      tireLap: evenLap,
       feederFwd: 26,
       style
     });

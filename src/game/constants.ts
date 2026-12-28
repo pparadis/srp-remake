@@ -84,13 +84,10 @@ export const WING_EFFECTS: Record<WingLevel, { pace: number; tire: number; fuel:
   high: { pace: -1, tire: 0.8, fuel: 0.9 }
 };
 
-/**
- * Target laps per stint used by `resource_system.ts` to size the fuel tank and tire capacity (#148).
- * A full tank covers `FUEL_MARGIN × STINT_LAPS` laps worth of cells at the normal pace.
- */
-export const STINT_LAPS = 6;
-/** Safety margin above one stint's fuel; a full tank equals `FUEL_MARGIN × STINT_LAPS` laps. */
-export const FUEL_MARGIN = 1.1;
+/** Fuel (percent of a tank) per cell at the normal pace, on every track and in every lane: a full tank is 250 cells (#297). */
+export const FUEL_PER_CELL = 0.4;
+/** A cell where the lane turns this many degrees wears the tires twice as much as a straight one (`bend_wear.ts`, #297). */
+export const BEND_DEGREES = 20;
 /** The three tire compounds, ordered from most durable to least. */
 export const COMPOUNDS = ['hard', 'medium', 'soft'] as const;
 /** One of the three compound strings. */
@@ -99,12 +96,15 @@ export type Compound = (typeof COMPOUNDS)[number];
  * Per-compound resource parameters.
  * - `cap`: maximum move points one move may spend on this compound.
  * - `budget`: the 5-move cycle budget at Medium wing (clamped to `cap × 5`).
- * - `tireLife`: how many stints (of full capacity) a set lasts at the normal pace.
+ * - `tirePerCell`: tire (percent) a cell on a straight wears at the normal pace; a bend multiplies it (`bend_wear.ts`).
  */
-export const COMPOUND_TABLE: Record<Compound, { cap: number; budget: number; tireLife: number }> = {
-  hard: { cap: 8, budget: 36, tireLife: 1.4 },
-  medium: { cap: 8, budget: 39, tireLife: 1.0 },
-  soft: { cap: 9, budget: 42, tireLife: 0.95 }
+export const COMPOUND_TABLE: Record<
+  Compound,
+  { cap: number; budget: number; tirePerCell: number }
+> = {
+  hard: { cap: 8, budget: 36, tirePerCell: 0.3 },
+  medium: { cap: 8, budget: 39, tirePerCell: 0.4 },
+  soft: { cap: 9, budget: 42, tirePerCell: 0.5 }
 };
 /**
  * Wear multipliers by move-point spend tier.
@@ -118,13 +118,6 @@ export const MOVE_FACTOR = {
 } as const;
 /** Move-point spend that produces the `normal` wear tier (see `MOVE_FACTOR`). */
 export const NORMAL_MOVE_POINTS = 8;
-/**
- * Lane trade-off (#268): tire wear factor for the inner main lane (> 1 = more wear than the reference lane).
- * Each outer lane gets `LANE_PAYBACK` of its extra lap-distance back as a wear reduction per cell.
- */
-export const LANE_TIRE_INNER = 1.05;
-/** Fraction of a lane's extra lap distance returned as a per-cell wear reduction (`lane_trade_off.ts`). */
-export const LANE_PAYBACK = 0.8;
 /** Fuel load above which the cycle budget loses one move point (simulates the grip cost of a heavy tank). */
 export const HEAVY_FUEL = 70;
 /** Minimum selectable fuel load at setup (setup menu lower bound). */
