@@ -86,6 +86,15 @@ describe('targetLayers', () => {
     expect(layers[1]!.dashes).toBe(10);
   });
 
+  it('a push that ends tucked in behind the next car shows both rings, one round the other', () => {
+    const layers = targetLayers({ ...plain, squeeze: true, tuck: true });
+    expect(layers.map((l) => [l.radius, l.color])).toEqual([
+      [10, 0x3aa0ff],
+      [13, 0xffb020],
+      [16, 0x7fb4ff]
+    ]);
+  });
+
   it("a move that ends tucked in behind a car gets a thin dashed blue ring under the slingshot's gold one", () => {
     const layers = targetLayers({ ...plain, tuck: true, slingshot: true });
     expect(layers.map((l) => [l.radius, l.color, l.dashes ?? 0])).toEqual([

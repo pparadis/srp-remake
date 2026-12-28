@@ -230,10 +230,9 @@ export function getActiveCar(state: RaceState): Car {
 /**
  * Returns all legal targets for `car` as a map from cell id to `TargetInfo`.
  *
- * When no normal target exists the car is boxed in; squeeze targets are appended
- * (free main-lane cells reachable by passing occupied ones at `SQUEEZE_SURCHARGE_PER_CAR`
- * extra move points each).  The map is empty only when a boxed-in car has no squeeze
- * option either — in that case the car must `skip`. See `canSkipTurn` for when it may.
+ * With a car ahead in its lane it is also offered the free cells beyond that no normal move reaches: a squeeze through the
+ * cars (`squeezePassed`), at `SQUEEZE_TIRE_PER_CAR` tire each (#331). The map is empty only when a boxed-in car has no
+ * points for that either: it must `skip`. See `canSkipTurn` for when it may.
  */
 export function computeTargets(
   ctx: RaceContext,
@@ -247,6 +246,9 @@ export function computeTargets(
     Math.max(0, getRemainingBudget(car.moveCycle, resources.cycleBudget(car)))
   );
   const costs = resources.wearRates(car.setup);
+  // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
+  // did so is in its tow for this move, whatever the leader has done since.
+  const drafted = (car.draftTurns ?? 0) >= 1;
   const normal = computeValidTargets(
     ctx.trackIndex,
     car.cellId,
@@ -254,26 +256,33 @@ export function computeTargets(
     maxSteps,
     {
       box: car.carId,
-      // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
-      // did so is in its tow for this move, whatever the leader has done since.
-      drafted: (car.draftTurns ?? 0) >= 1,
+      drafted,
       slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS
     },
     costs
   );
   if (car.state !== 'ACTIVE') return normal;
-  if (hasWayOut(ctx, car, normal)) return normal;
-  const squeeze = computeSqueezeTargets(ctx.trackIndex, car.cellId, occupied, maxSteps, costs);
-  return new Map([...normal, ...squeeze]);
+  const squeeze = computeSqueezeTargets(
+    ctx.trackIndex,
+    car.cellId,
+    occupied,
+    maxSteps,
+    costs,
+    drafted
+  );
+  // A cell a normal move reaches stays a normal move, dearer in points or not: nobody pays tire for it unasked.
+  return new Map([...squeeze, ...normal]);
 }
 
 /**
- * Whether one of `targets` takes the car on. On the track a pit entry alone does not: the squeeze is offered next to it
- * (#137), and with too few points for a squeeze the car may skip instead of being forced into a stop (#338).
+ * Whether one of `targets` takes the car on for free. A squeeze does not (it costs tire, #331), nor on the track does the
+ * pit entry (a stop, #338): a car with nothing else may skip instead of being forced into either.
  */
 function hasWayOut(ctx: RaceContext, car: Car, targets: Map<string, TargetInfo>): boolean {
-  if (ctx.cellMap.get(car.cellId)?.laneIndex === PIT_LANE) return targets.size > 0;
-  return [...targets.keys()].some((id) => ctx.cellMap.get(id)?.laneIndex !== PIT_LANE);
+  const inPit = ctx.cellMap.get(car.cellId)?.laneIndex === PIT_LANE;
+  return [...targets].some(
+    ([id, info]) => !info.squeezePassed && (inPit || ctx.cellMap.get(id)?.laneIndex !== PIT_LANE)
+  );
 }
 
 /** Whether `car` may skip its turn; `targets` are its own, from `computeTargets`. */

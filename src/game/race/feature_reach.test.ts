@@ -42,7 +42,9 @@ interface Reach {
   endedTucked: number;
   slingshots: number;
   squeezes: number;
-  /** turns on the track with the pit entry as the only move, when a player may skip (#338) */
+  /** ... played although the car had a normal move on the track (#331) */
+  squeezesByChoice: number;
+  /** turns a player could skip with a move left: only pushes past a car, or the pit entry (#331, #338) */
   pitOrSkips: number;
   /** a same-lane pass round a blocker, or a zig-zag: a route with 2 or more lane changes */
   multiLaneChange: number;
@@ -76,6 +78,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     endedTucked: 0,
     slingshots: 0,
     squeezes: 0,
+    squeezesByChoice: 0,
     pitOrSkips: 0,
     multiLaneChange: 0,
     laneChanges: 0,
@@ -111,7 +114,8 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
           reach.pitDriveThroughs += 1;
         }
         const targets = computeTargets(ctx, state, car);
-        if (targets.size > 0 && canSkipTurn(ctx, car, targets)) reach.pitOrSkips += 1;
+        const maySkip = canSkipTurn(ctx, car, targets);
+        if (targets.size > 0 && maySkip) reach.pitOrSkips += 1;
         const towBefore = (car.draftTurns ?? 0) >= 1;
         const result = applyAction(ctx, state, action);
         if (!result.ok) {
@@ -124,6 +128,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
         if (towBefore) reach.inTow += 1;
         if ((car.draftTurns ?? 0) >= 1) reach.endedTucked += 1;
         if (info.squeezePassed) reach.squeezes += 1;
+        if (info.squeezePassed && !maySkip) reach.squeezesByChoice += 1;
         if ((info.laneChanges ?? 0) >= 2) reach.multiLaneChange += 1;
         const to = ctx.cellMap.get(action.targetCellId)!;
         if (to.laneIndex !== from.laneIndex) reach.laneChanges += 1;
@@ -161,7 +166,7 @@ describe.each([
     console.log(
       `${name}: reach over ${reach.races} races, ${reach.moves} moves: ` +
         `in tow ${pct(reach.inTow, reach.moves).toFixed(1)}%, ended tucked ${pct(reach.endedTucked, reach.moves).toFixed(1)}%, ` +
-        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race, squeezes ${reach.squeezes}, pit entry or skip ${reach.pitOrSkips}, ` +
+        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race, squeezes ${(reach.squeezes / reach.races).toFixed(1)}/race (${reach.squeezesByChoice} of ${reach.squeezes} by choice), only a push or the pit entry ${reach.pitOrSkips}, ` +
         `multi lane change ${reach.multiLaneChange}, passes 2+ cars ${reach.passesTwoOrMore}, lane changes ${pct(reach.laneChanges, reach.moves).toFixed(1)}%, ` +
         `pit stops ${(reach.pitStops / reach.races).toFixed(1)}/race`
     );
@@ -179,6 +184,11 @@ describe.each([
       'moves that ended tucked in, %'
     ).toBeGreaterThanOrEqual(10);
     expect(reach.slingshots / reach.races, 'slingshots per race').toBeGreaterThanOrEqual(1);
+  });
+
+  it('a car with other moves pushes past the one ahead now and then, not all the time (#331) [squeeze]', () => {
+    expect(reach.squeezesByChoice / reach.races, 'pushes by choice per race').toBeGreaterThan(0.3);
+    expect(pct(reach.squeezes, reach.moves), 'moves that are a push, %').toBeLessThanOrEqual(20);
   });
 
   it('lane changes and multi-lane-change routes come up', () => {
@@ -210,8 +220,7 @@ describe.each([
   }, 30_000); // four 12-lap races: about 1.3 s plain, over 5 s with coverage on
 });
 
-// #340: both squeezes need a full, long race: none came up in 11-car races of 5 laps or in the 3-lap ones above. Small oval,
-// 11 Normal bots, 25 laps.
+// #340: a push out of the pit exit and a busy pit lane need a full, long race. Small oval, 11 Normal bots, 25 laps.
 describe('squeezes and a busy pit lane come up in long races of a full field', () => {
   let onTrack = 0;
   let pitExit = 0;
@@ -248,8 +257,8 @@ describe('squeezes and a busy pit lane come up in long races of a full field', (
     }
   }
 
-  // Measured 28 and 7: low floors, they only have to notice that a squeeze stopped happening.
-  it('a boxed-in car squeezes past on the track [squeeze]', () => {
+  // Low floors, they only have to notice that a squeeze stopped happening.
+  it('cars push past others on the track [squeeze]', () => {
     console.log(
       `squeezes over ${seeds} 25-lap races: ${onTrack} on the track, ${pitExit} at the pit exit`
     );

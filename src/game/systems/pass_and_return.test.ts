@@ -261,15 +261,14 @@ describe('pass and return through the engine', () => {
     expect(getActiveCar(state).carId).toBe(2);
   });
 
-  it('still rejects a same-lane move beyond the blocker when no route goes round', () => {
+  it('offers a same-lane move beyond the blocker only as a push past it when no route goes round', () => {
     const state = raceWithBlocker();
     state.cars.push(
       { ...state.cars[1]!, carId: 3, cellId: 'Z23_L2_00' },
       { ...state.cars[1]!, carId: 4, cellId: 'Z24_L2_00' }
     );
-    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z25_L1_00' })).toMatchObject({
-      ok: false
-    });
+    const beyond = computeTargets(ctx, state, getActiveCar(state)).get('Z25_L1_00');
+    expect(beyond).toMatchObject({ squeezePassed: 1 });
   });
 });
 

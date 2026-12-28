@@ -86,25 +86,21 @@ export function drawTuck(p: Point, gap: number | null): string {
   );
 }
 
-/** A free cell the engine offers, with the move points it costs; or, when it does not, a cross. */
+/** A free cell the engine offers, with the move points it costs (amber for a push past cars); or, when it does not, a cross. */
 export function drawOffer(p: Point, info: TargetInfo | undefined, r: number): string {
   // an opaque disc first: it hides the cell's forwardIndex underneath
   const cover = circle(p.x, p.y, r, `fill="${COLORS.bg}"`) + '\n';
   if (info) {
+    const color = info.squeezePassed ? COLORS.sideways : COLORS.good;
     return (
       cover +
-      circle(
-        p.x,
-        p.y,
-        r,
-        `fill="${COLORS.good}" fill-opacity="0.2" stroke="${COLORS.good}" stroke-width="2"`
-      ) +
+      circle(p.x, p.y, r, `fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-width="2"`) +
       '\n' +
       text(p.x, p.y + 5, info.moveSpend ?? info.distance, {
         size: 15,
         bold: true,
         anchor: 'middle',
-        color: COLORS.good
+        color
       })
     );
   }

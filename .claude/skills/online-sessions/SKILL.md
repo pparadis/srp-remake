@@ -7,7 +7,7 @@ description: Online play and backend guide: turn timer, lobby settings (every si
 
 - Turn timer: lobby setting `turnTimerSec` (0|30|60|120, default 60). On expiry the server plays the stuck
   human's turn with the `"autopilot"` bot policy (`src/game/systems/bot_system.ts`, deliberately mediocre; it is also the weakest rung of the benchmark); the
-  host can force it with `POST /lobbies/:id/force-skip`. A plain skip is illegal while moves exist.
+  host can force it with `POST /lobbies/:id/force-skip`. A plain skip is illegal while a normal move exists.
 - A new lobby setting must be threaded through every site: `backend/src/types.ts`, the zod patch schema AND
   `toSettingsPatch` in `server.ts`, `DEFAULT_SETTINGS` + `normalizeSettings` in `lobby_store.ts`, the client type
   in `src/net/backend_api.ts`, `index.html`, `src/main.ts`, and tests that assert on settings.

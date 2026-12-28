@@ -148,7 +148,7 @@ export const DRAFT_TIRE_FACTOR = 0.9;
 export const DRAFT_SLINGSHOT_TURNS = 2;
 
 /**
- * Extra move points charged per car passed when a boxed-in car squeezes through.
- * Only applied when no normal target exists (`computeSqueezeTargets`; see `docs/movement-spec.md`).
+ * Tire (percent) a squeeze, "push past" on screen, costs per car passed, on top of the wear of its cells (#331,
+ * `computeSqueezeTargets`; see `docs/movement-spec.md`).
  */
-export const SQUEEZE_SURCHARGE_PER_CAR = 2;
+export const SQUEEZE_TIRE_PER_CAR = 7;

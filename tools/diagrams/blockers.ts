@@ -23,8 +23,8 @@ export const BLOCKER_PANELS: BlockerPanel[] = [
     zones: zoneRange(16, 24)
   },
   {
-    title: 'A full row cannot be passed: occupied cells are never driven through',
-    note: 'With no free way round, nothing beyond the row is offered, in any lane.',
+    title: 'A full row: no route goes round it, so the way on is a push past the car in your lane',
+    note: 'Amber: driven straight through the car, for 7% tire. Nothing beyond the row is offered in the other lanes.',
     start: 'Z12_L2_00',
     cars: ['Z14_L1_00', 'Z14_L2_00', 'Z14_L3_00'],
     zones: zoneRange(12, 17)

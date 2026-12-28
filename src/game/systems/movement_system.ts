@@ -10,7 +10,7 @@ import {
   PIT_SPEED,
   DRAFT_FUEL_FACTOR,
   DRAFT_TIRE_FACTOR,
-  SQUEEZE_SURCHARGE_PER_CAR,
+  SQUEEZE_TIRE_PER_CAR,
   WING_EFFECTS
 } from '../constants';
 import { must } from '../must';
@@ -24,7 +24,8 @@ export interface TargetInfo {
   tireCost: number;
   fuelCost: number;
   isPitTrigger: boolean;
-  // Set only for squeeze targets: number of cars passed (each adds SQUEEZE_SURCHARGE_PER_CAR move points).
+  // Set only for squeeze targets ("push past" on screen): number of cars passed. Each adds
+  // SQUEEZE_TIRE_PER_CAR to the tire cost.
   squeezePassed?: number;
   // Set only when the route changes lane 2 or more times (go around a blocker and rejoin, or a zig-zag).
   laneChanges?: number;
@@ -403,140 +404,50 @@ function computePitLaneTargets(
   return targets;
 }
 
-// Boxed-in fallback: targets reachable by passing through occupied cells, main lanes only.
-// Call only when computeValidTargets is empty. Each passed car costs extra move points.
+/**
+ * Pushing past the car ahead in the own lane (#331): the free cells beyond it, straight on through the cars. A cell costs
+ * the points it always does, and every car passed SQUEEZE_TIRE_PER_CAR tire. From the pit exit cell the lane is lane 1,
+ * as far and at the price of joining the track (`PIT_JOIN_PRICES`). The caller keeps the normal move where both reach a cell.
+ */
 export function computeSqueezeTargets(
   trackIndex: TrackIndex,
   startCellId: string,
   occupied: Set<string>,
   maxSteps: number,
-  costs: MovementCostContext
+  costs: MovementCostContext,
+  drafted = false
 ): Map<string, TargetInfo> {
   const { cellMap } = trackIndex;
   const startCell = cellMap.get(startCellId);
   const targets = new Map<string, TargetInfo>();
   if (!startCell) return targets;
-  if (startCell.laneIndex === PIT_LANE) {
-    return (startCell.tags ?? []).includes('PIT_EXIT')
-      ? computePitExitSqueezeTargets(trackIndex, startCell, occupied, maxSteps, costs)
-      : targets;
-  }
+  const inPit = startCell.laneIndex === PIT_LANE;
+  if (inPit && !(startCell.tags ?? []).includes('PIT_EXIT')) return targets;
+  const lane = inPit ? INNER_MAIN_LANE : startCell.laneIndex;
 
-  // "Passed" compares cars in two lanes, so it reads the lap position, not forwardIndex (#114).
-  const occupiedAhead = new Map<number, number[]>();
-  for (const id of occupied) {
-    const c = cellMap.get(id);
-    if (!c || id === startCellId || c.laneIndex === PIT_LANE) continue;
-    occupiedAhead.set(c.laneIndex, [
-      ...(occupiedAhead.get(c.laneIndex) ?? []),
-      lapAhead(trackIndex, startCell, c)
-    ]);
-  }
-
-  // Fewest cells to each cell, and the fewest diagonal lane changes among those paths (priced like a route).
-  const dist = new Map<string, number>([[startCellId, 0]]);
-  const diagonals = new Map<string, number>([[startCellId, 0]]);
-  const queue = [startCellId];
-  for (let i = 0; i < queue.length; i += 1) {
-    const id = must(queue[i], 'queued cell id');
-    const d = must(dist.get(id), 'distance of a queued cell');
-    if (d >= maxSteps) continue;
-    const from = must(cellMap.get(id), 'queued cell');
-    for (const nextId of from.next) {
-      const n = cellMap.get(nextId);
-      if (!n || n.laneIndex === PIT_LANE) continue;
-      const diag =
-        must(diagonals.get(id), 'diagonals of a queued cell') +
-        (n.laneIndex !== from.laneIndex && lapAhead(trackIndex, from, n) >= DIAGONAL_MIN_GAIN
-          ? 1
-          : 0);
-      // a cell one layer further is still open to a cheaper parent of the same layer
-      if (dist.get(nextId) === d + 1 && diag < must(diagonals.get(nextId), 'diagonals')) {
-        diagonals.set(nextId, diag);
-      }
-      if (dist.has(nextId)) continue;
-      dist.set(nextId, d + 1);
-      diagonals.set(nextId, diag);
-      queue.push(nextId);
+  let current = startCell;
+  let passed = 0;
+  for (let steps = 1; ; steps += 1) {
+    const moveSpend = inPit ? PIT_JOIN_PRICES[steps - 1] : steps;
+    if (moveSpend === undefined || moveSpend > maxSteps) return targets;
+    const ahead = current.next.map((id) => cellMap.get(id)).find((c) => c?.laneIndex === lane);
+    if (!ahead) return targets;
+    current = ahead;
+    if (occupied.has(ahead.id)) {
+      passed += 1;
+      continue;
     }
-  }
-
-  for (const [cellId, d] of dist) {
-    const cell = must(cellMap.get(cellId), 'reached cell');
-    if (d <= 0 || occupied.has(cellId)) continue;
-    if (Math.abs(cell.laneIndex - startCell.laneIndex) > 1) continue;
-    const targetAhead = lapAhead(trackIndex, startCell, cell);
-    if (targetAhead < DIAGONAL_MIN_GAIN || cell.zoneIndex === startCell.zoneIndex) continue;
-    const lanes = new Set([startCell.laneIndex, cell.laneIndex]);
-    let passed = 0;
-    for (const lane of lanes) {
-      passed += (occupiedAhead.get(lane) ?? []).filter((x) => x > 0 && x < targetAhead).length;
-    }
-    if (passed < 1) continue;
-    const moveSpend =
-      d +
-      must(diagonals.get(cellId), 'diagonals of a reached cell') +
-      SQUEEZE_SURCHARGE_PER_CAR * passed;
-    if (moveSpend > maxSteps) continue;
-    const { tireCost, fuelCost } = computeCosts(trackIndex, d, moveSpend, cell.laneIndex, costs);
-    targets.set(cellId, {
-      distance: d,
+    if (passed === 0) continue;
+    const wear = computeCosts(trackIndex, steps, moveSpend, lane, costs, drafted);
+    targets.set(ahead.id, {
+      distance: steps,
       moveSpend,
-      tireCost,
-      fuelCost,
+      // the tow makes the drive cheaper, not the contact
+      tireCost: roundWear(wear.tireCost + SQUEEZE_TIRE_PER_CAR * passed),
+      fuelCost: wear.fuelCost,
       isPitTrigger: false,
-      squeezePassed: passed
+      squeezePassed: passed,
+      ...(drafted ? { drafted } : {})
     });
   }
-  return targets;
-}
-
-const PIT_EXIT_SQUEEZE_RANGE = 3;
-
-// Pit exit blocked: squeeze along lane 1 within PIT_EXIT_SQUEEZE_RANGE cells (no lane change). forwardIndex is on its own
-// scale in the pit lane, so cars passed = occupied cells on the (unique) lane-1 path.
-function computePitExitSqueezeTargets(
-  trackIndex: TrackIndex,
-  startCell: TrackCell,
-  occupied: Set<string>,
-  maxSteps: number,
-  costs: MovementCostContext
-): Map<string, TargetInfo> {
-  const { cellMap } = trackIndex;
-  const targets = new Map<string, TargetInfo>();
-  const dist = new Map<string, number>([[startCell.id, 0]]);
-  const passedTo = new Map<string, number>([[startCell.id, 0]]);
-  const queue = [startCell.id];
-  for (let i = 0; i < queue.length; i += 1) {
-    const id = must(queue[i], 'queued cell id');
-    const d = must(dist.get(id), 'distance of a queued cell');
-    if (d >= PIT_EXIT_SQUEEZE_RANGE) continue;
-    const through =
-      must(passedTo.get(id), 'cars passed to a queued cell') + (d > 0 && occupied.has(id) ? 1 : 0);
-    for (const nextId of cellMap.get(id)?.next ?? []) {
-      const n = cellMap.get(nextId);
-      if (!n || n.laneIndex !== INNER_MAIN_LANE || dist.has(nextId)) continue;
-      dist.set(nextId, d + 1);
-      passedTo.set(nextId, through);
-      queue.push(nextId);
-    }
-  }
-  for (const [cellId, d] of dist) {
-    const cell = must(cellMap.get(cellId), 'reached cell');
-    const passed = must(passedTo.get(cellId), 'cars passed to a reached cell');
-    if (d <= 0 || occupied.has(cellId) || passed < 1) continue;
-    const moveSpend =
-      computeMoveSpend(d, startCell.laneIndex, cell.laneIndex) + SQUEEZE_SURCHARGE_PER_CAR * passed;
-    if (moveSpend > maxSteps) continue;
-    const { tireCost, fuelCost } = computeCosts(trackIndex, d, moveSpend, cell.laneIndex, costs);
-    targets.set(cellId, {
-      distance: d,
-      moveSpend,
-      tireCost,
-      fuelCost,
-      isPitTrigger: false,
-      squeezePassed: passed
-    });
-  }
-  return targets;
 }

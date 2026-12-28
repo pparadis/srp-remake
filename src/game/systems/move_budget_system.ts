@@ -29,7 +29,7 @@ function isMainLane(laneIndex: number) {
   return laneIndex !== PIT_LANE;
 }
 
-/** A move without its route (pit moves, squeezes): the cells, +1 for a change between main lanes. */
+/** A move without its route (pit moves): the cells, +1 for a change between main lanes. */
 export function computeMoveSpend(
   distance: number,
   startLaneIndex: number,

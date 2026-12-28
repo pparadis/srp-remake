@@ -51,7 +51,7 @@ export interface RingLayer {
 
 export interface TargetRing {
   color: number;
-  /** squeeze: a dashed amber ring */
+  /** squeeze (a push past cars): a dashed amber ring */
   squeeze: boolean;
   /** slingshot: a gold ring, doubled when only the slingshot puts the target in reach */
   slingshot: boolean;
@@ -68,8 +68,10 @@ export function targetLayers(t: TargetRing): RingLayer[] {
     { radius: 10, width: 2, color: t.color, alpha: 0.95, fillAlpha: 0.4 }
   ];
   if (t.squeeze) layers.push({ radius: 13, width: 3, color: 0xffb020, alpha: 1, dashes: 10 });
-  // (dashed like the squeeze ring but blue and thinner: a squeeze target never ends tucked in, it has no free lane)
-  if (t.tuck) layers.push({ radius: 13, width: 2, color: 0x7fb4ff, alpha: 1, dashes: 8 });
+  // dashed like the squeeze ring but blue and thinner, and round it when a push ends tucked in behind the next car
+  if (t.tuck) {
+    layers.push({ radius: t.squeeze ? 16 : 13, width: 2, color: 0x7fb4ff, alpha: 1, dashes: 8 });
+  }
   if (t.slingshot) {
     layers.push({ radius: 13, width: 2, color: 0xffd166, alpha: 1 });
     if (t.slingshotOnly) layers.push({ radius: 16, width: 2, color: 0xffd166, alpha: 1 });

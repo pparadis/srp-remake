@@ -992,7 +992,7 @@ describe('computeValidTargets', () => {
   });
 });
 
-describe('computeSqueezeTargets (boxed in) [squeeze]', () => {
+describe('computeSqueezeTargets: straight through the car ahead [squeeze]', () => {
   const index = buildTrackIndex(track as unknown as TrackData);
   const costs = {
     tireRate: 0.5,
@@ -1003,60 +1003,59 @@ describe('computeSqueezeTargets (boxed in) [squeeze]', () => {
       wing: 'medium' as const
     }
   };
-  const startCell = 'Z05_L2_00';
-  // Blocker ahead in the own lane plus both neighbouring-lane cells ahead.
-  const boxed = new Set([startCell, 'Z06_L2_00', 'Z06_L1_00', 'Z06_L3_00']);
-  const normal = (occ: Set<string>, max = 9) =>
-    computeValidTargets(index, startCell, occ, max, {}, costs);
-  const squeeze = (occ: Set<string>, max = 9) =>
-    computeSqueezeTargets(index, startCell, occ, max, costs);
+  const start = 'Z05_L2_00';
+  const squeeze = (cars: string[], max = 9, drafted = false) =>
+    computeSqueezeTargets(index, start, new Set([start, ...cars]), max, costs, drafted);
+  // the same cell with nobody in the way: what the drive alone costs
+  const free = (id: string, drafted = false) =>
+    computeValidTargets(index, start, new Set([start]), 9, { drafted }, costs).get(id)!;
 
-  it('has no normal targets but offers squeezes with the surcharge', () => {
-    expect(normal(boxed).size).toBe(0);
-    const t = squeeze(boxed);
-    expect(t.size).toBeGreaterThan(0);
-    // Same lane, 2 ahead: passes 1 car (2 + 2). Lane 1, 2 ahead: passes the own-lane and lane-1 blockers.
-    expect(t.get('Z07_L2_00')).toMatchObject({ distance: 2, moveSpend: 4, squeezePassed: 1 });
-    expect(t.get('Z07_L1_00')).toMatchObject({ distance: 3, moveSpend: 3 + 4, squeezePassed: 2 });
-    // Beyond the blockers nobody is passed twice by the same lane (counted once).
-    expect(t.get('Z08_L2_00')).toMatchObject({ moveSpend: 3 + 2, squeezePassed: 1 });
-  });
-
-  it('counts the cars passed in another lane by lap position, not forwardIndex (#113)', () => {
-    // Z07_L3 has forwardIndex 5, like the start Z06_L2: by forwardIndex it was level, so never passed
-    const occ = new Set(['Z06_L2_00', 'Z07_L1_00', 'Z07_L2_00', 'Z07_L3_00']);
-    const t = computeSqueezeTargets(index, 'Z06_L2_00', occ, 9, costs);
-    expect(t.get('Z08_L3_00')).toMatchObject({ squeezePassed: 2 });
-    expect(t.get('Z09_L3_00')).toMatchObject({ squeezePassed: 2 });
-    expect(t.get('Z08_L2_00')).toMatchObject({ squeezePassed: 1 });
-  });
-
-  it('is limited by the remaining budget', () => {
-    expect(squeeze(boxed, 4).has('Z07_L2_00')).toBe(true);
-    expect(squeeze(boxed, 4).has('Z07_L1_00')).toBe(false);
-    expect(squeeze(boxed, 4).has('Z08_L2_00')).toBe(false);
-    expect(squeeze(boxed, 3).size).toBe(0);
-  });
-
-  it('is not needed when a normal target exists (only partly blocked)', () => {
-    const partly = new Set([startCell, 'Z06_L2_00', 'Z06_L1_00']);
-    expect(normal(partly).size).toBeGreaterThan(0);
-  });
-
-  it('never lands on a car, in the pit lane, backwards or sideways, and always passes a car', () => {
-    const t = squeeze(boxed);
-    const start = index.cellMap.get(startCell)!;
-    for (const [id, info] of t) {
-      const cell = index.cellMap.get(id)!;
-      expect(boxed.has(id)).toBe(false);
-      expect(cell.laneIndex).not.toBe(0);
-      expect(Math.abs(cell.laneIndex - start.laneIndex)).toBeLessThanOrEqual(1);
-      expect(
-        (cell.forwardIndex - start.forwardIndex + index.spineLen) % index.spineLen
-      ).toBeGreaterThan(0);
-      expect(info.squeezePassed).toBeGreaterThanOrEqual(1);
-      expect(info.moveSpend).toBeLessThanOrEqual(9);
+  it('offers the free cells beyond, at their normal points and 7% tire per car passed', () => {
+    const t = squeeze(['Z06_L2_00', 'Z08_L2_00']);
+    expect([...t.keys()].slice(0, 2)).toEqual(['Z07_L2_00', 'Z09_L2_00']);
+    for (const [id, cars] of [
+      ['Z07_L2_00', 1],
+      ['Z09_L2_00', 2]
+    ] as const) {
+      const clear = free(id);
+      expect(t.get(id)).toEqual({
+        ...clear,
+        tireCost: expect.closeTo(clear.tireCost + 7 * cars, 5),
+        squeezePassed: cars
+      });
     }
+  });
+
+  it('stays in the own lane: a car in the next lane is neither pushed nor counted', () => {
+    const t = squeeze(['Z06_L1_00', 'Z06_L2_00', 'Z06_L3_00', 'Z07_L3_00']);
+    expect(t.size).toBeGreaterThan(0);
+    for (const [id, info] of t) {
+      expect(index.cellMap.get(id)!.laneIndex).toBe(2);
+      expect(info.squeezePassed).toBe(1);
+    }
+    expect(squeeze(['Z06_L1_00', 'Z06_L3_00']).size).toBe(0);
+  });
+
+  it('is limited by the points left, and never lands on a car', () => {
+    expect(squeeze(['Z06_L2_00'], 1).size).toBe(0);
+    expect([...squeeze(['Z06_L2_00'], 2).keys()]).toEqual(['Z07_L2_00']);
+    expect([...squeeze(['Z06_L2_00', 'Z07_L2_00'], 3).keys()]).toEqual(['Z08_L2_00']);
+  });
+
+  it('the tow saves on the drive, not on the 7% [drafting]', () => {
+    const towed = squeeze(['Z06_L2_00'], 9, true).get('Z10_L2_00')!;
+    const drive = free('Z10_L2_00', true);
+    expect(drive.tireCost).toBeLessThan(free('Z10_L2_00').tireCost);
+    expect(towed).toMatchObject({ drafted: true, fuelCost: drive.fuelCost });
+    expect(towed.tireCost).toBeCloseTo(drive.tireCost + 7, 5);
+  });
+
+  it('works across the start line and round the outside bend', () => {
+    const from = (id: string, car: string) => [
+      ...computeSqueezeTargets(index, id, new Set([id, car]), 3, costs).keys()
+    ];
+    expect(from('Z31_L3_00', 'Z32_L3_00')).toEqual(['Z01_L3_00', 'Z02_L3_00']);
+    expect(from('Z12_L3_00', 'Z13_L3_00')).toEqual(['Z14_L3_00', 'Z15_L3_00']);
   });
 });
 
@@ -1077,26 +1076,28 @@ describe('computeSqueezeTargets (pit exit blocked) [pit-exit-squeeze]', () => {
   const squeeze = (from: string, occ: Set<string>, max = 9) =>
     computeSqueezeTargets(index, from, occ, max, costs);
 
-  it('is boxed in with Z14_L1_00 taken and squeezes onto lane 1 with the surcharge', () => {
+  it('with Z14_L1_00 taken it pushes out onto lane 1, at the points of a clear exit and 7% tire', () => {
     const occ = new Set([exitCell, 'Z14_L1_00']);
     expect(normal(exitCell, occ).size).toBe(0);
     const t = squeeze(exitCell, occ);
     expect([...t.keys()].sort()).toEqual(['Z15_L1_00', 'Z16_L1_00']);
     expect(t.get('Z15_L1_00')).toMatchObject({
       distance: 2,
-      moveSpend: 4,
+      moveSpend: 3,
       squeezePassed: 1,
       isPitTrigger: false
     });
-    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 5, squeezePassed: 1 });
+    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 6, squeezePassed: 1 });
+    const clear = normal(exitCell, new Set([exitCell])).get('Z16_L1_00')!;
+    expect(t.get('Z16_L1_00')!.tireCost).toBeCloseTo(clear.tireCost + 7, 5);
   });
 
   it('counts every car on the path and never lands on one', () => {
     const occ = new Set([exitCell, 'Z14_L1_00', 'Z15_L1_00']);
     const t = squeeze(exitCell, occ);
     expect([...t.keys()]).toEqual(['Z16_L1_00']);
-    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 7, squeezePassed: 2 });
-    expect(squeeze(exitCell, occ, 6).size).toBe(0);
+    expect(t.get('Z16_L1_00')).toMatchObject({ distance: 3, moveSpend: 6, squeezePassed: 2 });
+    expect(squeeze(exitCell, occ, 5).size).toBe(0);
   });
 
   it('never offers pit cells, other lanes or cells beyond 3 away', () => {

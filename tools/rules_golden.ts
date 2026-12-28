@@ -111,6 +111,25 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     cars: ['Z07_L1_00', 'Z07_L2_00', 'Z07_L3_00'],
     move: 'Z08_L2_00'
   },
+  {
+    name: 'push past a car two cells ahead, next to a normal move (#331)',
+    start: 'Z30_L3_00',
+    cars: ['Z32_L3_00', 'Z29_L2_00', 'Z30_L2_00'],
+    move: 'Z03_L3_00'
+  },
+  {
+    name: 'push past two cars in the tow, for more tire than is left (#331)',
+    start: 'Z05_L1_00',
+    cars: ['Z06_L1_00', 'Z07_L1_00', 'Z06_L2_00'],
+    move: 'Z10_L1_00',
+    edit: { draftTurns: 2, tire: 10 }
+  },
+  {
+    name: 'push out of a blocked pit exit (#331)',
+    start: 'PIT_21',
+    cars: ['Z14_L1_00'],
+    move: 'Z15_L1_00'
+  },
   { name: 'lane change onto lane 3 on the bend', start: 'Z05_L2_00', cars: [], move: 'Z08_L3_00' },
   { name: 'lane change off lane 3 on the bend', start: 'Z11_L3_00', cars: [], move: 'Z14_L2_00' },
   {

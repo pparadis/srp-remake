@@ -208,7 +208,7 @@ describe('applyAction: skip [skip-only-when-stuck]', () => {
   });
 });
 
-// The last inside cell before the pit entry, blocked ahead: the cheapest squeeze costs 4 points, the entry 1.
+// The last inside cell before the pit entry, blocked ahead: a push past the car costs 2 points or more and 7% tire, the entry 1 point.
 describe('a blocked car before the pit entry (#338) [skip-only-when-stuck] [pit-entry]', () => {
   function blockedAtEntry(pointsLeft: number) {
     const state = newRace(5, [
@@ -225,9 +225,12 @@ describe('a blocked car before the pit entry (#338) [skip-only-when-stuck] [pit-
     return { state, car };
   }
 
-  it.each([1, 2, 3])('with %i points it may skip, and stays on the track', (points) => {
+  it.each([
+    [1, []],
+    [3, ['Z22_L1_00', 'Z23_L1_00']]
+  ])('with %i points it may skip, and stays on the track', (points, pushes) => {
     const { state, car } = blockedAtEntry(points);
-    expect([...computeTargets(ctx, state, car).keys()]).toEqual(['PIT_00']);
+    expect([...computeTargets(ctx, state, car).keys()].sort()).toEqual(['PIT_00', ...pushes]);
     expect(applyAction(ctx, state, { type: 'skip' })).toMatchObject({ ok: true, moveSpend: 0 });
     expect(car.cellId).toBe('Z20_L1_00');
     expect(getActiveCar(state).carId).toBe(2);
@@ -243,8 +246,9 @@ describe('a blocked car before the pit entry (#338) [skip-only-when-stuck] [pit-
     });
   });
 
-  it('with 4 points it has a squeeze, so it may not skip', () => {
-    const { state } = blockedAtEntry(4);
+  it('with a normal move on the track it may not skip', () => {
+    const { state } = blockedAtEntry(3);
+    state.cars[1]!.cellId = 'Z22_L1_00'; // one free cell ahead
     expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
       ok: false,
       reason: 'moves_available'
@@ -514,83 +518,141 @@ describe('[autopilot] decideBotAction autopilot policy', () => {
   });
 });
 
-describe('squeeze (boxed in) [squeeze]', () => {
-  // Car 1 in the middle lane, blocker ahead in its lane and both neighbouring-lane cells ahead taken.
-  function boxedRace() {
-    const state = newRace(5, [
-      { isBot: true, ownerId: 'B1' },
-      { isBot: true, ownerId: 'B2' },
-      { isBot: true, ownerId: 'B3' },
-      { isBot: true, ownerId: 'B4' }
-    ]);
-    ['Z05_L2_00', 'Z06_L2_00', 'Z06_L1_00', 'Z06_L3_00'].forEach((id, i) => {
-      state.cars[i]!.cellId = id;
-    });
-    return state;
-  }
+// Positions from a game, car 1 first, on the small oval.
+function placed(cells: string[], points: number, botLevel?: BotLevel): RaceState {
+  const state = createRace(
+    ctx,
+    cells.map((_cell, i) => ({
+      isBot: botLevel !== undefined,
+      ownerId: `P${i + 1}`,
+      ...(botLevel ? { botLevel } : {})
+    })),
+    5,
+    0
+  );
+  state.cars.forEach((car, i) => {
+    car.cellId = cells[i]!;
+    car.lapCount = 1;
+  });
+  const car = getActiveCar(state);
+  car.moveCycle.spent = [resources.cycleBudget(car) - points, 0, 0, 0, 0];
+  car.moveCycle.index = 1;
+  return state;
+}
 
-  it('offers squeeze targets instead of an empty map and rejects a skip', () => {
-    const state = boxedRace();
+describe('squeeze: pushing past the car ahead (#331) [squeeze]', () => {
+  // The owner's position: car 1 on the outside with one free cell, then car 3; the middle lane shut by cars 6 and 8.
+  const reported = [
+    ...['Z30_L3_00', 'Z02_L1_00', 'Z32_L3_00', 'Z01_L1_00', 'Z06_L1_00', 'Z29_L2_00'],
+    ...['Z05_L2_00', 'Z30_L2_00', 'Z09_L1_00', 'Z29_L3_00', 'Z27_L1_00']
+  ];
+
+  it('is offered next to the one normal move the owner had, for 7% tire', () => {
+    const state = placed(reported, 9);
+    getActiveCar(state).setup.compound = 'soft'; // a cap of 9
+    getActiveCar(state).moveCycle.spent[0] = resources.cycleBudget(getActiveCar(state)) - 9;
+    const car = getActiveCar(state);
+    const targets = computeTargets(ctx, state, car);
+    expect(targets.get('Z31_L3_00')!.squeezePassed).toBeUndefined();
+    const pushes = [...targets].filter(([, info]) => info.squeezePassed);
+    expect(pushes.map(([id]) => id)).toEqual(
+      ['01', '02', '03', '04', '05', '06', '07'].map((zone) => `Z${zone}_L3_00`)
+    );
+    const alone = computeTargets(ctx, { ...state, cars: [car] }, car);
+    for (const [id, info] of pushes) {
+      expect(info.squeezePassed).toBe(1);
+      expect(info.moveSpend).toBe(alone.get(id)!.moveSpend);
+      expect(info.tireCost).toBeCloseTo(alone.get(id)!.tireCost + 7, 5);
+    }
+    // the normal move is still there, so no skip
+    expect(applyAction(ctx, state, { type: 'skip' })).toMatchObject({ ok: false });
+  });
+
+  it('charges the pusher alone, and a pit stop repairs it', () => {
+    const state = placed(reported, 8);
+    const car = getActiveCar(state);
+    const passed = structuredClone(state.cars[2]!);
+    const { tireCost } = computeTargets(ctx, state, car).get('Z01_L3_00')!;
+    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z01_L3_00' })).toMatchObject({
+      ok: true,
+      moveSpend: 3
+    });
+    expect(car.tire).toBeCloseTo(100 - tireCost, 5);
+    expect(tireCost).toBeGreaterThan(7);
+    expect(state.cars[2]).toEqual(passed);
+    resources.pitService(car, null);
+    expect(car.tire).toBe(100);
+  });
+
+  it('never replaces a normal move, even one that costs more points', () => {
+    // car 2 ahead, the middle lane free: through it is 3 points, round it more
+    const state = placed(['Z02_L1_00', 'Z04_L1_00'], 8);
+    const targets = computeTargets(ctx, state, getActiveCar(state));
+    const round = targets.get('Z05_L1_00')!;
+    expect(round.laneChanges).toBe(2);
+    expect(round.moveSpend).toBeGreaterThan(3);
+    expect(round.squeezePassed).toBeUndefined();
+    // the cells the way round is too long for are pushes
+    expect(targets.get('Z10_L1_00')).toMatchObject({ squeezePassed: 1, moveSpend: 8 });
+  });
+
+  it('a tire that cannot pay goes to 0, and the car is worn out [worn-out]', () => {
+    const state = placed(reported, 8);
+    const car = getActiveCar(state);
+    car.tire = 3;
+    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z01_L3_00' }).ok).toBe(true);
+    expect(car.tire).toBe(0);
+    expect(resources.moveCap(car)).toBe(4);
+  });
+
+  // Car 1 in the middle lane, blocker ahead in its lane and both neighbouring-lane cells ahead taken.
+  const walledIn = ['Z05_L2_00', 'Z06_L2_00', 'Z06_L1_00', 'Z06_L3_00'];
+
+  it('a boxed-in car has only pushes, and may skip instead of paying [skip-only-when-stuck]', () => {
+    const state = placed(walledIn, 8);
     const targets = computeTargets(ctx, state, getActiveCar(state));
     expect(targets.size).toBeGreaterThan(0);
-    for (const info of targets.values()) expect(info.squeezePassed).toBeGreaterThanOrEqual(1);
-    expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
-      ok: false,
-      reason: 'moves_available'
-    });
-  });
-
-  it('offers the squeeze next to a pit entry that is the only normal target (#137)', () => {
-    const state = newRace(5, [
-      { isBot: true, ownerId: 'B1' },
-      { isBot: true, ownerId: 'B2' },
-      { isBot: true, ownerId: 'B3' },
-      { isBot: true, ownerId: 'B4' }
-    ]);
-    ['Z20_L1_00', 'Z21_L1_00', 'Z22_L2_00', 'Z23_L2_00'].forEach((id, i) => {
-      state.cars[i]!.cellId = id;
-    });
-    // 7 points left, as in the issue: too few for the way round through lane 3
-    getActiveCar(state).moveCycle.spent = [
-      resources.cycleBudget(getActiveCar(state)) - 7,
-      0,
-      0,
-      0,
-      0
-    ];
-    getActiveCar(state).moveCycle.index = 1;
-    const targets = computeTargets(ctx, state, getActiveCar(state));
-    expect(targets.has('PIT_00')).toBe(true);
-    expect(targets.get('Z22_L1_00')).toMatchObject({ squeezePassed: 1, moveSpend: 4 });
-  });
-
-  it('accepts a skip when not even a squeeze fits the budget', () => {
-    const state = boxedRace();
-    getActiveCar(state).moveCycle.spent = [39, 0, 0, 0, 0];
-    getActiveCar(state).moveCycle.index = 1;
-    expect(computeTargets(ctx, state, getActiveCar(state)).size).toBe(0);
+    for (const info of targets.values()) expect(info.squeezePassed).toBe(1);
     expect(applyAction(ctx, state, { type: 'skip' }).ok).toBe(true);
   });
 
-  it('applies a squeeze move with the surcharged spend and advances the turn', () => {
-    const state = boxedRace();
-    const car = getActiveCar(state);
-    const result = applyAction(ctx, state, { type: 'move', targetCellId: 'Z07_L2_00' });
-    expect(result).toMatchObject({ ok: true, moveSpend: 4 });
-    expect(car.cellId).toBe('Z07_L2_00');
-    expect(car.moveCycle.spent[0]).toBe(4);
-    expect(getActiveCar(state).carId).toBe(2);
+  it('is offered next to a pit entry that is the only normal target (#137)', () => {
+    const state = placed(['Z20_L1_00', 'Z21_L1_00', 'Z22_L2_00', 'Z23_L2_00'], 7);
+    const targets = computeTargets(ctx, state, getActiveCar(state));
+    expect(targets.has('PIT_00')).toBe(true);
+    expect(targets.get('Z22_L1_00')).toMatchObject({ squeezePassed: 1, moveSpend: 2 });
   });
 
   it.each(['easy', 'normal', 'hard', 'autopilot'] as const)(
-    '%s bot squeezes instead of skipping',
+    '%s bot pushes past instead of skipping',
     (level) => {
-      const state = boxedRace();
+      const state = placed(walledIn, 8, level === 'autopilot' ? 'normal' : level);
       const decision = decideBotAction(ctx, state, level);
       expect(decision.action.type).toBe('move');
       expect(applyAction(ctx, state, decision.action).ok).toBe(true);
     }
   );
+
+  it('the autopilot spends no tire of an absent player on a push it can avoid [autopilot]', () => {
+    const state = placed(reported, 8);
+    expect(decideBotAction(ctx, state, 'autopilot').action).toEqual({
+      type: 'move',
+      targetCellId: 'Z31_L3_00'
+    });
+  });
+
+  it('a Normal bot pushes with tire to spare, and holds back when the tire would not last', () => {
+    const picks = (tire: number) => {
+      const state = placed(reported, 8, 'normal');
+      Object.assign(getActiveCar(state), { tire, fuel: 100, lapCount: 3 });
+      const { action, targets } = decideBotAction(ctx, state);
+      return (
+        action.type === 'move' && targets.get(action.targetCellId)!.squeezePassed !== undefined
+      );
+    };
+    expect(picks(100)).toBe(true);
+    expect(picks(20)).toBe(false);
+  });
 });
 
 describe('squeeze out of a blocked pit exit [pit-exit-squeeze]', () => {
@@ -606,32 +668,30 @@ describe('squeeze out of a blocked pit exit [pit-exit-squeeze]', () => {
     return { state, car };
   }
 
-  it('rejects a skip while a squeeze exists, accepts it when the budget is too small', () => {
+  it('may push out or skip, and has nothing but the skip when the budget is too small', () => {
     const { state, car } = exitRace();
     expect([...computeTargets(ctx, state, car).keys()].sort()).toEqual(['Z15_L1_00', 'Z16_L1_00']);
-    expect(applyAction(ctx, state, { type: 'skip' })).toEqual({
-      ok: false,
-      reason: 'moves_available'
-    });
-    car.moveCycle.spent = [37, 0, 0, 0, 0];
+    expect(applyAction(ctx, structuredClone(state), { type: 'skip' }).ok).toBe(true);
+    car.moveCycle.spent = [38, 0, 0, 0, 0];
     car.moveCycle.index = 1;
     expect(computeTargets(ctx, state, car).size).toBe(0);
     expect(applyAction(ctx, state, { type: 'skip' }).ok).toBe(true);
   });
 
-  it('applies the squeeze: leaves the pit lane on lane 1, surcharged spend, pit state reset, no lap', () => {
+  it('applies the squeeze: leaves the pit lane on lane 1, 7% tire, pit state reset, no lap', () => {
     const { state, car } = exitRace();
     car.lapCount = 0;
     expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z15_L1_00' })).toMatchObject({
       ok: true,
-      moveSpend: 4
+      moveSpend: 3
     });
+    expect(car.tire).toBeLessThan(93);
     expect(car).toMatchObject({
       cellId: 'Z15_L1_00',
       pitServiced: false,
       lapCount: 0
     });
-    expect(car.moveCycle.spent[0]).toBe(4);
+    expect(car.moveCycle.spent[0]).toBe(3);
   });
 
   it('gives a serviced car no pit-box targets and keeps the normal exit when free', () => {
