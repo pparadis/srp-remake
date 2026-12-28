@@ -16,7 +16,7 @@ const DRAG_TURN = 0.33;
 interface RegisterRaceSceneInputHandlersParams {
   scene: Phaser.Scene;
   isRaceFinished: () => boolean;
-  /** Any modal that takes the board's input: the pit stop and the grid setup. */
+  /** Any modal that takes the board's input: the setup menu (grid and pit stop). */
   pitModal: { isActive: () => boolean };
   getActiveToken: () => Phaser.GameObjects.Container | null;
   getActiveCar: () => Car;

@@ -56,7 +56,7 @@ export const MOVE_BUDGET = {
   baseMax: 9,
   zeroResourceMax: 4
 } as const;
-/** Pit-stop setup limits enforced by the pit modal UI and `resource_system.ts`. */
+/** Pit-stop setup limits enforced by `resource_system.ts`. */
 export const SETUP_LIMITS = {
   psi: { min: 15, max: 35 }
 } as const;
@@ -127,9 +127,9 @@ export const LANE_TIRE_INNER = 1.05;
 export const LANE_PAYBACK = 0.8;
 /** Fuel load above which the cycle budget loses one move point (simulates the grip cost of a heavy tank). */
 export const HEAVY_FUEL = 70;
-/** Minimum selectable fuel load at setup (pit modal lower bound). */
+/** Minimum selectable fuel load at setup (setup menu lower bound). */
 export const FUEL_LOAD_MIN = 40;
-/** Step size for the fuel load slider in the pit modal. */
+/** Step size for the fuel load in the setup menu. */
 export const FUEL_LOAD_STEP = 5;
 
 /**

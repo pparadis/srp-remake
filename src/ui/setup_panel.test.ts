@@ -17,6 +17,7 @@ function open(panel: SetupPanel, extra: Partial<SetupPanelOptions> = {}) {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   panel.open({
+    title: 'Grid setup',
     setup: SETUP,
     stints: () => ({
       hard: { cells: 100, moves: 25, lapsInside: 5.7, lapsOutside: 6.4 },
@@ -48,6 +49,17 @@ describe('SetupPanel', () => {
     expect(el('setup-fuel').textContent).toBe('95%');
     expect(el('setup-stint-medium').textContent).toContain('> medium');
     expect(el('setup-stint-medium').textContent).toContain('4.5 laps inside');
+  });
+
+  it('shows the title and the note it is given, and no note on the grid', () => {
+    open(panel, { title: 'Pit stop', note: 'Your pit box: 1. Pit penalty: lose 1 turn.' });
+    expect(el('setup-title').textContent).toBe('Pit stop');
+    expect(el('setup-body').textContent).toContain('lose 1 turn');
+    expect(el('setup-body').hidden).toBe(false);
+    panel.close();
+    open(panel);
+    expect(el('setup-title').textContent).toBe('Grid setup');
+    expect(el('setup-body').hidden).toBe(true);
   });
 
   it('edits a copy and hands it back on Confirm, leaving the original alone', () => {

@@ -83,7 +83,7 @@ export class FrameGovernor {
     this.limit._limitRate = rate(this.rates.active);
   }
 
-  /** Once per game step: `busy` (a tween, confetti, the pit modal) keeps the full rate, otherwise it times out. */
+  /** Once per game step: `busy` (a tween, confetti) keeps the full rate, otherwise it times out. */
   tick(busy: boolean) {
     if (busy) this.poke();
     else if (this.now() >= this.activeUntil) this.limit._limitRate = rate(this.rates.idle);

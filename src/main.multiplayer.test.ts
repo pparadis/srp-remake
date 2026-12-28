@@ -1119,9 +1119,13 @@ describe('main multiplayer screens', () => {
       vi.useFakeTimers();
       await enter('guest', makeRaceLobby('timer', 0, { turnRemainingMs: 42_000 }));
       expect(document.body.dataset.screen).toBe('race');
+      // the setup menu covers the HUD and carries its own copy of the countdown (#159)
+      const copy = document.body.appendChild(document.createElement('span'));
+      copy.className = 'turn-timer-copy';
       await vi.advanceTimersByTimeAsync(250); // the countdown ticks every 250 ms
       expect(tid('hud-timer').hidden).toBe(false);
       expect(tid('hud-timer').textContent).toBe('Auto-play in 0:42');
+      expect(copy.textContent).toBe('Auto-play in 0:42');
       expect(tid('hud-timer').classList.contains('is-warn')).toBe(false);
       await vi.advanceTimersByTimeAsync(35_000);
       expect(tid('hud-timer').textContent).toBe('Auto-play in 0:07');

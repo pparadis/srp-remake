@@ -6,10 +6,10 @@
   wing (middle lane, no safety margin). One move is taken as a fifth of
   the car's cycle budget (`cycleBudget`).
   The wear math is `wearPerCell` in `bot_plan.ts`, which uses `setupFactors` from `movement_system.ts`: there is
-  one copy of it, shared by the engine costs, the bots, the HUD and the pit modal.
+  one copy of it, shared by the engine costs, the bots, the HUD and the setup menu.
   The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (the outside burns more fuel by its
-  length). `formatStint` shows the pair, "≈ 4.9 laps inside, 4.9 outside (~19 moves)", in the car card, the pit modal
+  length). `formatStint` shows the pair, "≈ 4.9 laps inside, 4.9 outside (~19 moves)", in the car card, the setup menu
   and the setup panel. On the default fuel load the tank, not the tire, is what ends the outside stint: the pair says
   that neither extreme is the answer, a mix is. The target tooltip adds "Inside lane: hard on tires (x1.05)" or
   "Outside lane: easy on tires (x0.81)" (none for lane 2).
@@ -47,8 +47,8 @@
 ## Car setup (compound, fuel load, wing; #148)
 
 The rules are [`grid-setup`](features.md#grid-setup), [`compounds`](features.md#compounds),
-[`fuel-load`](features.md#fuel-load) and [`wing`](features.md#wing). The grid has a page panel (`SetupPanel`), a stop its
-own panel on the board (`PitModal`); both edit a setup with `setup_edit.ts`:
+[`fuel-load`](features.md#fuel-load) and [`wing`](features.md#wing). The grid and a pit stop open the same page
+menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
 
 - **Grid setup** opens by itself on the player's first turn, once per car, prefilled with the default
   (`defaultSetup`: medium, Medium wing, `recommendedFuel`). The Setup button stays. **Suggested** applies the bots' pick

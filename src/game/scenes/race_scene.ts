@@ -35,8 +35,7 @@ import {
 import { positionAsTest, type CarEdit } from '../race/sandbox';
 import type { SandboxCommand } from '../../ui/sandbox_panel';
 import { validateTrack } from '../../validation/track_validation';
-import { PIT_PANEL, PitModal, type PitModalButton } from './ui/pit_modal';
-import { SetupPanel } from '../../ui/setup_panel';
+import { SetupPanel, type SetupPanelOptions } from '../../ui/setup_panel';
 import { DebugButtons } from './ui/debug_buttons';
 import { makeButton } from './ui/make_button';
 import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
@@ -79,8 +78,8 @@ declare global {
     __srp?: {
       state: () => ReturnType<typeof buildGameDebugSnapshot>;
       cellScreenPos: (cellId: string) => { x: number; y: number } | null;
-      /** Centre of a canvas button (page coordinates): Setup, and the buttons of the pit modal. Null when hidden. */
-      uiButtonPos: (name: 'setup' | PitModalButton) => { x: number; y: number } | null;
+      /** Centre of the canvas Setup button (page coordinates). Null when hidden. */
+      uiButtonPos: (name: 'setup') => { x: number; y: number } | null;
       /** Where a car token is drawn right now (page coordinates), mid-tween included. */
       tokenScreenPos: (carId: number) => { x: number; y: number } | null;
       /** The rotation of a car's body in radians (Phaser's: 0 = pointing up), mid-drag and mid-glide included. */
@@ -150,7 +149,6 @@ export class RaceScene extends Phaser.Scene {
   private activeHaloTween: Phaser.Tweens.Tween | null = null;
   private dragOrigin: { x: number; y: number } | null = null;
   private pendingPit: { cell: TrackCell; origin: { x: number; y: number } } | null = null;
-  private pitModal!: PitModal;
   private setupPanel!: SetupPanel;
   private skipButton!: Phaser.GameObjects.Text;
   private setupButton!: Phaser.GameObjects.Text;
@@ -299,7 +297,7 @@ export class RaceScene extends Phaser.Scene {
     this.recomputeTargets();
     this.drawTargets();
     this.layoutUI();
-    this.createPitModal();
+    this.createSetupPanel();
     this.createSkipButton();
     this.createSetupButton();
     this.createFitButton();
@@ -321,7 +319,7 @@ export class RaceScene extends Phaser.Scene {
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, removeWindowListeners);
     this.events.once(Phaser.Scenes.Events.DESTROY, removeWindowListeners);
-    // Idle frame rate (#82): full speed while a glide, the camera, confetti or the pit modal moves, or the player acts.
+    // Idle frame rate (#82): full speed while a glide, the camera or confetti moves, or the player acts.
     const loop = this.game.loop;
     if (!isFrameLimit(loop)) throw new Error('Phaser loop has no _limitRate (#82).');
     const governor = new FrameGovernor(loop);
@@ -460,7 +458,7 @@ export class RaceScene extends Phaser.Scene {
           for (const carId of [...this.glides.keys()]) this.finishGlide(carId);
         },
         cellScreenPos: (cellId) => this.cellScreenPos(cellId),
-        uiButtonPos: (name) => this.uiButtonScreenPos(name),
+        uiButtonPos: () => this.uiButtonScreenPos(),
         pointerProbe: () => {
           const pointer = this.input.activePointer;
           const hits = this.input.hitTestPointer(pointer);
@@ -1061,7 +1059,7 @@ export class RaceScene extends Phaser.Scene {
           tween !== this.activeHaloTween &&
           !tween.targets.some((t) => ambient.has(t))
       );
-    return moving || this.confetti?.active === true || this.modalActive();
+    return moving || this.confetti?.active === true;
   }
 
   private showTrail(carId: number) {
@@ -1119,7 +1117,7 @@ export class RaceScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  /** Move here: the picked target goes through the same path as a drop (validation, pit modal, engine or server). */
+  /** Move here: the picked target goes through the same path as a drop (validation, pit menu, engine or server). */
   private confirmSelectedTarget() {
     const selected = this.session.selectedTarget();
     const cell = selected ? this.cellMap.get(selected.cellId) : undefined;
@@ -1155,12 +1153,9 @@ export class RaceScene extends Phaser.Scene {
 
   private setUIFixed() {
     const fixed = [this.skipButton, this.setupButton, this.fitButton].filter(Boolean);
-    // zoomed in, a car can pass under the buttons: they stay on top of the board (the pit modal is above them, 100)
+    // zoomed in, a car can pass under the buttons: they stay on top of the board
     for (const button of [this.skipButton, this.setupButton, this.fitButton]) button?.setDepth(80);
     for (const obj of fixed) pinToScreen(obj);
-    if (this.pitModal) {
-      this.pitModal.setFixed();
-    }
     if (this.debugButtons) this.debugButtons.setFixed();
   }
 
@@ -1368,30 +1363,19 @@ export class RaceScene extends Phaser.Scene {
     for (const t of texts) {
       if (t) t.setScale(k * s).setPosition(w / 2 + (t.x - w / 2) * k, h / 2 + (t.y - h / 2) * k);
     }
-    // The pit modal: centred, and scaled down when the screen is smaller than the panel (a phone in landscape).
-    const fit = Math.min(s, (w - 16 * s) / PIT_PANEL.width, (h - 16 * s) / PIT_PANEL.height);
-    const sc = k * fit;
-    this.pitModal
-      ?.getContainer()
-      .setScale(sc)
-      .setPosition(
-        w / 2 - (PIT_PANEL.x + PIT_PANEL.width / 2) * sc,
-        h / 2 - (PIT_PANEL.y + PIT_PANEL.height / 2) * sc
-      );
   }
 
-  private createPitModal() {
-    this.pitModal = new PitModal(this);
-    // the grid setup menu is DOM (#159), over the HUD and scrolling on a short screen
+  // The car setup menu (grid and pit stop) is DOM (#159), over the HUD and scrolling on a short screen.
+  private createSetupPanel() {
     this.setupPanel = new SetupPanel(document.body);
     const dispose = () => this.setupPanel.destroy();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, dispose);
     this.events.once(Phaser.Scenes.Events.DESTROY, dispose);
   }
 
-  /** A modal that takes the board's input is open: the pit stop (canvas) or the grid setup (DOM). */
+  /** A modal that takes the board's input is open: the setup menu. */
   private modalActive(): boolean {
-    return this.pitModal?.isActive() === true || this.setupPanel?.isActive() === true;
+    return this.setupPanel?.isActive() === true;
   }
 
   private createSkipButton() {
@@ -1434,17 +1418,26 @@ export class RaceScene extends Phaser.Scene {
   // Before a car's first turn: compound and wing, once and free (the car keeps the turn).
   private openGridSetup() {
     if (!this.session.canSetup() || this.modalActive()) return;
-    this.setupPanel.open({
-      setup: this.activeCar.setup,
-      stints: (setup) => this.session.pitStints(setup),
-      pace: (setup) => this.session.paceOf(setup),
-      fuelNote: (setup) => this.session.fuelNote(setup),
-      suggest: () => this.session.suggestedSetup(),
+    this.openSetupPanel({
+      title: 'Grid setup',
       onConfirm: (setup) => {
         this.setupPanel.close();
         this.applyLocalAction({ type: 'setup', setup });
       },
       onCancel: () => this.setupPanel.close()
+    });
+  }
+
+  private openSetupPanel(
+    options: Pick<SetupPanelOptions, 'title' | 'note' | 'onConfirm' | 'onCancel'>
+  ) {
+    this.setupPanel.open({
+      ...options,
+      setup: this.activeCar.setup,
+      stints: (setup) => this.session.pitStints(setup),
+      pace: (setup) => this.session.paceOf(setup),
+      fuelNote: (setup) => this.session.fuelNote(setup),
+      suggest: () => this.session.suggestedSetup()
     });
   }
 
@@ -1501,7 +1494,7 @@ export class RaceScene extends Phaser.Scene {
   // The setup is a real decision (compound, fuel), so the panel opens by itself on the player's first turn,
   // once per car, prefilled; Cancel keeps the dealt setup and the Setup button stays.
   private offerGridSetup() {
-    if (!this.pitModal || !this.gridSetupPending() || this.modalActive()) return;
+    if (!this.setupPanel || !this.gridSetupPending() || this.modalActive()) return;
     this.offeredSetup.add(this.activeCar.carId);
     this.openGridSetup();
   }
@@ -1570,18 +1563,9 @@ export class RaceScene extends Phaser.Scene {
     this.pendingPit = { cell, origin };
     const token = this.getActiveToken();
     if (token) token.disableInteractive();
-    this.pitModal.open({
-      setup: this.activeCar.setup,
-      stints: (setup) => this.session.pitStints(setup),
-      pace: (setup) => this.session.paceOf(setup),
-      fuelNote: (setup) => this.session.fuelNote(setup),
-      suggest: () => this.session.suggestedSetup(),
-      bodyLines: [
-        `Your pit box: ${cell.box ?? cell.id}`,
-        `Setup will be applied.`,
-        `Fresh tires; fuel topped up to the load.`,
-        `Pit penalty: lose 1 turn.`
-      ],
+    this.openSetupPanel({
+      title: 'Pit stop',
+      note: `Your pit box: ${cell.box ?? cell.id}. Setup will be applied. Fresh tires; fuel topped up to the load. Pit penalty: lose 1 turn.`,
       onConfirm: (setup) => {
         if (!this.pendingPit) return;
         const targetCellId = this.pendingPit.cell.id;
@@ -1601,7 +1585,7 @@ export class RaceScene extends Phaser.Scene {
 
   private closePitModal() {
     this.pendingPit = null;
-    this.pitModal.close();
+    this.setupPanel.close();
     const token = this.getActiveToken();
     if (token) token.setInteractive({ useHandCursor: true });
   }
@@ -1705,11 +1689,11 @@ export class RaceScene extends Phaser.Scene {
     return cell ? this.worldToScreen(cell.pos.x, cell.pos.y) : null;
   }
 
-  // Centre of a canvas button in page coordinates, or null while it is not on screen. The buttons are fixed
+  // Centre of the canvas Setup button in page coordinates, or null while it is not on screen. The buttons are fixed
   // (scrollFactor 0) and zoomed with the camera around its centre.
-  private uiButtonScreenPos(name: 'setup' | PitModalButton): { x: number; y: number } | null {
-    const button = name === 'setup' ? this.setupButton : this.pitModal.button(name);
-    if (!button || !button.visible || (name !== 'setup' && !this.pitModal.isActive())) return null;
+  private uiButtonScreenPos(): { x: number; y: number } | null {
+    const button = this.setupButton;
+    if (!button || !button.visible) return null;
     const b = button.getBounds();
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();

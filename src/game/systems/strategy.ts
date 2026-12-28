@@ -1,6 +1,6 @@
 // What the HUD tells the player about tire and fuel: stint length and pit advice. Phaser-free.
 // The wear math and the stop timing are botPlan's, so the advice and the Normal bot agree.
-import { MOVE_CYCLE } from '../constants';
+import { MOVE_CYCLE, type Compound } from '../constants';
 import type { ResourceRules } from '../rules/resource_rules';
 import type { Car } from '../types/car';
 import type { TrackCell } from '../types/track';
@@ -12,6 +12,9 @@ import {
   projectShortfall,
   stopIsDue
 } from './bot_plan';
+
+/** The estimate for each compound, as the setup menu lists them. */
+export type PitStints = Record<Compound, StintEstimate>;
 
 export interface StintEstimate {
   /** Cells of racing until tire or fuel reaches 0 (middle lane, no safety margin). */
