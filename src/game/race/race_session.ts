@@ -319,10 +319,6 @@ export class RaceSession {
     this.moving = moving;
   }
 
-  get turnIndex(): number {
-    return this.race.turn.index;
-  }
-
   canControlActiveCar(): boolean {
     if (this.moving) return false;
     if (!this.online) return true;

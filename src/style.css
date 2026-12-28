@@ -1774,12 +1774,21 @@ body[data-screen='home'] #screen-home {
   }
 
   .setup-body {
-    margin-bottom: 2px;
+    margin-bottom: 0;
+  }
+
+  .setup-card h2 {
+    margin: 0;
+    font-size: 16px;
   }
 
   .setup-row {
     gap: 8px;
-    margin: 1px 0;
+    margin: 5px 0;
+  }
+
+  .setup-actions {
+    padding: 0;
   }
 
   .setup-row > span:first-child {
