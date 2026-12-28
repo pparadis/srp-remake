@@ -26,7 +26,7 @@ Project guide for Codex and other automation.
 - Race session in `src/game/race/race_session.ts` (no Phaser): one page's view of the race. The solo turn loop (the
   player's action, then the bots), the online server state and its input hold, who controls the active car, the HUD
   snapshot, feel events, the finish and the sandbox edits. `RaceScene` owns one and only draws it (tokens, targets,
-  tweens, pit modal, confetti, sounds); logic the scene needs goes in the session, with tests.
+  tweens, setup menu, confetti, sounds); logic the scene needs goes in the session, with tests.
 - Backend in `backend/` (Fastify + WebSocket): authoritative lobbies and races; bundles the shared engine.
   `backend/src/server.ts` is config, CORS, the error handler, rate limits and the routes. The realtime parts (#212) are
   `backend/src/realtime.ts`, one `createRealtime({ lobbyStore, raceStore, config, log })`: the socket registry and

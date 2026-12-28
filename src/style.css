@@ -1769,7 +1769,7 @@ body[data-screen='home'] #screen-home {
   }
 
   .setup-card {
-    padding: 6px 12px;
+    padding: 2px 12px;
     font-size: 13px;
   }
 
@@ -1779,7 +1779,7 @@ body[data-screen='home'] #screen-home {
 
   .setup-row {
     gap: 8px;
-    margin: 3px 0;
+    margin: 1px 0;
   }
 
   .setup-row > span:first-child {

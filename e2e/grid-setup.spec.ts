@@ -108,7 +108,7 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   browser
 }) => {
   const context = await browser.newContext({
-    viewport: { width: 667, height: 320 },
+    viewport: { width: 667, height: 300 },
     hasTouch: true,
     isMobile: true
   });
@@ -137,10 +137,12 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   await stopOnBox();
   await expect(page.getByTestId('setup-title')).toHaveText('Pit stop');
   await expect(page.getByTestId('setup-body')).toContainText('lose 1 turn');
+  // focusing Confirm on open scrolled it into view: measure from the top, where only sticking keeps the buttons on screen
+  await panel.evaluate((el) => el.scrollTo(0, 0));
   for (const id of ['setup-confirm', 'setup-suggest', 'setup-cancel']) {
     const b = (await page.getByTestId(id).boundingBox())!;
     expect(b.height, `${id} tap target`).toBeGreaterThanOrEqual(44);
-    expect(b.y + b.height, `${id} is on screen without scrolling`).toBeLessThanOrEqual(320);
+    expect(b.y + b.height, `${id} is on screen without scrolling`).toBeLessThanOrEqual(300);
   }
   await page.getByTestId('setup-cancel').tap();
   await expect(panel).toBeHidden();
@@ -154,4 +156,111 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   expect((await car()).setup.compound).toBe('hard');
   expect(errors).toEqual([]);
   await context.close();
+});
+
+// Online the turn can end, or the race finish, with the pit menu open. Needs a real browser: what is checked is where the
+// scene draws the car tokens. The server's states are sent as the page events main.ts sends, so no timer is waited out.
+for (const scenario of ['the turn passes to the bot', 'the turn passes to a human', 'race ends']) {
+  test(`a pit menu open when ${scenario}: it closes and every car is where the server says`, async ({
+    page
+  }) => {
+    const errors = collectErrors(page);
+    await quickRace(page, { bots: 1, laps: 3 });
+    const snap = await page.evaluate(() => window.__srp!.state());
+    const position = {
+      ...snap,
+      play: true,
+      activeCarId: 1,
+      cars: snap.cars.map((car) => (car.carId === 1 ? { ...car, cellId: 'PIT_04' } : car))
+    };
+    await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+    await waitForRace(page);
+
+    // The server's lobby: car 1 is this page's, on turn `turnIndex`.
+    const send = (turnIndex: number, activeSeat: number, ended: boolean) =>
+      page.evaluate(
+        ({ turnIndex, activeSeat, ended, human }) => {
+          const state = window.__srp!.state();
+          const cars = state.cars.map((car, seat) => ({
+            ...car,
+            cellId: car.carId === 1 ? 'PIT_04' : car.cellId,
+            seatIndex: seat,
+            playerId: seat === 0 ? 'me' : human ? 'them' : null,
+            ownerId: seat === 0 ? 'me' : 'them',
+            isBot: seat === 1 && !human,
+            moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
+            setupLocked: true, // no grid setup offered over the board
+            name: `Car ${car.carId}`
+          }));
+          window.dispatchEvent(
+            new CustomEvent('srp:backend-lobby-state', {
+              detail: {
+                localPlayerId: 'me',
+                lobby: {
+                  lobbyId: 'l',
+                  status: ended ? 'FINISHED' : 'IN_RACE',
+                  settings: { totalCars: 2, humanCars: human ? 2 : 1, botCars: human ? 0 : 1 },
+                  raceState: {
+                    trackId: 'oval16_3lanes',
+                    raceLaps: 3,
+                    turnIndex,
+                    activeSeatIndex: activeSeat,
+                    winnerCarId: ended ? 2 : null,
+                    seed: 0,
+                    cars
+                  }
+                }
+              }
+            })
+          );
+        },
+        { turnIndex, activeSeat, ended, human: scenario === 'the turn passes to a human' }
+      );
+    await send(1, 0, false);
+    const panel = page.getByTestId('setup-panel');
+    const box = await page.evaluate(() => window.__srp!.cellScreenPos('BOX_01')!);
+    await page.mouse.click(box.x, box.y);
+    await page.getByTestId('hud-select-confirm').click();
+    await expect(panel).toBeVisible();
+
+    await send(1, 0, false); // the same turn again (a chat, a reconnect): the menu stays
+    await expect(panel).toBeVisible();
+    if (scenario === 'race ends') await send(1, 0, true);
+    else await send(2, 1, false);
+    await expect(panel).toBeHidden();
+    const toast = page.getByTestId('hud-toast');
+    if (scenario !== 'race ends') await expect(toast).toHaveText('Turn over: pit menu closed');
+    const off = await page.evaluate(() =>
+      window.__srp!.state().cars.map((car) => {
+        const token = window.__srp!.tokenScreenPos(car.carId)!;
+        const cell = window.__srp!.cellScreenPos(car.cellId)!;
+        return Math.round(Math.hypot(token.x - cell.x, token.y - cell.y));
+      })
+    );
+    expect(off, 'each car token is on its cell').toEqual([0, 0]);
+    expect(errors).toEqual([]);
+  });
+}
+
+// Leaving the race takes the menu with it.
+test('leaving the race with the pit menu open leaves nothing behind', async ({ page }) => {
+  const errors = collectErrors(page);
+  await quickRace(page, { bots: 1, laps: 3 });
+  const snap = await page.evaluate(() => window.__srp!.state());
+  const position = {
+    ...snap,
+    play: true,
+    activeCarId: 1,
+    cars: snap.cars.map((car) => (car.carId === 1 ? { ...car, cellId: 'PIT_04' } : car))
+  };
+  await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+  await waitForRace(page);
+  const box = await page.evaluate(() => window.__srp!.cellScreenPos('BOX_01')!);
+  await page.mouse.click(box.x, box.y);
+  await page.getByTestId('hud-select-confirm').click();
+  await expect(page.getByTestId('setup-panel')).toBeVisible();
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goBack();
+  await expect(page.getByTestId('setup-panel')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

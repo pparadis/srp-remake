@@ -148,7 +148,13 @@ export class RaceScene extends Phaser.Scene {
   private readonly activeHalos: Map<number, Phaser.GameObjects.Ellipse> = new Map();
   private activeHaloTween: Phaser.Tweens.Tween | null = null;
   private dragOrigin: { x: number; y: number } | null = null;
-  private pendingPit: { cell: TrackCell; origin: { x: number; y: number } } | null = null;
+  // The pit stop being chosen in the menu: whose car and on which turn, so a later server state cannot act on another.
+  private pendingPit: {
+    carId: number;
+    turnIndex: number;
+    cell: TrackCell;
+    origin: { x: number; y: number };
+  } | null = null;
   private setupPanel!: SetupPanel;
   private skipButton!: Phaser.GameObjects.Text;
   private setupButton!: Phaser.GameObjects.Text;
@@ -545,6 +551,7 @@ export class RaceScene extends Phaser.Scene {
       this.emitHud();
     }
     if (!applied) return;
+    this.dropStalePit(lobby);
     if (this.carTokens.size !== this.cars.length) {
       this.clearCarVisuals();
       this.spawnCarTokens();
@@ -1560,7 +1567,8 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private openPitModal(cell: TrackCell, origin: { x: number; y: number }) {
-    this.pendingPit = { cell, origin };
+    const { turnIndex } = this.session;
+    this.pendingPit = { carId: this.activeCar.carId, turnIndex, cell, origin };
     const token = this.getActiveToken();
     if (token) token.disableInteractive();
     this.openSetupPanel({
@@ -1569,25 +1577,41 @@ export class RaceScene extends Phaser.Scene {
       onConfirm: (setup) => {
         if (!this.pendingPit) return;
         const targetCellId = this.pendingPit.cell.id;
-        this.closePitModal();
+        this.closePitModal(false); // the car stays where it was dropped and moves on from there
         this.applyLocalAction({ type: 'pit', targetCellId, setup });
       },
       onCancel: () => {
         if (!this.pendingPit) return;
-        const token = this.getActiveToken();
-        if (token) token.setPosition(this.pendingPit.origin.x, this.pendingPit.origin.y);
-        this.closePitModal();
+        this.closePitModal(true);
         this.recomputeTargets();
         this.drawTargets();
       }
     });
   }
 
-  private closePitModal() {
+  /** `putBack`: the stop is not taken, so its car goes back where it was picked from. */
+  private closePitModal(putBack: boolean) {
+    const pit = this.pendingPit;
+    if (!pit) return;
     this.pendingPit = null;
     this.setupPanel.close();
-    const token = this.getActiveToken();
-    if (token) token.setInteractive({ useHandCursor: true });
+    const token = this.carTokens.get(pit.carId);
+    if (putBack) token?.setPosition(pit.origin.x, pit.origin.y);
+    token?.setInteractive({ useHandCursor: true });
+  }
+
+  // Online, the turn can end (timer, host skip) or the race finish under the open menu: what it offers is gone.
+  private dropStalePit(lobby: PublicLobby) {
+    if (!this.pendingPit) return;
+    const finished = lobby.status === 'FINISHED' || this.session.finished;
+    if (!finished && this.session.turnIndex === this.pendingPit.turnIndex) return;
+    this.closePitModal(true); // the refresh that follows moves it to where the server says
+    if (finished) return;
+    window.dispatchEvent(
+      new CustomEvent('srp:toast', {
+        detail: { text: 'Turn over: pit menu closed', kind: 'info' }
+      })
+    );
   }
 
   private emitLocalTurnAction(action: BackendTurnAction) {

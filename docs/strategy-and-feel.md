@@ -26,8 +26,9 @@
 - Hover tooltip: `Move 7 - tire 63% → 58% - fuel ...`, each part coloured by the level it lands on; a move
   that empties tire or fuel adds a warning. Targets that leave tire or fuel under 20% get a red ring on the
   board (thicker when empty).
-- Pit modal: stint of a fresh set of each compound at the setup being edited, live. The grid setup is another panel with
-  the same choices ("Setup" button next to Skip, until the car's first move).
+- Setup menu (grid and pit stop): stint of a fresh set of each compound at the setup being edited, live. On the grid the
+  "Setup" button next to Skip opens it, until the car's first move. Online, a pit menu still open when the turn ends or
+  the race finishes closes by itself.
 
 ## Feel
 
