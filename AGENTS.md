@@ -294,7 +294,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   are exempt). A lookup that cannot miss goes through `must(value, 'what')` (`src/game/must.ts`), which throws a clear
   error: DOM parts, `map.get(id)` of an id just read, `array[i]` under `noUncheckedIndexedAccess`. Keep `what` a
   constant in a hot loop (the route search runs for every bot decision). A JSON import is typed by `parseTrack`
-  (`src/validation/track_schema.ts`), a Phaser internal by a type guard (`isFrameLimit`, `pinToScreen`), not
+  (`src/validation/track_schema.ts`), a Phaser internal by a type guard (`isFrameLimit`), not
   `as unknown as`.
 
 ## Conventions

@@ -30,7 +30,7 @@ describe('hudGutters', () => {
     panel(hud, { x: 10, y: 10, w: 210, h: 400 }, 'left');
     panel(hud, { x: 1020, y: 10, w: 250, h: 300 }, 'right');
     panel(hud, { x: 500, y: 10, w: 200, h: 30 }); // the banner floats over the track
-    expect(hudGutters(hud, canvas)).toEqual({ left: 230, right: 270, top: 0 });
+    expect(hudGutters(hud, canvas)).toEqual({ left: 230, right: 270, top: 0, bottom: 0 });
   });
 
   it('takes a top bar from the top, and ignores a closed drawer and floating panels', () => {
@@ -38,7 +38,18 @@ describe('hudGutters', () => {
     panel(hud, { x: 6, y: 4, w: 700, h: 30 }, 'top');
     panel(hud, { x: 600, y: 40, w: 0, h: 0 }, 'right'); // display: none
     panel(hud, { x: 600, y: 40, w: 230, h: 200 }, 'none'); // an open drawer covers the track on purpose
-    expect(hudGutters(hud, new DOMRect(0, 0, 844, 390), 6)).toEqual({ left: 0, right: 0, top: 40 });
+    expect(hudGutters(hud, new DOMRect(0, 0, 844, 390), 6)).toEqual({
+      left: 0,
+      right: 0,
+      top: 40,
+      bottom: 0
+    });
+  });
+
+  it('takes the buttons from the bottom, wherever the home bar of the phone pushes them', () => {
+    const hud = createHud();
+    panel(hud, { x: 340, y: 342, w: 160, h: 34 }, 'bottom'); // 14 px up
+    expect(hudGutters(hud, new DOMRect(0, 0, 844, 390)).bottom).toBe(53);
   });
 
   it('measures from the canvas, not the page', () => {

@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import css from '../style.css?raw';
+import indexHtml from '../../index.html?raw';
 import { fontsReady } from './ui_font';
+
+it('style.css and index.html name the font files that exist', () => {
+  const files = Object.keys(import.meta.glob('../../public/fonts/*.woff2'))
+    .map((path) => path.replace('../../public', ''))
+    .sort();
+  const named = (text: string) => [...text.matchAll(/\/fonts\/[^'")]+/g)].map((m) => m[0]).sort();
+  expect(files).toHaveLength(2);
+  expect(named(css)).toEqual(files);
+  expect(named(indexHtml)).toEqual(files);
+});
 
 describe('fontsReady', () => {
   afterEach(() => {

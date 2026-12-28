@@ -1200,6 +1200,7 @@ span.hud-crit::before {
   transform: translateX(-50%);
   display: flex;
   gap: 10px;
+  --hud-dock: bottom;
 }
 
 #hud .hud-actions button {
@@ -1737,6 +1738,17 @@ body[data-screen='home'] #screen-home {
     transform: none;
     padding: 4px 10px;
     font-size: 15px;
+    /* up to the buttons in the middle (two of them side by side); a long name is cut */
+    box-sizing: border-box;
+    max-width: calc(50% - 90px - env(safe-area-inset-left));
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* this one says what to do, to its last word */
+  #hud .hud-banner.is-boxed {
+    white-space: normal;
+    line-height: 1.1;
   }
 
   #hud .hud-turnbar {
