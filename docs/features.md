@@ -1150,7 +1150,7 @@ rarer).
 (`wearPerCell`, `bot_plan.ts`), and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is worth to them. HUD:
 `RaceSession.laneTireHud`, `stintEstimate`.
 
-**Tests.** `lane_trade_off.test.ts` (the table on both ovals, a stint outside at least as long as one inside),
+**Tests.** `lane_trade_off.test.ts` (the table on both ovals, a stint outside at least as long as one inside, by the estimate),
 `race_engine.test.ts` (wear by lane, bots still reach the pits), `feature_reach.test.ts` (lane 3 gets 10 to 30% of the
 moves, more from cars short of tires).
 

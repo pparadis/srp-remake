@@ -58,7 +58,7 @@ describe('the lane table (#268) [lane-trade-off]', () => {
     }
   });
 
-  it('a stint outside lasts at least as long as one inside, on every setup of both ovals (#297)', () => {
+  it('the estimate gives a stint outside at least as many laps as one inside, on every setup of both ovals (#297)', () => {
     for (const index of [smallIndex, bigIndex]) {
       for (const raceLaps of [5, 12]) {
         const rules = resourcesOf({ raceLaps }, index);

@@ -79,7 +79,7 @@ export interface HudHover {
   /** The active car's tire and fuel (percent) before the move, to show what is left after it. */
   tireBefore: number;
   fuelBefore: number;
-  /** Fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). Absent for a stop. */
+  /** Fuel burnt per cell walked by this move (its size and its lane change it: a 9 burns more than an 8). Absent for a stop. */
   fuelPerCell?: number;
   /** The target is in the inside or the outside lane, with that lane's tire factor (lane 2: absent) (#268). */
   laneTire?: { lane: 'inside' | 'outside'; factor: number };
