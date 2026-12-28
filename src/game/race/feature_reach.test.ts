@@ -407,7 +407,7 @@ describe('tire and fuel matter in play (#148)', () => {
     const dry = easy.filter((f) => f.tally.emptyTank + f.tally.emptyTires > 0).length;
     console.log(`the big oval: 5 laps, ${easy.length} Easy cars: ${dry} ran dry`);
     expect(pct(dry, easy.length), 'Easy cars that ran dry, %').toBeLessThanOrEqual(60);
-  });
+  }, 30_000); // about 2 s plain, over 5 s with coverage on
 
   it('[worn-out] fewer than half of the cars run dry over 5 laps', () => {
     expect(five.crawled / five.cars, 'share of cars that crawled').toBeLessThan(0.5);
