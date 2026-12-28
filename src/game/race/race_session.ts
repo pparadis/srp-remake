@@ -24,7 +24,7 @@ import {
 } from '../systems/bot_plan';
 import { isHeavy, resourcesOf } from '../systems/resource_system';
 import { rankPosition } from '../systems/track_index';
-import { pitAdvice, stintEstimate } from '../systems/strategy';
+import { pitAdvice, stintEstimate, type PitStints } from '../systems/strategy';
 import { createFeelMemory, detectFeel, type FeelEvent } from '../systems/feel_events';
 import { computeMoveSpend, getRemainingBudget } from '../systems/move_budget_system';
 import { carColor } from '../systems/spawn_system';
@@ -64,7 +64,6 @@ import {
 import { buildGameDebugSnapshot } from '../scenes/debug/game_debug_snapshot';
 import type { HudCar, HudHover, HudMove, HudSnapshot } from '../../ui/hud';
 import type { SandboxSnapshot } from '../../ui/sandbox_panel';
-import type { PitStints } from '../scenes/ui/pit_modal';
 import type { AppliedTurnSummary, PublicLobby, TurnSource } from '../../net/backend_api';
 import { toEngineRace } from '../../net/race_sync';
 import { MAX_CARS } from './limits';
@@ -762,7 +761,7 @@ export class RaceSession {
     return { hard: at('hard'), medium: at('medium'), soft: at('soft') };
   }
 
-  /** The move points a cycle holds for this setup (the pit modal shows it as pace). */
+  /** The move points a cycle holds for this setup (the setup menu shows it as pace). */
   paceOf(setup: Car['setup']): number {
     return this.resources().cycleBudget(this.afterFitting(setup));
   }

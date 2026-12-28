@@ -2,7 +2,7 @@ import { FUEL_LOAD_MIN, FUEL_LOAD_STEP, WING_LEVELS } from '../constants';
 import { must } from '../must';
 import type { CarSetup } from '../types/car';
 
-// The edits of the setup panels (grid setup, pit stop), shared so the two say the same. All of them change `setup`.
+// The edits of the setup menu (grid setup and pit stop). All of them change `setup`.
 
 /** A copy to edit; a setup that names no fuel load starts from a full tank. */
 export function editableSetup(setup: CarSetup): CarSetup {

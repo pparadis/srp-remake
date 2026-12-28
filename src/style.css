@@ -1071,7 +1071,7 @@ body[data-screen='race'] .version {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 50;
+  z-index: 70;
   padding: 6px 16px;
   border-radius: 0 0 12px 12px;
   background: #5a3b00;
@@ -1608,7 +1608,8 @@ body[data-screen='home'] #screen-home {
   }
 }
 
-/* Grid setup menu (src/ui/setup_panel.ts, #159): a modal over the HUD; the card scrolls when the screen is short. */
+/* Car setup menu, grid and pit stop (src/ui/setup_panel.ts, #159): a modal over the HUD; it scrolls when the screen
+   is short, with the buttons staying in view. */
 .setup-panel {
   position: fixed;
   inset: 0;
@@ -1617,7 +1618,8 @@ body[data-screen='home'] #screen-home {
   align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
-  padding: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   background: rgba(0, 0, 0, 0.5);
 }
 
@@ -1637,6 +1639,17 @@ body[data-screen='home'] #screen-home {
   border-radius: 10px;
   color: #c7d1db;
   font-size: 14px;
+}
+
+.setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.setup-head .is-warn {
+  color: #ffb870;
 }
 
 .setup-card h2 {
@@ -1683,7 +1696,7 @@ body[data-screen='home'] #screen-home {
 
 .setup-card button {
   min-width: 44px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 4px;
@@ -1717,10 +1730,15 @@ body[data-screen='home'] #screen-home {
   color: #ffe066;
 }
 
+/* sticks to the bottom of the screen while the card scrolls, so Confirm and Cancel are always in reach */
 .setup-actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  padding: 4px 0;
+  background: #0f141b;
 }
 
 /* Wide screens (a phone in landscape): the controls on the left, the stint estimates on the right, so it scrolls less. */
@@ -1732,7 +1750,8 @@ body[data-screen='home'] #screen-home {
     width: min(800px, 100%);
   }
 
-  .setup-card h2,
+  .setup-head,
+  .setup-body,
   .setup-actions {
     grid-column: 1 / -1;
   }
@@ -1740,6 +1759,35 @@ body[data-screen='home'] #screen-home {
   .setup-stints {
     align-self: start;
     margin: 6px 0;
+  }
+}
+
+/* A phone in landscape: start under the HUD's top bar, so the car's tire, fuel and lap stay readable. */
+@media (max-height: 500px) {
+  .setup-panel {
+    padding-top: calc(36px + env(safe-area-inset-top));
+  }
+
+  .setup-card {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .setup-body {
+    margin-bottom: 2px;
+  }
+
+  .setup-row {
+    gap: 8px;
+    margin: 3px 0;
+  }
+
+  .setup-row > span:first-child {
+    flex-basis: 6.5em;
+  }
+
+  .setup-note {
+    margin-bottom: 2px;
   }
 }
 

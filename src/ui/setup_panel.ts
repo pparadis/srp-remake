@@ -1,18 +1,21 @@
 import { COMPOUNDS, type Compound } from '../game/constants';
 import { must } from '../game/must';
 import { editableSetup, nudgeFuel, nudgeWing } from '../game/systems/setup_edit';
-import type { StintEstimate } from '../game/systems/strategy';
+import type { PitStints } from '../game/systems/strategy';
 import type { Car } from '../game/types/car';
 import { formatStint } from './hud';
 
-// The grid setup menu (compound, wing, fuel load): DOM, so the text is the page's own and the panel scrolls on
-// a short screen instead of fighting the HUD for room. No Phaser here, same split as the HUD; the scene calls
-// `open` and gets the edited setup back through `onConfirm`. (The pit stop still uses the canvas `PitModal`.)
+// The car setup menu (compound, wing, fuel load) of the grid and of a pit stop: DOM, so the text is the page's own
+// and the panel scrolls on a short screen instead of fighting the HUD for room. No Phaser here, same split as the
+// HUD; the scene calls `open` and gets the edited setup back through `onConfirm`.
 
 export interface SetupPanelOptions {
+  title: string;
+  /** What the player should know before choosing (a pit stop's box and price); none on the grid. */
+  note?: string;
   setup: Car['setup'];
   /** Estimated stint on fresh tires and fuel for each compound at the setup being edited. */
-  stints: (setup: Car['setup']) => Record<Compound, StintEstimate>;
+  stints: (setup: Car['setup']) => PitStints;
   /** The cycle budget the setup being edited buys. */
   pace: (setup: Car['setup']) => number;
   /** The line under the fuel row: what the load being edited buys. */
@@ -35,7 +38,11 @@ function stepper(id: string, label: string): string {
 
 const TEMPLATE = `
 <section class="setup-card" role="dialog" aria-labelledby="setup-title">
-  <h2 id="setup-title">Grid setup</h2>
+  <div class="setup-head">
+    <h2 id="setup-title" data-testid="setup-title"></h2>
+    <span class="turn-timer-copy" data-testid="setup-timer" hidden></span>
+  </div>
+  <p class="setup-body" data-testid="setup-body" hidden></p>
   <div class="setup-controls">
   <div class="setup-row">
     <span>Compound</span>
@@ -125,6 +132,9 @@ export class SetupPanel {
     this.options = options;
     this.setup = editableSetup(options.setup);
     this.root.hidden = false;
+    this.q('setup-title').textContent = options.title;
+    this.q('setup-body').textContent = options.note ?? '';
+    this.q('setup-body').hidden = !options.note;
     this.render();
     this.q('setup-confirm').focus();
   }

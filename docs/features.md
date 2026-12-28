@@ -632,12 +632,12 @@ decides whether a race needs one), [`leader-first`](#leader-first) (the turn is 
 
 **In the code.** `applyPitStop` and `advancePitPenalty` (`pit_system.ts`), `pitService` (`resource_system.ts`), the
 `pit` branch of `applyAction` and `selectNextPlayable` (`race_engine.ts`). Bots: `stopIsDue` and `pitSetupFor`
-(`bot_plan.ts`); Easy plans no stop, and keeps its setup if it makes one. HUD: `PitModal` (`pit_modal.ts`), "PITTING 1
+(`bot_plan.ts`); Easy plans no stop, and keeps its setup if it makes one. HUD: the setup menu (`SetupPanel`, `setup_panel.ts`), "PITTING 1
 turn", a feed line. Server: refuses a box played as a plain move, or a wrong setup.
 
 **Tests.** `race_engine.test.ts` (setup, refill, lost turn), `feature_reach.test.ts` (at least one a race over 12 laps).
 
-**Gaps and plans.** On a phone the stop panel overlaps the HUD (#159).
+**Gaps and plans.** None known.
 
 **When you change it.** The bots weigh a stop with measured numbers (see [`pit-lane`](#pit-lane)). Check that short races
 still have no stop and long ones do (`feature_reach.test.ts`).

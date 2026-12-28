@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, playMyTurn, quickRace } from './support/game';
+import { collectErrors, playMyTurn, quickRace, waitForRace } from './support/game';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -100,4 +100,58 @@ test('grid setup on a phone in landscape: the menu is inside the screen and noth
   await page.getByTestId('setup-confirm').click();
   await expect(page.getByTestId('setup-panel')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+// The pit stop opens the same menu (#159). Needs a real browser: the box is tapped on the canvas, and the layout is
+// what is checked, on a short landscape phone where it has to scroll with Confirm and Cancel staying in view.
+test('a pit stop on a short phone screen: cancel puts the car back, confirm takes the stop', async ({
+  browser
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 667, height: 320 },
+    hasTouch: true,
+    isMobile: true
+  });
+  const page = await context.newPage();
+  const errors = collectErrors(page);
+  await quickRace(page, { bots: 1, laps: 3 });
+  // car 1 in the pit lane, one move before its own box
+  const snap = await page.evaluate(() => window.__srp!.state());
+  const position = {
+    ...snap,
+    play: true,
+    activeCarId: 1,
+    cars: snap.cars.map((car) => (car.carId === 1 ? { ...car, cellId: 'PIT_04' } : car))
+  };
+  await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+  await waitForRace(page);
+  const car = () => page.evaluate(() => window.__srp!.state().cars.find((c) => c.carId === 1)!);
+  const panel = page.getByTestId('setup-panel');
+  const stopOnBox = async () => {
+    const box = await page.evaluate(() => window.__srp!.cellScreenPos('BOX_01')!);
+    await page.touchscreen.tap(box.x, box.y);
+    await page.getByTestId('hud-select-confirm').tap();
+    await expect(panel).toBeVisible();
+  };
+
+  await stopOnBox();
+  await expect(page.getByTestId('setup-title')).toHaveText('Pit stop');
+  await expect(page.getByTestId('setup-body')).toContainText('lose 1 turn');
+  for (const id of ['setup-confirm', 'setup-suggest', 'setup-cancel']) {
+    const b = (await page.getByTestId(id).boundingBox())!;
+    expect(b.height, `${id} tap target`).toBeGreaterThanOrEqual(44);
+    expect(b.y + b.height, `${id} is on screen without scrolling`).toBeLessThanOrEqual(320);
+  }
+  await page.getByTestId('setup-cancel').tap();
+  await expect(panel).toBeHidden();
+  expect((await car()).cellId).toBe('PIT_04');
+
+  await stopOnBox();
+  await page.getByTestId('setup-compound-hard').tap();
+  await page.getByTestId('setup-confirm').tap();
+  await expect(panel).toBeHidden();
+  await expect.poll(async () => (await car()).cellId).toBe('BOX_01');
+  expect((await car()).setup.compound).toBe('hard');
+  expect(errors).toEqual([]);
+  await context.close();
 });

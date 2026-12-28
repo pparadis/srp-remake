@@ -20,8 +20,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
 - Idle frame rate (#82): the game starts with an fps limit and `FrameGovernor` (`src/game/frame_governor.ts`, created by
   `RaceScene`) moves Phaser's `_limitRate` between full speed (1 ms, never 0: Phaser 4 keeps `delta % _limitRate`, and
   a 0 made it NaN and stopped the loop for good, #232) and 15 fps (`FRAME_RATES`). Full speed on any pointer, key,
-  wheel or `srp:` event of the page (`watch`) and while `RaceScene.isAnimating()` says a glide, the camera tween, confetti
-  or the pit modal moves, then 600 ms after. The halo pulse and a trail's fade do not count (they look stepped at the
+  wheel or `srp:` event of the page (`watch`) and while `RaceScene.isAnimating()` says a glide, the camera tween or confetti
+  moves, then 600 ms after. The halo pulse and a trail's fade do not count (they look stepped at the
   idle rate). A new animation that must be smooth goes through a tween, a timer-free thing the check can see; a new input
   source that changes the board without a pointer or `srp:` event needs its event in `WAKE_EVENTS`. The e2e (`test`) build
   keeps its fixed 10 fps cap (both rates 10), so `npm run probe:cpu` cannot show the adaptive rate: measure it with a
@@ -50,9 +50,10 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   layer in `targetLayers`, not a Graphics call.
 - The HUD (car card, turn banner, standings, hover tooltip, race feed, results table) is DOM, not canvas:
   `src/ui/hud.ts` renders the `srp:hud` snapshot that `RaceSession.hudSnapshot()` builds (`RaceScene.emitHud()`
-  sends it). Add HUD data to the snapshot there; keep `hud.ts` free of Phaser. The grid setup menu is DOM too (`src/ui/setup_panel.ts`, #159: a modal over the HUD that
-  scrolls on a short screen; its edits are `src/game/systems/setup_edit.ts`, shared with the pit modal). The pit modal
-  (until its move, #159 step 2), Skip and Copy debug buttons stay in the canvas.
+  sends it). Add HUD data to the snapshot there; keep `hud.ts` free of Phaser. The car setup menu, on the grid and at a pit stop, is DOM too
+  (`src/ui/setup_panel.ts`, #159: a modal over the HUD that scrolls on a short screen with its buttons stuck in view,
+  starts under the top bar on a phone, and shows a copy of the turn timer, `.turn-timer-copy`; its edits are
+  `src/game/systems/setup_edit.ts`). The Setup, Skip and Copy debug buttons stay in the canvas.
 - Phones (issue #49): the page is sized with `100dvh` (`body` in `style.css`; `100vh` is only the fallback): on iOS
   Safari `100vh` is the screen without the browser bars, and `overflow: hidden` would cut off the bottom of the race
   screen while they show. Phaser can stay at the old size after a phone rotation (its `orientationchange` handler eats
@@ -89,7 +90,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   move points come from the car's move cycle, `-` when it rolled over). `lastLapMoves` keeps those that ended within
   `spineLen` cells of the car; `HudSnapshot.follow` lists them and `RaceScene.drawFollowedCar()` draws them (a faint white
   line, dots, a ring round the car; `C` hides it). Page-only: an online reload starts it empty. Sandbox edits clear it.
-- Strategy readouts (stint estimate, pit chip, result-aware tooltip, pit-modal stints) come from
+- Strategy readouts (stint estimate, pit chip, result-aware tooltip, pit-stop stints) come from
   `src/game/systems/strategy.ts`, which reuses the bots' wear math in `bot_plan.ts`: do not write a second copy.
 - Cars glide to their cells (#85): `RaceSession.drainMoves()` gives the cars that moved, in order, and
   `RaceScene.syncTokens()`/`glideTo` animate them along `movePath` (`src/game/systems/move_path.ts`, visual only: never

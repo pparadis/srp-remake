@@ -315,7 +315,7 @@ describe('RaceSession: solo', () => {
     expect(mine.advice).toBe('ok');
   });
 
-  it("the pit modal's stints are for a full refill at the chosen setup", () => {
+  it("the pit stop menu's stints are for a full refill at the chosen setup", () => {
     const session = solo();
     const setup = session.activeCar.setup;
     const stints = session.pitStints(setup);

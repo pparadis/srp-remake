@@ -357,10 +357,13 @@ function renderTurnTimer() {
     !raceOver &&
     document.body.dataset.screen === 'race';
   const remainingMs = turnDeadlineAt === null ? null : turnDeadlineAt - Date.now();
-  hudTimer.hidden = !(live && remainingMs !== null);
-  if (live && remainingMs !== null) {
-    hudTimer.textContent = `Auto-play in ${formatCountdown(remainingMs)}`;
-    hudTimer.classList.toggle('is-warn', remainingMs < 10_000);
+  // the setup menu covers the HUD's timer, so it shows a copy (the scene makes it, after main.ts has loaded)
+  for (const timer of [hudTimer, ...document.querySelectorAll<HTMLElement>('.turn-timer-copy')]) {
+    timer.hidden = !(live && remainingMs !== null);
+    if (live && remainingMs !== null) {
+      timer.textContent = `Auto-play in ${formatCountdown(remainingMs)}`;
+      timer.classList.toggle('is-warn', remainingMs < 10_000);
+    }
   }
   const activeCar = race?.cars.find((car) => car.seatIndex === race.activeSeatIndex);
   const stuckHuman = activeCar?.playerId != null && activeCar.playerId !== backendSession?.playerId;
