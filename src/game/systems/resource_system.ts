@@ -60,19 +60,18 @@ function isValidFuelLoad(fuelLoad: number | undefined): boolean {
 // One rules object per track and race length, so a caller can key a cache on it (the bots' setup search does).
 const rulesByTrack = new WeakMap<TrackIndex, Map<number, ResourceRules>>();
 
-/** The tire, fuel and move-size rules of a race. The wear is the same at any length; only the fuel dealt depends on it. */
+/** The tire, fuel and move-size rules of a race. They are the same at any length (#297). */
 export function resourcesOf(state: { raceLaps: number }, trackIndex: TrackIndex): ResourceRules {
   let byLaps = rulesByTrack.get(trackIndex);
   if (!byLaps) rulesByTrack.set(trackIndex, (byLaps = new Map()));
   let rules = byLaps.get(state.raceLaps);
   if (!rules) {
-    const race = { raceLaps: state.raceLaps, spineLen: trackIndex.spineLen };
-    byLaps.set(state.raceLaps, (rules = makeRules(race, laneWearPerProgress(trackIndex))));
+    byLaps.set(state.raceLaps, (rules = makeRules(laneWearPerProgress(trackIndex))));
   }
   return rules;
 }
 
-function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
+function makeRules(laneWear: LaneWear): ResourceRules {
   const rules: ResourceRules = {
     isValidSetup(setup) {
       const { psi } = SETUP_LIMITS;
@@ -85,9 +84,6 @@ function makeRules(race: RaceScale, laneWear: LaneWear): ResourceRules {
         isValidFuelLoad(setup.fuelLoad) &&
         psiOk
       );
-    },
-    defaultSetup(dealt) {
-      return { ...dealt, compound: 'medium', wing: 'medium', fuelLoad: recommendedFuel(race) };
     },
     moveCap(car) {
       return car.tire === 0 || car.fuel === 0

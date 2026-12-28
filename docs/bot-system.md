@@ -156,7 +156,7 @@ pass `"autopilot"` explicitly.
   the small oval it picks soft tires up to 4 laps, medium at 5 and 6, hard at 7 and 8, and in longer races, with a stop,
   any of the three. The fuel follows the distance (40 for 3 laps, 55 for 5, 75 for 8). Low wing: 2 laps on the small oval,
   1 on the big one.
-  Every level is set up on the grid in `createRace` (the setup cannot change after the first move). Normal and Hard service
+  Every car, a player's too, gets it on the grid in `createRace` (the setup cannot change after the first move). Normal and Hard service
   with the same choice at a stop, Easy keeps its setup there. At a stop the distance is counted from the pit exit to the
   flag (`pitSetupFor`), so it is the same from every box: the line is halfway along the pit lane, and the lap count
   changes there. The model is a projection, not a race: `npx tsx tools/bot_bench.ts --setups` plays the real thing (below).
@@ -417,12 +417,12 @@ personality numbers in this section were measured before #297 unless they say so
   before the resource model (about 0.2): the best (Pusher, 2.75) and the worst (Racer, 3.50) are 0.75 places apart,
   because Racer avoids queueing behind a car and so gives up the tow's saving. The test bound is 0.9, and the
   win-rate cap 35% (30.5% measured).
-- **Known gap** (#311, an `it.fails` test named `KNOWN GAP`, which goes red when it closes), on `oval16_3lanes`: the
-  Defender alone on the track never leaves lane 3. The other five closed with #297: every compound is the fastest at some
-  length for a lone car, the setup search picks the low wing, and the scripted strategist wins some 5-lap races, places better
-  than third there and is not second from last on the grid over 3 laps.
-- **The scripted strategist since #297** (medium tires as dealt, 240 seeds): over 3 laps it places 3.43 and wins 6 of 46
-  from pole, because the bots start on softs; over 5 laps 2.13, and it wins 46 of 46 from pole. It never stops, so over 8
-  laps it is last.
+- **Known gaps** (#311, each an `it.fails` test named `KNOWN GAP`, which goes red when it closes), on `oval16_3lanes`: the
+  Defender alone on the track never leaves lane 3, and the scripted strategist is second from last on the grid in 74 of 227
+  3-lap races (149 before #297). The other four closed with #297: every compound is the fastest at some length for a lone car,
+  the setup search picks the low wing, and the strategist wins some 5-lap races and places better than third there.
+- **The scripted strategist since #297** (on the suggested setup, 960 seeds): over 3 laps it places 2.54 and wins 125 of 234
+  from pole; over 5 laps 2.04, and it wins 234 of 234 from pole; over 8 laps 2.53. It never stops, so over 12 laps it is
+  last.
 - **Known, left open:** no stop at 8 laps on the small oval (hard tires last); `--setups` against three Normal bots (not the
   lone-car gate) is noisy.

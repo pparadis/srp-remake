@@ -132,8 +132,11 @@ test('a log the engine refuses, an unfinished race or an unknown track is turned
     400
   );
   assert.equal((await upload({ trackId: 'nowhere', log })).statusCode, 400);
-  // a log from another seed does not replay
-  assert.equal((await upload({ log: { ...log, seed: log.seed + 1 } })).statusCode, 400);
+  // a log that names another distance than the one raced: too long is unfinished, too short goes on after the finish.
+  // (Another seed is no error: all cars start alike, so it is the same race with the cars renumbered.)
+  for (const raceLaps of [log.raceLaps + 1, log.raceLaps - 1]) {
+    assert.equal((await upload({ log: { ...log, raceLaps } })).statusCode, 400);
+  }
 });
 
 test('malformed or oversized uploads are refused before any replay', async (t) => {

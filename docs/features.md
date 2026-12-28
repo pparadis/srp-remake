@@ -691,7 +691,7 @@ cleared by `applyMove` (`move_commit_system.ts`). Bots: no second stop is planne
 **Why.** 50 laps and 2000 turns keep a race and its record at a reasonable size (#211). The 11 cars are older than the
 issue list.
 
-**Works with.** [`grid-setup`](#grid-setup) (the fuel you are dealt) follows the laps, [`seeded-grid`](#seeded-grid) the
+**Works with.** [`grid-setup`](#grid-setup) (the setup you start on) follows the laps, [`seeded-grid`](#seeded-grid) the
 cars.
 
 **In the code.** `MAX_CARS` and `MAX_RACE_LAPS` (`limits.ts`), `TRACK_CHOICES` (`track_ids.ts`), `createRace` (`race_engine.ts`). The
@@ -903,33 +903,41 @@ and host), `force_skip.contract.test.ts`.
 
 ### `grid-setup`
 
-**You see.** On your first turn the setup panel opens: tires, fuel, wing. "Suggested" fills in what a bot would choose.
+**You see.** On your first turn the setup panel opens: tires, fuel, wing. It shows the
+setup suggested for this race, the same one the bots start on. "Suggested" brings it back after you changed something.
 
 **The rule.**
 
 - Free, and not a turn. You may change it as often as you like until your first turn is played, a skip included. After
   that, only a [stop](#pit-stop) changes it.
-- If you change nothing you have medium tires, a medium wing and the [recommended fuel](#fuel-load) for this race.
+- Every car, a player's or a bot's, starts on the setup that covers this race distance in the fewest turns. If you change
+  nothing, or your turn timer runs out, you race on it. On the small oval:
+  - 3 laps: soft tires, medium wing, 40% fuel
+  - 5 laps: medium tires, high wing, 55% fuel
+  - 8 laps: hard tires, high wing, 75% fuel
+- In a longer race it plans a [stop](#pit-stop): over 12 laps it is medium tires and 60% fuel, which do not last to the flag.
 - Tire pressures still exist in the data (15 to 35), but do nothing, and no menu shows them.
 
 **Why.** Tires and fuel should be a decision before the race, at every race length. #48, #148. Pressures had one best
-value, so they were not a choice. #163
+value, so they were not a choice. #163 A player used to start on medium tires, which were slow in a sprint: who only
+pressed Confirm mostly finished last. #297
 
 **Works with.** [`compounds`](#compounds), [`fuel-load`](#fuel-load), [`wing`](#wing), [`autopilot`](#autopilot) (the
 timer keeps running).
 
-**In the code.** The `setup` action in `applyAction` and `Car.setupLocked` (`race_engine.ts`); `isValidSetup`,
-`defaultSetup` and `gridSetup` (`resource_system.ts`). Bots: every level is set up in `createRace` with `bestSetup`
-(`bot_plan.ts`). HUD: `SetupPanel` (`setup_panel.ts`), see
+**In the code.** The `setup` action in `applyAction` and `Car.setupLocked` (`race_engine.ts`); `isValidSetup`
+and `gridSetup` (`resource_system.ts`). `createRace` gives every car the pick of `bestSetup` (`bot_plan.ts`). HUD:
+`SetupPanel` (`setup_panel.ts`) with `RaceSession.suggestedSetup`, see
 [Car setup](strategy-and-feel.md#car-setup-compound-fuel-load-wing-148). Server: same rule, and the turn stays with the player.
 
-**Tests.** `race_engine.test.ts` (free, repeatable, refused after the first move), `car_resources.test.ts` (the default
-car), `rules.contract.test.ts` (online).
+**Tests.** `race_engine.test.ts` (free, repeatable, refused after the first move), `car_resources.test.ts` (the setup
+on the grid), `race_session.test.ts` ("Suggested" is that setup from every row), `rules.contract.test.ts` and
+`afk.contract.test.ts` (online).
 
 **Gaps and plans.** None known.
 
 **When you change it.** A new setup field needs: a valid range, a default, the panel, the stop panel, the server's check,
-the feed line and the sandbox. Tuning the bots' `bestSetup` needs a
+the feed line and the sandbox. Tuning `bestSetup` changes what players start on, and needs a
 new rules id, because stored races are replayed from it.
 
 ### `compounds`
@@ -974,8 +982,7 @@ for a car alone.
 
 - 40 to 100, in steps of 5. On the grid the tank holds exactly that.
 - At a [stop](#pit-stop) the tank is filled **up to** the load. If more is left, nothing is taken out.
-- The recommended load is what moves of 8 need for the whole race, rounded up to 5. On the small oval 40 up to 3
-  laps, 60 for 5, 90 for 8 and 100 from 9; on the big one 40 for 1 lap, 70 for 3 and 100 from 5.
+- The load a car starts with is part of the [suggested setup](#grid-setup).
 - Example: you arrive with 30 and choose 60, you leave with 60. You arrive with 70 and choose 60, you leave with 70.
 
 **Why.** Less fuel makes the car quicker at the start, but it cannot afford big moves later. #148
@@ -983,7 +990,7 @@ for a car alone.
 **Works with.** [`heavy-tank`](#heavy-tank), [`wear-per-cell`](#wear-per-cell), [`pit-stop`](#pit-stop),
 [`worn-out`](#worn-out).
 
-**In the code.** `CarSetup.fuelLoad`, `recommendedFuel`, `gridSetup` and `pitService` (`resource_system.ts`),
+**In the code.** `CarSetup.fuelLoad`, `gridSetup` and `pitService` (`resource_system.ts`),
 `FUEL_LOAD_MIN` and `FUEL_LOAD_STEP` (`constants.ts`). A setup without a load means 100. Bots: of two equally fast
 setups they take the lighter tank. HUD: `RaceSession.fuelNote`.
 
@@ -1016,8 +1023,8 @@ they compare setups (`projectedMoves`, `bot_plan.ts`). HUD: `HudCar.heavy`.
 
 **Gaps and plans.** None known.
 
-**When you change it.** In a longer race the recommended load is over the limit (from 7 laps on the small oval, 4 on the big
-one), so this touches the default car there.
+**When you change it.** The [suggested setup](#grid-setup) starts over the limit in some races (8 laps on the small oval, 3
+to 5 on the big one), so this can change what it is.
 
 ### `wing`
 
@@ -1050,8 +1057,8 @@ oval and 1 on the big one.
 
 ### `wear-per-cell`
 
-**You see.** A cell costs the same tires and fuel on every track and in every race. A sprint can be driven flat out. From 5
-laps you have to save, and a long race needs a stop.
+**You see.** A cell costs the same tires and fuel on every track and in every race. A sprint, such as 5 laps
+of the small oval, can be driven flat out. In a longer race saving tires and fuel pays, and a long one needs a stop.
 
 **The rule.**
 
@@ -1191,10 +1198,10 @@ long races, but at most a quarter of a Normal field, and most Easy cars get home
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
-- 2026-12-28: `wear-per-cell` and `bend-wear`: tires and fuel cost the same a cell on every track and at every race length, and
+- 2026-12-29: `wear-per-cell` and `bend-wear`: tires and fuel cost the same a cell on every track and at every race length, and
   bends wear the tires. They replace wear sized to the race (`race-sized-wear`) and the tire factor of each lane
-  (`lane-trade-off`). `route-search` prefers the route with less wear at the same price, and `grid-setup` deals the fuel
-  the race needs. #297
+  (`lane-trade-off`). `route-search` prefers the route with less wear at the same price, and with `grid-setup` a player
+  starts on the setup suggested for the race, as the bots do, instead of on medium tires. #297
 - 2026-12-27c: `squeeze` and `pit-exit-squeeze` become the push past a car: offered next to the normal moves instead of only
   when boxed in, straight ahead only, for 7% tire per car instead of 2 points, and with the tow saving. A car with nothing
   but pushes may skip (`skip-only-when-stuck`). #331

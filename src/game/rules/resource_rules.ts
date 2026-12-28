@@ -5,7 +5,7 @@ import type { LaneWear } from '../systems/bend_wear';
 
 type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
 
-/** The length of the race, for the fuel a car is dealt. */
+/** The length of the race. */
 export interface RaceScale {
   raceLaps: number;
   spineLen: number;
@@ -21,8 +21,6 @@ export interface WearRates {
 export interface ResourceRules {
   /** The setup a grid `setup` action or a pit stop may ask for. */
   isValidSetup(setup: CarSetup): boolean;
-  /** The setup a car is dealt, from the plain one it spawns with (its tire pressures are kept). */
-  defaultSetup(dealt: CarSetup): CarSetup;
   /** The most move points one move may spend: the car's cap, lower when a tire or the tank is empty. */
   moveCap(car: Wearing): number;
   /** The move points a move cycle holds for this car now. */

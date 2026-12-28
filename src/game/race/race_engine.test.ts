@@ -791,7 +791,7 @@ describe('grid setup and the wing [grid-setup]', () => {
     expect(getActiveCar(state).setup.wing).toBe('medium');
   });
 
-  it('gives every bot a setup for the distance on the grid, and a human the default one', () => {
+  it('gives every bot and every human the setup suggested for the distance', () => {
     const state = createRace(
       ctx,
       [
@@ -803,9 +803,7 @@ describe('grid setup and the wing [grid-setup]', () => {
       0
     );
     const sprint = { compound: 'soft', wing: 'medium', fuelLoad: 40 };
-    expect(state.cars[0]!.setup).toMatchObject(sprint);
-    expect(state.cars[1]!.setup).toMatchObject(sprint);
-    expect(state.cars[2]!.setup).toMatchObject({ ...sprint, compound: 'medium' });
+    for (const car of state.cars) expect(car.setup).toMatchObject(sprint);
   });
 });
 

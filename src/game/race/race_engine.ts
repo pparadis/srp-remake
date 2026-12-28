@@ -190,13 +190,10 @@ export function createRace(
     if (seat.isBot) car.botLevel = seat.botLevel ?? 'normal';
     if (seat.isBot && seat.style) car.style = seat.style;
   });
-  // Everyone is dealt the default setup; bots then set up for the distance they must cover.
+  // Everyone, player or bot, starts on the setup suggested for the race distance (#297); a player can change it.
   const resources = resourcesOf({ raceLaps }, ctx.trackIndex);
-  const plan = buildPlanContext(ctx.trackIndex, raceLaps, resources);
-  for (const car of cars) {
-    resources.gridSetup(car, resources.defaultSetup(car.setup));
-    if (car.isBot) resources.gridSetup(car, bestSetup(raceLaps * plan.spineLen, resources));
-  }
+  const suggested = bestSetup(raceLaps * ctx.trackIndex.spineLen, resources);
+  for (const car of cars) resources.gridSetup(car, suggested);
   return {
     cars,
     turn: { order: turnOrderOf(seed, cars.length, grid), index: 0 },

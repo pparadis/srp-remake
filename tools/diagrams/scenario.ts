@@ -43,7 +43,8 @@ export function contextOf(track: TrackData): RaceContext {
 
 /**
  * Car 1 (or `carId`) on `start` to play, one more car per entry of `cars`, all humans, seed 0. Car 1 is on soft tires, whose cap is
- * 9 points a move (the doc's "9-point cap"); hard and medium cap at 8, and a picture that wants them says so in `edit`.
+ * 9 points a move (the doc's "9-point cap"), and a medium wing, which changes no wear; a picture that wants another
+ * setup says so in `edit`.
  */
 export function positionOf(
   ctx: RaceContext,
@@ -73,7 +74,7 @@ export function positionOf(
     const refused = placeCar(ctx, state, carId, cell);
     if (refused) throw new Error(refused);
   });
-  const edited = editCar(ctx, state, you, { compound: 'soft', ...s.edit });
+  const edited = editCar(ctx, state, you, { compound: 'soft', wing: 'medium', ...s.edit });
   if (edited) throw new Error(edited);
   if (!setActiveCar(state, you)) throw new Error(`car ${you} is not in the play order`);
   const car = state.cars.find((c) => c.carId === you)!;

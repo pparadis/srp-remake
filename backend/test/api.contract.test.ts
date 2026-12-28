@@ -355,7 +355,9 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
     ],
     [2, 1, joinBody.playerId, 'Guest', false, 0]
   );
-  // Full car state for rendering: fresh tires, the fuel 7 laps need (28 cells a lap at 0.4), on the grid, nothing spent.
+  // Every car, a player's or a bot's, starts on the setup suggested for 7 laps.
+  for (const car of startBody.lobby.raceState.cars) assert.deepEqual(car.setup, hostCar?.setup);
+  // Full car state for rendering: fresh tires, the suggested fuel for 7 laps, on the grid, nothing spent.
   assert.deepEqual(
     [
       hostCar?.tire,
@@ -364,7 +366,7 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
       hostCar?.pitServiced,
       hostCar?.pitTurnsRemaining
     ],
-    [100, 80, 'ACTIVE', false, 0]
+    [100, 65, 'ACTIVE', false, 0]
   );
   assert.equal(hostCar?.cellId, 'Z01_L1_00');
   assert.deepEqual(hostCar?.moveCycle, { index: 0, spent: [0, 0, 0, 0, 0] });

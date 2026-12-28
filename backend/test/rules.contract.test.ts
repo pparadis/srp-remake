@@ -333,13 +333,14 @@ const MEDIUM_SETUP = {
   fuelLoad: 60
 };
 
-test('the human is dealt medium tires and a fuel load, and a grid setup takes both', async (t) => {
+test('the human starts on the suggested setup, and a grid setup changes tires and fuel', async (t) => {
   const { app, token, lobbyId, raceState, submit } = await startRace();
   t.after(() => app.close());
   assert.deepEqual(
     [raceState.cars[0]!.setup.compound, raceState.cars[0]!.setup.fuelLoad, raceState.cars[0]!.fuel],
-    ['medium', 40, 40] // 3 laps of 28 cells at 0.4 a cell need 34; the least a car may load is 40
+    ['soft', 40, 40] // 3 laps are a sprint; the least a car may load is 40
   );
+  assert.deepEqual(raceState.cars[0]!.setup, raceState.cars[1]!.setup, 'the same as the bot');
 
   const bad = await submit({ type: 'setup', setup: { ...MEDIUM_SETUP, fuelLoad: 62 } }, 'load-bad');
   assert.equal(bad.statusCode, 409);
