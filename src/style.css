@@ -1,3 +1,112 @@
+/* The two typefaces (public/fonts, #348): subsets of the Google Fonts files, licences beside them. */
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  src: url('/fonts/sofia-sans-semi-condensed.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Bungee;
+  src: url('/fonts/bungee.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* The system font at the width and height of the real one, so the page does not jump when that arrives. */
+@font-face {
+  font-family: 'Sofia fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 84%;
+  ascent-override: 119%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bungee fallback';
+  src: local('Arial Bold'), local('Arial'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 115%;
+  ascent-override: 75%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+}
+
+:root {
+  /* The paint. The canvas uses the same values: src/game/palette.ts, compared by palette.test.ts. */
+  --sky: #4db4e6;
+  --red: #cc2a16;
+  --amber: #ffc23d;
+  --navy: #14213d;
+  --wall: #f2f5f0;
+  --asphalt: #3a3d42;
+  --coral: #ff8a78;
+  --lane-pit: #b87cff;
+  --lane-1: #3aa0ff;
+  --lane-2: #66ff99;
+  --lane-3: #ffcc66;
+
+  /* Shades only the page needs. */
+  --red-shade: #7e1508;
+  --red-text: #b32411;
+  --navy-raised: #22365f;
+  --navy-groove: #3a4867;
+  --steel: #7b859a;
+  --slate: #4a5468;
+  --fog: #c3cbc6;
+  --mint: #6fd08c;
+
+  /* keep in step with src/game/ui_font.ts (palette.test.ts) */
+  --font-ui: 'Sofia Sans Semi Condensed', 'Sofia fallback', sans-serif;
+  --font-sign: Bungee, 'Bungee fallback', sans-serif;
+
+  --corner: 5px;
+}
+
+/* What the paint means where it is used: dark text on the bright pages, light text on the navy panels. */
+body {
+  --ink: var(--navy);
+  --ink-soft: var(--navy);
+  --edge: var(--navy);
+  --groove: var(--fog);
+  --raised: rgb(20 33 61 / 10%);
+  --alarm: var(--red-text);
+  --focus: var(--navy);
+}
+
+.card,
+.recap,
+.setup-card {
+  --ink-soft: var(--slate);
+}
+
+.hud-card,
+.hud-standings,
+.hud-follow,
+.hud-feed,
+.hud-chat,
+.hud-tooltip,
+.hud-select,
+.hud-debug,
+.hud-menu-body,
+.replay-bar {
+  --ink: var(--wall);
+  --ink-soft: var(--fog);
+  --edge: var(--steel);
+  --groove: var(--navy-groove);
+  --raised: var(--navy-raised);
+  --alarm: var(--coral);
+  --focus: var(--sky);
+
+  color: var(--ink);
+}
+
+/* the results table is a standings table on a white card */
+.card .hud-standings {
+  --ink: var(--navy);
+  --ink-soft: var(--slate);
+  --raised: #cde8f6;
+}
+
 html,
 body {
   height: 100%;
@@ -5,10 +114,11 @@ body {
 
 body {
   margin: 0;
-  background: #0b0f14;
-  color: #c7d1db;
-  /* keep in step with src/game/ui_font.ts */
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  background: var(--sky);
+  color: var(--ink);
+  font: 500 16px/1.3 var(--font-ui);
+  /* the digits of a column line up, and a counter does not wobble */
+  font-variant-numeric: tabular-nums;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -69,12 +179,98 @@ body[data-screen='season'] #screen-season {
 
 /* The board's frame. Not drawn by Phaser: it would run the shape shader on every pixel of the board (#295). */
 #app canvas {
-  outline: 2px solid rgb(42 54 66 / 40%);
+  outline: 2px solid rgb(20 33 61 / 40%);
   outline-offset: -2px;
 }
 
-button {
+/* `!important`: a class or an id that sets `display` would otherwise beat the attribute */
+[hidden] {
+  display: none !important;
+}
+
+/* ---- Buttons and fields: one look on every screen. `.primary` is the red one, at most one on a screen. ---- */
+button,
+select,
+input,
+textarea,
+.hud-menu summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--navy);
+  border-radius: var(--corner);
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-variant-numeric: inherit;
+}
+
+button,
+.hud-menu summary {
   touch-action: manipulation;
+  padding: 0 16px;
+  background: var(--wall);
+  font-weight: 750;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+.hud-menu summary:hover {
+  background: #fff;
+}
+
+button.primary {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--red-shade);
+}
+
+button.primary:hover:not(:disabled) {
+  border-color: #b82412;
+  background: #b82412;
+}
+
+button.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--red-shade);
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  border-color: var(--steel);
+  background: #dde2dd;
+  color: var(--slate);
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--slate);
+  opacity: 1;
+}
+
+textarea {
+  padding-block: 6px;
+}
+
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--navy);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .card {
@@ -82,25 +278,24 @@ button {
   flex-direction: column;
   gap: 10px;
   width: min(520px, 100%);
-  background: #111821;
-  border: 1px solid #2a3642;
-  border-radius: 8px;
-  padding: 20px;
+  background: var(--wall);
+  border-top: 8px solid var(--red);
+  border-radius: 0 0 var(--corner) var(--corner);
+  padding: 16px 20px 20px;
   box-sizing: border-box;
 }
 
-.card h1 {
+.card h1,
+.recap-head h1 {
   margin: 0 0 4px;
-  font-size: 20px;
-  color: #e6eef6;
+  font: 400 26px/1.1 var(--font-sign);
 }
 
 .card h2 {
-  margin: 6px 0 0;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #8fb0cc;
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 .row {
@@ -123,54 +318,27 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 11px;
-  color: #9fb0bf;
+  font-size: 15px;
+  color: var(--ink-soft);
 }
 
 .card select,
-.card input,
-.card button {
-  background: #0b0f14;
-  color: #c7d1db;
-  border: 1px solid #2a3642;
-  padding: 5px 8px;
-  border-radius: 4px;
-  font-family: inherit;
-  font-size: 13px;
-  height: 32px;
-  box-sizing: border-box;
+.card input:not([type='checkbox']) {
+  font-size: 16px;
 }
 
 .card input[type='number'] {
   width: 8ch;
 }
 
-.card button {
-  cursor: pointer;
-  padding-inline: 12px;
-}
-
-.card button.primary {
-  background: #1d4f7a;
-  border-color: #3b86c4;
-  color: #fff;
-}
-
-.card button:disabled,
-.card select:disabled,
-.card input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .notice {
   margin: 0;
-  padding: 8px;
-  border-radius: 4px;
-  background: #2a2412;
-  border: 1px solid #6b5a1f;
-  color: #f0d98a;
-  font-size: 12px;
+  padding: 8px 10px;
+  border-left: 6px solid var(--red);
+  border-radius: 0 var(--corner) var(--corner) 0;
+  background: var(--amber);
+  color: var(--navy);
+  font-size: 15px;
 }
 
 #lobbyPlayers {
@@ -186,25 +354,28 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-weight: 650;
 }
 
+/* connected: a full dot; away: an empty ring */
 .dot {
-  width: 8px;
-  height: 8px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--slate);
   border-radius: 50%;
-  background: #4c5a68;
 }
 
 .dot.on {
-  background: #4ade80;
+  border-color: #1f7a45;
+  background: #1f7a45;
 }
 
 .badge {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: #3b86c4;
+  font-size: 14px;
+  padding: 0 7px;
+  border-radius: 3px;
+  background: var(--navy);
   color: #fff;
 }
 
@@ -212,22 +383,22 @@ button {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
-  background: rgba(11, 15, 20, 0.75);
+  overflow-y: auto;
+  background: rgb(20 33 61 / 75%);
 }
 
-#results[hidden],
-[hidden] {
-  display: none;
-}
-
+/* What went wrong, or what the page is busy with; the routine states are not shown (setStatus in main.ts). */
 #statusLine {
   position: fixed;
   left: 8px;
-  bottom: 4px;
-  font-size: 10px;
-  color: #6b7f92;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
   pointer-events: none;
   max-width: 60vw;
   white-space: nowrap;
@@ -235,50 +406,40 @@ button {
   text-overflow: ellipsis;
 }
 
-/* Build version (web and server commit), bottom right; a click copies it for a bug report. */
+/* Build version (web and server commit), the last line of the home page; a click copies it for a bug report. */
 .version {
-  position: fixed;
-  right: 8px;
-  bottom: 4px;
+  justify-self: end;
   padding: 0;
   border: 0;
   background: none;
-  font: inherit;
-  font-size: 10px;
-  color: #6b7f92;
-  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.version:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
 }
 
 .version.is-stale {
-  color: #e0a030;
+  padding: 0 8px;
+  background: var(--amber);
 }
 
-/* On a phone (narrow, or short in landscape) the status line and the version sit below the home and lobby screens, not
-   over them: the screen scrolls inside the space above them, so they never cover the page. */
+/* On a phone (narrow, or short in landscape) the status line sits below the home and lobby screens, not over them: the
+   screen scrolls inside the space above it, so it never covers the page. */
 @media (max-width: 700px), (max-height: 500px) {
-  body:not([data-screen='race']) #statusLine,
-  body:not([data-screen='race']) .version {
+  body:not([data-screen='race']) #statusLine:not([hidden]) {
     position: static;
     flex: none;
-    align-self: flex-end;
-    max-width: calc(100vw - 16px);
-    margin: 0 8px 4px;
-    text-align: right;
-  }
-
-  body:not([data-screen='race']) #statusLine {
     align-self: flex-start;
+    max-width: calc(100vw - 32px);
+    margin: 0 8px 4px;
   }
 }
 
-/* The race screen has its own HUD; the status line would sit on the canvas buttons. */
+/* The race screen has its own HUD; the status line would sit on its buttons. */
 body[data-screen='race'] #statusLine {
-  display: none;
-}
-
-/* No version in a race: it sat over the board (on a phone, over the bottom kerb). It shows on the home and lobby
-   screens, which is where a home-screen app running an older copy than the browser is noticed. */
-body[data-screen='race'] .version {
   display: none;
 }
 
@@ -293,11 +454,11 @@ body[data-screen='race'] .version {
   margin: 0;
   overflow: auto;
   padding: 8px;
-  border: 1px solid #ff5a5a;
-  border-radius: 6px;
-  background: #2a0f12;
-  color: #ffd0d0;
-  font-size: 11px;
+  border: 2px solid var(--coral);
+  border-radius: var(--corner);
+  background: var(--navy);
+  color: #fff;
+  font-size: 13px;
   white-space: pre-wrap;
   user-select: text;
 }
@@ -310,10 +471,10 @@ body[data-screen='race'] .version {
   transform: translateX(-50%);
   z-index: 99;
   padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(11, 15, 20, 0.8);
-  color: #ffe066;
-  font-size: 10px;
+  border-radius: 3px;
+  background: var(--navy);
+  color: var(--amber);
+  font-size: 13px;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -323,9 +484,17 @@ body[data-screen='race'] .version {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font-size: 12px;
-  color: #c7d1db;
+  font-size: 15px;
+  line-height: 1.2;
   z-index: 5;
+}
+
+/* the buttons over the board are smaller than a page's; on a phone their touch area is not (below) */
+#hud button,
+.hud-menu summary {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 15px;
 }
 
 #hud .hud-banner {
@@ -334,26 +503,25 @@ body[data-screen='race'] .version {
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 16px;
-  border-radius: 16px;
-  background: rgba(15, 20, 27, 0.92);
-  border: 1px solid #2a3642;
-  font-size: 15px;
+  border-radius: var(--corner);
+  background: var(--navy);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 650;
   white-space: nowrap;
 }
 
+/* your turn: the sky blue that marks your car */
 #hud .hud-banner.is-mine {
-  border-color: #4cd964;
-  color: #eaffef;
+  background: var(--sky);
+  color: var(--navy);
+  font-weight: 800;
 }
 
-#hud .hud-banner.is-boxed {
-  border-color: #ffb020;
-  color: #fff3d6;
-}
-
+#hud .hud-banner.is-boxed,
 #hud .hud-banner.is-finished {
-  border-color: #ffe066;
-  color: #ffe066;
+  background: var(--amber);
+  color: var(--navy);
 }
 
 #hud .hud-left,
@@ -382,9 +550,8 @@ body[data-screen='race'] .version {
 #hud .hud-follow,
 #hud .hud-feed,
 #hud .hud-chat {
-  background: rgba(15, 20, 27, 0.92);
-  border: 1px solid #2a3642;
-  border-radius: 8px;
+  background: var(--navy);
+  border-radius: var(--corner);
   padding: 8px 10px;
 }
 
@@ -397,40 +564,39 @@ body[data-screen='race'] .version {
 
 .hud-name {
   flex: 1 1 auto;
-  font-weight: bold;
-  color: #e6eef6;
+  font-size: 17px;
+  font-weight: 800;
 }
 
 .hud-style {
-  font-size: 0.8em;
-  opacity: 0.65;
+  color: var(--ink-soft);
 }
 
 .hud-chip {
   display: inline-block;
-  width: 12px;
-  height: 12px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 14px;
   border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--steel);
   flex: none;
 }
 
 .hud-lap {
-  font-size: 26px;
-  font-weight: bold;
-  color: #fff;
   margin-top: 4px;
+  font-size: 28px;
+  font-weight: 850;
+  line-height: 1.1;
 }
 
 .hud-lap-hint {
-  font-size: 12px;
-  color: #f5d90a;
+  font-size: 14px;
+  color: var(--amber);
 }
 
 .hud-pos {
-  font-size: 16px;
-  color: #8fb0cc;
   margin-bottom: 6px;
+  font: 400 24px/1.1 var(--font-sign);
 }
 
 .hud-meter {
@@ -440,12 +606,13 @@ body[data-screen='race'] .version {
 
 .hud-meter > span:first-child {
   flex: 1 1 auto;
+  font-weight: 700;
 }
 
 .hud-bar {
   flex: 1 0 100%;
-  height: 6px;
-  background: #0b0f14;
+  height: 10px;
+  background: var(--groove);
   border-radius: 3px;
   overflow: hidden;
 }
@@ -455,57 +622,76 @@ body[data-screen='race'] .version {
   height: 100%;
 }
 
+/* How much is left: plain, amber under 40%, red with a mark under 20%, so the color is not the only signal. */
 .hud-ok {
-  color: #4cd964;
+  color: var(--ink);
 }
 
 .hud-warn {
-  color: #ffb020;
+  color: var(--amber);
 }
 
 .hud-crit {
-  color: #ff4d4d;
+  color: var(--coral);
+  font-weight: 800;
+}
+
+span.hud-crit::before {
+  content: '! ';
 }
 
 .hud-bar i.hud-ok {
-  background: #4cd964;
+  background: var(--ink);
 }
 
 .hud-bar i.hud-warn {
-  background: #ffb020;
+  background: var(--amber);
 }
 
 .hud-bar i.hud-crit {
-  background: #ff4d4d;
+  background: var(--coral);
 }
 
-.hud-compound {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  color: #0b0f14;
+.hud-compound,
+.hud-wing,
+.hud-state,
+.hud-advice {
+  font-size: 13px;
+  font-weight: 750;
+  padding: 0 6px;
+  border-radius: 3px;
+  color: var(--navy);
 }
 
 .hud-compound.is-soft {
-  background: #ff5a5a;
+  background: var(--coral);
 }
 
 .hud-compound.is-medium {
-  background: #ffd166;
+  background: var(--amber);
 }
 
 .hud-compound.is-hard {
-  background: #e6eef6;
+  background: var(--wall);
+}
+
+.hud-wing {
+  margin-left: 4px;
+  background: var(--navy-groove);
+  color: #fff;
+}
+
+.hud-state {
+  background: var(--amber);
 }
 
 .hud-draft {
-  font-size: 11px;
-  color: #7fb4ff;
+  color: var(--sky);
 }
 
 .hud-draft.is-ready {
-  color: #ffd166;
-  font-weight: 600;
+  color: var(--amber);
+  font-weight: 750;
 }
 
 .hud-draft-short {
@@ -513,7 +699,7 @@ body[data-screen='race'] .version {
 }
 
 .hud-tooltip-draft {
-  color: #7fb4ff;
+  color: var(--sky);
 }
 
 /* The chip pulses once when it appears and when its count goes up (hud.ts sets the class). */
@@ -524,14 +710,14 @@ body[data-screen='race'] .version {
 @keyframes hud-draft-pulse {
   0% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(127, 180, 255, 0.9);
+    box-shadow: 0 0 0 0 rgb(77 180 230 / 90%);
   }
   40% {
     transform: scale(1.25);
   }
   100% {
     transform: scale(1);
-    box-shadow: 0 0 0 10px rgba(127, 180, 255, 0);
+    box-shadow: 0 0 0 10px rgb(77 180 230 / 0%);
   }
 }
 
@@ -539,15 +725,6 @@ body[data-screen='race'] .version {
   .hud-draft.is-pulse {
     animation: none;
   }
-}
-
-.hud-wing {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  margin-left: 4px;
-  background: #2a3642;
-  color: #e6edf3;
 }
 
 /* The compact top bar is one line wide to the pixel: the wing shows in the budget there, not as a chip, and the draft
@@ -563,28 +740,20 @@ body[data-screen='race'] .version {
   }
 
   .hud-draft:not([hidden]) {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 13px;
+    font-weight: 750;
     line-height: 1.1;
     padding: 0 5px;
-    border-radius: 8px;
-    background: #7fb4ff;
-    color: #0b0f14;
+    border-radius: 3px;
+    background: var(--sky);
+    color: var(--navy);
     white-space: nowrap;
   }
 
   .hud-draft.is-ready {
-    background: #ffd166;
-    color: #0b0f14;
+    background: var(--amber);
+    color: var(--navy);
   }
-}
-
-.hud-state {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: #ffb020;
-  color: #0b0f14;
 }
 
 .hud-pips {
@@ -597,28 +766,23 @@ body[data-screen='race'] .version {
   flex: 1 1 0;
   text-align: center;
   font-style: normal;
-  font-size: 11px;
-  border: 1px solid #2a3642;
-  border-radius: 4px;
-  padding: 1px 0;
-  color: #6b7f92;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 18px;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  background: var(--navy-groove);
+  color: var(--fog);
 }
 
 .hud-pips i.is-used {
-  background: #1d4f7a;
   color: #fff;
 }
 
 .hud-pips i.is-current {
-  border-color: #ffe066;
-  color: #ffe066;
-}
-
-.hud-hint {
-  white-space: nowrap;
-  font-size: 10px;
-  color: #9fb0bf;
-  text-shadow: 0 0 3px #0b0f14;
+  border-color: var(--sky);
+  background: var(--navy);
+  color: #fff;
 }
 
 .hud-standings {
@@ -628,31 +792,31 @@ body[data-screen='race'] .version {
 }
 
 .hud-standings th {
-  font-size: 10px;
-  font-weight: normal;
+  font-size: 13px;
+  font-weight: 500;
   text-align: left;
-  color: #6b7f92;
+  color: var(--ink-soft);
   padding: 0 3px;
 }
 
+/* position, lap, gap: columns of numbers, lined up on the right */
 .hud-standings th:nth-child(1),
 .hud-standings td:nth-child(1) {
-  width: 16px;
+  width: 22px;
+  text-align: right;
 }
 
 .hud-standings th:nth-child(2),
 .hud-standings td:nth-child(2) {
-  width: 14px;
+  width: 18px;
 }
 
 .hud-standings th:nth-child(4),
-.hud-standings td:nth-child(4) {
-  width: 34px;
-}
-
+.hud-standings td:nth-child(4),
 .hud-standings th:nth-child(5),
 .hud-standings td:nth-child(5) {
   width: 34px;
+  text-align: right;
 }
 
 .hud-standings th:nth-child(6),
@@ -665,6 +829,15 @@ body[data-screen='race'] .version {
   white-space: nowrap;
 }
 
+.hud-standings td:first-child {
+  font: 400 14px/1.2 var(--font-sign);
+  color: var(--amber);
+}
+
+.card .hud-standings td:first-child {
+  color: var(--ink);
+}
+
 .hud-standings td:nth-child(3) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -672,21 +845,31 @@ body[data-screen='race'] .version {
 
 .hud-standings td:nth-child(5),
 .hud-standings td:nth-child(6) {
-  color: #8fb0cc;
+  color: var(--ink-soft);
 }
 
-.hud-standings tr.is-me {
-  color: #fff;
-  font-weight: bold;
+/* your row: raised, in bold, with the sky blue edge of your car */
+.hud-standings tr.is-me td {
+  background: var(--raised);
+  font-weight: 800;
 }
 
+.hud-standings tr.is-me td:first-child {
+  font-weight: 400;
+}
+
+.hud-standings tr.is-me td:last-child {
+  box-shadow: inset -4px 0 0 var(--sky);
+}
+
+/* the car playing now */
 .hud-standings tr.is-active td {
-  background: rgba(255, 224, 102, 0.18);
+  background: rgb(255 194 61 / 28%);
 }
 
 /* A car that has already played this round (#138). */
 .hud-standings tr.is-played td {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 
 /* Follow a car (#135): a click on a row follows it; the followed row has a white edge. */
@@ -696,7 +879,7 @@ body[data-screen='race'] .version {
 }
 
 .hud-standings tr.is-followed td:first-child {
-  box-shadow: inset 2px 0 0 #e6eef6;
+  box-shadow: inset 3px 0 0 var(--wall);
 }
 
 #hud .hud-follow {
@@ -710,22 +893,19 @@ body[data-screen='race'] .version {
 }
 
 .hud-follow-name {
-  color: #fff;
-  font-weight: bold;
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hud-follow-sub {
-  color: #6b7f92;
-  font-size: 10px;
+  color: var(--ink-soft);
+  font-size: 14px;
 }
 
 .hud-follow-clear {
   margin-left: auto;
-  padding: 1px 6px;
-  font-size: 10px;
 }
 
 .hud-follow-scroll {
@@ -737,22 +917,18 @@ body[data-screen='race'] .version {
 .hud-follow-moves {
   border-collapse: collapse;
   width: 100%;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .hud-follow-moves th {
-  font-weight: normal;
-  text-align: left;
-  color: #6b7f92;
+  font-weight: 500;
+  text-align: right;
+  color: var(--ink-soft);
 }
 
 .hud-follow-moves td {
-  padding: 1px 3px 1px 0;
-  color: #9fb3c6;
-}
-
-#hud .hud-drawer-toggle.is-following {
-  border-color: #e6eef6;
+  padding: 1px 0;
+  text-align: right;
 }
 
 #hud .hud-feed,
@@ -763,25 +939,21 @@ body[data-screen='race'] .version {
 .hud-feed summary,
 .hud-chat summary {
   cursor: pointer;
-  color: #8fb0cc;
+  font-weight: 750;
 }
 
 .hud-chat-unread {
-  color: #ffe066;
+  color: var(--amber);
 }
 
 /* Phone drawer: a dot on the Standings button while a message waits in the closed drawer */
 #hud .hud-drawer-dot {
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   margin-left: 6px;
   border-radius: 50%;
-  background: #ffe066;
-}
-
-#hud .hud-drawer-dot[hidden] {
-  display: none;
+  background: var(--red);
 }
 
 /* The chat panel: one element, in the lobby card or the race HUD (src/ui/chat.ts) */
@@ -801,7 +973,7 @@ body[data-screen='race'] .version {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .chat-list li {
@@ -809,7 +981,7 @@ body[data-screen='race'] .version {
 }
 
 .chat-name {
-  color: #8fb0cc;
+  font-weight: 800;
 }
 
 .chat-name::after {
@@ -818,20 +990,17 @@ body[data-screen='race'] .version {
 
 .chat .chat-mute,
 .chat .chat-unmute {
+  min-height: 24px;
   margin-left: 6px;
-  padding: 0 4px;
-  height: auto;
-  font-size: 10px;
-  color: #6f8294;
-  background: transparent;
-  border: 1px solid #2a3642;
-  border-radius: 3px;
-  cursor: pointer;
+  padding: 0 6px;
+  border-width: 1px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .chat-muted {
-  font-size: 11px;
-  color: #6f8294;
+  font-size: 14px;
+  color: var(--ink-soft);
 }
 
 .chat-form {
@@ -843,43 +1012,24 @@ body[data-screen='race'] .version {
 .chat .chat-input {
   flex: 1 1 auto;
   min-width: 0;
-  background: #0b0f14;
-  color: #c7d1db;
-  border: 1px solid #2a3642;
-  border-radius: 4px;
-  padding: 4px 6px;
   /* 16px: iOS Safari zooms the page into a smaller field */
   font-size: 16px;
-  font-family: inherit;
 }
 
 .chat-count {
-  font-size: 10px;
-  color: #6f8294;
+  font-size: 13px;
+  color: var(--ink-soft);
   white-space: nowrap;
 }
 
-.chat-count.is-over {
-  color: #f87171;
-}
-
-.chat .chat-send {
-  padding: 4px 10px;
-  color: #c7d1db;
-  background: #1d4f7a;
-  border: 1px solid #3b86c4;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.chat .chat-send:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.chat-count.is-over,
+.chat-error {
+  color: var(--alarm);
+  font-weight: 700;
 }
 
 .chat-error {
-  font-size: 11px;
-  color: #f87171;
+  font-size: 14px;
 }
 
 #hud .hud-chat-body {
@@ -901,43 +1051,43 @@ body[data-screen='race'] .version {
 /* One kind, one edge colour (#92); your own car's lines are brighter. */
 .hud-feed li {
   padding: 1px 0 1px 6px;
-  border-left: 3px solid #3a4a5a;
-  color: #9fb3c6;
+  border-left: 4px solid var(--navy-groove);
+  color: var(--ink-soft);
+  font-size: 14px;
 }
 
 .hud-feed li.is-mine {
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .hud-feed li.is-pass {
-  border-left-color: #6fd08c;
+  border-left-color: var(--mint);
 }
 
 .hud-feed li.is-lap {
-  border-left-color: #5aa9ff;
+  border-left-color: var(--sky);
 }
 
 .hud-feed li.is-pit {
-  border-left-color: #b48cff;
+  border-left-color: var(--lane-pit);
 }
 
 .hud-feed li.is-warn {
-  border-left-color: #ff9f43;
+  border-left-color: var(--coral);
 }
 
 .hud-feed li.is-finish {
-  border-left-color: #ffe066;
-  color: #ffe066;
+  border-left-color: var(--amber);
+  color: var(--amber);
 }
 
 .hud-tooltip {
   position: fixed;
   transform: translate(14px, -34px);
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(11, 15, 20, 0.95);
-  border: 1px solid #ffe066;
+  padding: 4px 10px;
+  border-radius: var(--corner);
+  background: var(--navy);
   white-space: nowrap;
 }
 
@@ -947,18 +1097,13 @@ body[data-screen='race'] .version {
   transform: translate(18px, calc(-100% - 12px));
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(11, 15, 20, 0.96);
-  border: 1px solid #ffe066;
+  gap: 8px;
+  padding: 8px 10px 12px;
+  border-radius: var(--corner);
+  background: var(--navy);
   white-space: nowrap;
   pointer-events: auto;
   z-index: 6;
-}
-
-#hud .hud-select[hidden] {
-  display: none;
 }
 
 #hud .hud-select.is-left {
@@ -978,26 +1123,10 @@ body[data-screen='race'] .version {
   gap: 8px;
 }
 
-.hud-select-actions button {
+#hud .hud-select-actions button {
   flex: 1 1 0;
-  min-height: 36px;
-  padding: 6px 14px;
-  font: inherit;
-  font-weight: bold;
-}
-
-.hud-select-confirm {
-  background: #1d4f7a;
-  color: #fff;
-  border: 1px solid #4ea3e0;
-  border-radius: 6px;
-}
-
-.hud-select-cancel {
-  background: #111821;
-  color: #c7d1db;
-  border: 1px solid #2a3642;
-  border-radius: 6px;
+  min-height: 40px;
+  font-size: 16px;
 }
 
 .hud-debug {
@@ -1006,9 +1135,9 @@ body[data-screen='race'] .version {
   bottom: 60px;
   margin: 0;
   padding: 6px 8px;
-  background: rgba(15, 20, 27, 0.92);
-  border: 1px solid #2a3642;
-  font-size: 11px;
+  border-radius: var(--corner);
+  background: var(--navy);
+  font: 500 13px/1.2 var(--font-ui);
 }
 
 #results .hud-standings {
@@ -1026,12 +1155,12 @@ body[data-screen='race'] .version {
   }
 
   .hud-lap {
-    font-size: 20px;
+    font-size: 23px;
   }
 
   .hud-standings td {
     padding: 1px 3px;
-    font-size: 11px;
+    font-size: 14px;
   }
 }
 
@@ -1047,23 +1176,100 @@ body[data-screen='race'] .version {
 }
 
 #hud .hud-timer {
-  padding: 3px 12px;
-  border-radius: 12px;
-  background: rgba(15, 20, 27, 0.92);
-  border: 1px solid #2a3642;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  padding: 4px 12px;
+  border-radius: var(--corner);
+  background: var(--navy);
+  color: #fff;
+  font-weight: 750;
 }
 
 #hud .hud-timer.is-warn {
-  border-color: #ff9f43;
-  color: #ffb870;
+  background: var(--amber);
+  color: var(--navy);
 }
 
 #hud .hud-force-skip {
   pointer-events: auto;
-  padding: 3px 10px;
-  font-size: 12px;
+}
+
+/* Setup, Skip turn and Fit, in the middle under the track */
+#hud .hud-actions {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+
+#hud .hud-actions button {
+  pointer-events: auto;
+}
+
+/* the results and the replay bar have the buttons that count there */
+body:has(#results:not([hidden])) .hud-actions,
+body:has(#replayBar:not([hidden])) .hud-actions {
+  visibility: hidden;
+}
+
+/* the menu: sound and the tools for a problem report, under the car card or in the phone's top bar */
+#hud .hud-menu {
+  position: relative;
+  align-self: flex-start;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.hud-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+
+.hud-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* three bars */
+.hud-menu summary::before {
+  content: '';
+  width: 16px;
+  height: 12px;
+  background: linear-gradient(
+    currentColor 2px,
+    transparent 2px 5px,
+    currentColor 5px 7px,
+    transparent 7px 10px,
+    currentColor 10px
+  );
+}
+
+.hud-menu-body {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  padding: 10px;
+  border-radius: var(--corner);
+  background: var(--navy);
+}
+
+#hud .hud-menu-body button {
+  text-align: left;
+}
+
+.hud-menu-keys {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+@media (pointer: coarse) {
+  .hud-menu-keys {
+    display: none;
+  }
 }
 
 .connection-banner {
@@ -1073,109 +1279,68 @@ body[data-screen='race'] .version {
   transform: translateX(-50%);
   z-index: 70;
   padding: 6px 16px;
-  border-radius: 0 0 12px 12px;
-  background: #5a3b00;
-  border: 1px solid #ff9f43;
-  border-top: 0;
-  color: #ffe2b8;
-  font-size: 14px;
+  border-radius: 0 0 var(--corner) var(--corner);
+  background: var(--amber);
+  color: var(--navy);
+  font-weight: 700;
 }
 
-.connection-banner[hidden] {
-  display: none;
-}
-
-/* ---- Strategy readouts, mute toggle and toasts ---- */
+/* ---- Strategy readouts and toasts ---- */
 .hud-stint {
   margin-top: 4px;
-  font-size: 11px;
-  color: #9fb0bf;
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--ink-soft);
 }
 
 .hud-pace {
   margin-top: 2px;
-  font-size: 11px;
-  color: #9fb0bf;
+  font-size: 14px;
+  color: var(--ink-soft);
 }
 
 .hud-pace.is-heavy {
-  color: #ffd166;
+  color: var(--amber);
 }
 
 .hud-tooltip-rate {
-  color: #9fb0bf;
+  color: var(--ink-soft);
 }
 
 .hud-advice {
   display: inline-block;
   margin-top: 4px;
-  padding: 1px 8px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: bold;
-  color: #0b0f14;
-  background: #ffb020;
+  font-size: 15px;
+  background: var(--amber);
 }
 
 .hud-advice.is-pit-now {
-  background: #ff4d4d;
+  background: var(--red);
   color: #fff;
-}
-
-.hud-advice[hidden],
-.hud-warning[hidden],
-.hud-toast[hidden] {
-  display: none;
 }
 
 .hud-warning {
   margin-top: 4px;
-  font-size: 11px;
-  font-weight: bold;
-  color: #ff4d4d;
+  font-weight: 800;
+  color: var(--coral);
 }
 
 .hud-tooltip-warn {
   margin-top: 2px;
-  font-size: 11px;
-  font-weight: bold;
-}
-
-#hud .hud-mute {
-  pointer-events: auto;
-  align-self: flex-start;
-  padding: 2px 8px;
-  font-size: 11px;
 }
 
 /* Frame-rate readout (src/ui/fps_meter.ts): out of the layout flow (it must not move the track it measures), bottom
-   left above the canvas debug buttons and the phone's turn banner. The button, in the right column or the phone
-   drawer, is for touch; desktop uses the P key. */
+   left above the phone's turn banner. The P key, or the button in the menu. */
 #hud .hud-fps {
   position: fixed;
   left: calc(14px + env(safe-area-inset-left));
   bottom: calc(46px + env(safe-area-inset-bottom));
   padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(11, 15, 20, 0.8);
-  color: #ffe066;
-  font-size: 10px;
+  border-radius: 3px;
+  background: var(--navy);
+  color: var(--amber);
+  font-size: 13px;
   white-space: nowrap;
   pointer-events: none;
-}
-
-#hud .hud-fps-toggle {
-  pointer-events: auto;
-  align-self: flex-start;
-  padding: 2px 8px;
-  font-size: 11px;
-}
-
-@media (pointer: fine) {
-  #hud .hud-fps-toggle {
-    display: none;
-  }
 }
 
 #hud .hud-toast {
@@ -1183,30 +1348,29 @@ body[data-screen='race'] .version {
   top: 88px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 10px 28px;
-  border-radius: 24px;
-  background: rgba(15, 20, 27, 0.94);
-  border: 2px solid #4cd964;
-  color: #eaffef;
-  font-size: 26px;
-  font-weight: bold;
+  padding: 10px 24px;
+  border-radius: var(--corner);
+  background: var(--navy);
+  color: #fff;
+  font: 400 30px/1.1 var(--font-sign);
   white-space: nowrap;
   animation: hud-toast-in 0.25s ease-out;
 }
 
-#hud .hud-toast.is-final {
-  border-color: #ffe066;
-  color: #ffe066;
-}
-
+#hud .hud-toast.is-final,
 #hud .hud-toast.is-slingshot {
-  border-color: #ffd166;
-  color: #ffd166;
+  background: var(--amber);
+  color: var(--navy);
 }
 
 #hud .hud-toast.is-draft {
-  border-color: #7fb4ff;
-  color: #cfe4ff;
+  background: var(--sky);
+  color: var(--navy);
+}
+
+/* not a race moment: a word from the page */
+#hud .hud-toast.is-info {
+  font: 700 18px/1.2 var(--font-ui);
 }
 
 @keyframes hud-toast-in {
@@ -1222,15 +1386,7 @@ body[data-screen='race'] .version {
   }
 }
 
-#hud .hud-hint {
-  white-space: normal;
-}
-
 /* ---- Sandbox panel (?sandbox), inside the right HUD column ---- */
-#hud .sandbox-panel[hidden] {
-  display: none;
-}
-
 #hud .sandbox-panel {
   pointer-events: auto;
   display: flex;
@@ -1264,16 +1420,17 @@ body[data-screen='race'] .version {
 .sandbox-panel input,
 .sandbox-panel select {
   width: 110px;
+  min-height: 26px;
+  padding: 0 6px;
 }
 
 .sandbox-panel textarea {
   width: 100%;
-  box-sizing: border-box;
 }
 
 .sandbox-hint {
-  font-size: 10px;
-  color: #8fb0cc;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 /* ---- Home page: hero, pitch, call to action ---- */
@@ -1302,15 +1459,14 @@ body[data-screen='home'] #screen-home {
 
 #screen-home .home-title {
   margin: 0;
-  font-size: 30px;
-  letter-spacing: 0.02em;
-  color: #e6eef6;
+  font: 400 46px/1 var(--font-sign);
 }
 
 #screen-home .home-tagline {
   margin: 6px 0 0;
-  font-size: 15px;
-  color: #8fb0cc;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
 }
 
 #screen-home .home-cta {
@@ -1319,22 +1475,21 @@ body[data-screen='home'] #screen-home {
 }
 
 #screen-home .home-race {
-  height: 56px;
-  font-size: 20px;
-  font-weight: bold;
-  letter-spacing: 0.04em;
+  height: 64px;
+  font-size: 28px;
+  font-weight: 850;
 }
 
 #screen-home .home-sub {
-  margin: -4px 0 4px;
-  font-size: 11px;
-  color: #6b7f92;
-  text-align: center;
+  margin: 0 0 2px;
+  color: var(--ink-soft);
 }
 
 #screen-home .home-name {
   flex-direction: row;
   align-items: center;
+  gap: 10px;
+  font-weight: 650;
 }
 
 #screen-home .home-name input {
@@ -1347,9 +1502,8 @@ body[data-screen='home'] #screen-home {
   width: 100%;
   height: auto;
   aspect-ratio: 1000 / 440;
-  background: #0d1319;
-  border: 1px solid #2a3642;
-  border-radius: 8px;
+  background: var(--navy);
+  border-radius: var(--corner);
 }
 
 #screen-home .home-lane {
@@ -1360,32 +1514,32 @@ body[data-screen='home'] #screen-home {
 }
 
 #screen-home .home-lane-1 {
-  stroke: #3aa0ff;
+  stroke: var(--lane-1);
 }
 
 #screen-home .home-lane-2 {
-  stroke: #66ff99;
+  stroke: var(--lane-2);
 }
 
 #screen-home .home-lane-3 {
-  stroke: #ffcc66;
+  stroke: var(--lane-3);
 }
 
 #screen-home .home-lane-pit {
-  stroke: #b87cff;
+  stroke: var(--lane-pit);
   stroke-width: 8;
   stroke-dasharray: 10 8;
 }
 
 #screen-home .home-box {
   fill: none;
-  stroke: #b87cff;
+  stroke: var(--lane-pit);
   stroke-width: 2;
   opacity: 0.7;
 }
 
 #screen-home .home-start {
-  stroke: #e6eef6;
+  stroke: var(--wall);
   stroke-width: 4;
   stroke-dasharray: 5 5;
 }
@@ -1398,7 +1552,6 @@ body[data-screen='home'] #screen-home {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-size: 13px;
 }
 
 #screen-home .home-pitch {
@@ -1413,28 +1566,24 @@ body[data-screen='home'] #screen-home {
 
 #screen-home .home-pitch svg {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   fill: none;
-  stroke: #3b86c4;
-  stroke-width: 1.6;
+  stroke: var(--navy);
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 #screen-home .home-pitch strong {
   display: block;
-  color: #e6eef6;
-}
-
-#screen-home .home-pitch span {
-  color: #9fb0bf;
+  font-size: 18px;
+  font-weight: 800;
 }
 
 #screen-home .home-steps {
   grid-area: steps;
   counter-reset: step;
-  color: #9fb0bf;
 }
 
 #screen-home .home-steps li {
@@ -1447,14 +1596,19 @@ body[data-screen='home'] #screen-home {
 #screen-home .home-steps li::before {
   content: counter(step);
   flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1px solid #3b86c4;
-  color: #e6eef6;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--navy);
+  color: var(--amber);
   text-align: center;
-  line-height: 22px;
-  font-size: 12px;
+  font: 400 16px/28px var(--font-sign);
+}
+
+@media (min-width: 721px) {
+  #screen-home .version {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1470,12 +1624,12 @@ body[data-screen='home'] #screen-home {
   }
 
   #screen-home .home-title {
-    font-size: 24px;
+    font-size: 38px;
   }
-}
 
-#screen-home #homeJoinBtn {
-  white-space: nowrap;
+  #screen-home .home-tagline {
+    font-size: 19px;
+  }
 }
 
 /* ---- Race screen on a phone ----
@@ -1489,16 +1643,16 @@ body[data-screen='home'] #screen-home {
 
 @media (max-height: 500px) {
   #hud {
-    font-size: 11px;
+    font-size: 14px;
   }
 
   #hud .hud-left {
     top: calc(4px + env(safe-area-inset-top));
     left: calc(6px + env(safe-area-inset-left));
-    right: calc(96px + env(safe-area-inset-right));
+    right: calc(108px + env(safe-area-inset-right));
     width: auto;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-start;
     --hud-dock: top;
   }
 
@@ -1508,21 +1662,24 @@ body[data-screen='home'] #screen-home {
     align-items: center;
     column-gap: 10px;
     row-gap: 2px;
+    box-sizing: border-box;
+    min-height: 34px;
     padding: 4px 8px;
   }
 
   #hud .hud-card-head .hud-name {
     flex: none;
+    font-size: 15px;
   }
 
   #hud .hud-lap {
     margin: 0;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   #hud .hud-pos {
     margin: 0;
-    font-size: 12px;
+    font-size: 15px;
   }
 
   #hud .hud-meter {
@@ -1537,32 +1694,60 @@ body[data-screen='home'] #screen-home {
   #hud .hud-pips,
   #hud .hud-stint,
   #hud .hud-pace,
-  #hud .hud-hint,
   #hud .hud-lap-hint {
     display: none;
   }
 
-  #hud .hud-mute {
-    flex: none;
-    padding: 4px 8px;
+  /* 34 px to look at, 44 px to touch: the bar stays low, so the track stays large */
+  #hud .hud-menu summary,
+  #hud .hud-drawer-toggle,
+  #hud .hud-actions button,
+  #hud .hud-force-skip {
+    position: relative;
   }
 
-  /* bottom corners: the canvas Skip button sits bottom centre */
+  #hud .hud-menu summary::after,
+  #hud .hud-drawer-toggle::after,
+  #hud .hud-actions button::after,
+  #hud .hud-force-skip::after {
+    content: '';
+    position: absolute;
+    inset: -7px -4px;
+  }
+
+  /* only the three bars: the word (still there for a screen reader) would push the car card onto a second line */
+  #hud .hud-menu summary {
+    padding: 0 10px;
+    font-size: 0;
+  }
+
+  /* beside the menu button, so it has the height of the screen */
+  #hud .hud-menu-body {
+    right: 0;
+    left: auto;
+    grid-template-columns: auto auto;
+  }
+
+  /* bottom corners: Skip sits bottom centre */
   #hud .hud-banner {
     top: auto;
-    bottom: calc(4px + env(safe-area-inset-bottom));
+    bottom: calc(5px + env(safe-area-inset-bottom));
     left: calc(6px + env(safe-area-inset-left));
     transform: none;
-    padding: 3px 12px;
-    font-size: 12px;
+    padding: 4px 10px;
+    font-size: 15px;
   }
 
   #hud .hud-turnbar {
     top: auto;
-    bottom: calc(4px + env(safe-area-inset-bottom));
+    bottom: calc(5px + env(safe-area-inset-bottom));
     left: auto;
     right: calc(6px + env(safe-area-inset-right));
     transform: none;
+  }
+
+  #hud .hud-actions {
+    bottom: calc(5px + env(safe-area-inset-bottom));
   }
 
   #hud .hud-drawer-toggle {
@@ -1571,14 +1756,17 @@ body[data-screen='home'] #screen-home {
     top: calc(4px + env(safe-area-inset-top));
     right: calc(6px + env(safe-area-inset-right));
     pointer-events: auto;
-    padding: 6px 10px;
+  }
+
+  #hud .hud-drawer-toggle.is-following {
+    box-shadow: 0 0 0 3px var(--sky);
   }
 
   #hud .hud-right {
     display: none;
-    top: calc(40px + env(safe-area-inset-top));
+    top: calc(44px + env(safe-area-inset-top));
     right: calc(6px + env(safe-area-inset-right));
-    max-height: calc(100% - 48px);
+    max-height: calc(100% - 52px);
     overflow-y: auto;
     pointer-events: auto;
     --hud-dock: none;
@@ -1586,6 +1774,21 @@ body[data-screen='home'] #screen-home {
 
   #hud.is-drawer-open .hud-right {
     display: flex;
+  }
+
+  /* the results take the whole screen: nothing of the bar on top of them but the menu */
+  body:has(#results:not([hidden])) #hud :is(.hud-card, .hud-banner, .hud-drawer-toggle) {
+    visibility: hidden;
+  }
+
+  #results .card {
+    margin: 0 auto;
+    padding: 6px 16px;
+    gap: 6px;
+  }
+
+  #results .card :is(h1, p) {
+    margin: 0;
   }
 }
 
@@ -1600,9 +1803,9 @@ body[data-screen='home'] #screen-home {
     justify-content: center;
     padding: 24px;
     text-align: center;
-    font-size: 18px;
-    color: #e6eef6;
-    background: rgba(11, 15, 20, 0.96);
+    font-size: 26px;
+    font-weight: 800;
+    background: var(--sky);
     pointer-events: auto;
     z-index: 10;
   }
@@ -1620,13 +1823,7 @@ body[data-screen='home'] #screen-home {
   overflow-y: auto;
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  background: rgba(0, 0, 0, 0.5);
-}
-
-/* a class that sets `display` (the rows) would otherwise beat the `hidden` attribute */
-.setup-panel[hidden],
-.setup-card [hidden] {
-  display: none;
+  background: rgb(20 33 61 / 55%);
 }
 
 .setup-card {
@@ -1634,11 +1831,9 @@ body[data-screen='home'] #screen-home {
   width: min(460px, 100%);
   margin: auto;
   padding: 12px 16px;
-  background: #0f141b;
-  border: 1px solid #2a3642;
-  border-radius: 10px;
-  color: #c7d1db;
-  font-size: 14px;
+  background: var(--wall);
+  border-top: 8px solid var(--red);
+  border-radius: 0 0 var(--corner) var(--corner);
 }
 
 .setup-head {
@@ -1648,21 +1843,30 @@ body[data-screen='home'] #screen-home {
   gap: 8px;
 }
 
-.setup-head .is-warn {
-  color: #ffb870;
+.setup-head .turn-timer-copy {
+  padding: 2px 10px;
+  border-radius: 3px;
+  background: var(--navy);
+  color: #fff;
+  font-weight: 750;
+}
+
+.setup-head .turn-timer-copy.is-warn {
+  background: var(--amber);
+  color: var(--navy);
 }
 
 .setup-card h2 {
   margin: 0 0 4px;
-  font-size: 18px;
-  color: #e6edf3;
+  font-size: 23px;
+  font-weight: 850;
 }
 
 .setup-body,
 .setup-note {
   margin: 0 0 8px;
-  color: #9fb0bf;
-  font-size: 12px;
+  color: var(--ink-soft);
+  font-size: 15px;
 }
 
 .setup-row {
@@ -1673,14 +1877,13 @@ body[data-screen='home'] #screen-home {
 }
 
 .setup-row > span:first-child {
-  flex: 0 0 9em;
-  color: #9fb0bf;
+  flex: 0 0 5.5em;
+  font-weight: 700;
 }
 
 .setup-row > b {
   flex: 1;
-  color: #e6edf3;
-  font-weight: normal;
+  font-weight: 500;
 }
 
 .setup-compounds {
@@ -1696,38 +1899,35 @@ body[data-screen='home'] #screen-home {
 
 .setup-card button {
   min-width: 44px;
-  min-height: 44px;
   padding: 0 12px;
-  border: 0;
-  border-radius: 4px;
-  background: #c7d1db;
-  color: #0b0f14;
-  font: inherit;
-  cursor: pointer;
-}
-
-.setup-card button:hover {
-  background: #e6edf3;
 }
 
 .setup-card button.is-chosen {
-  background: #ffe066;
+  background: var(--navy);
+  color: #fff;
 }
 
 .setup-stints {
   margin: 8px 0;
-  color: #9fb0bf;
+  font-size: 15px;
 }
 
-/* A line too long for the card wraps, under the numbers and not under the compound's name. */
+/* the compound's name, then its numbers; the chosen one has a mark and a plate */
 .setup-stints > div {
-  padding-left: 9ch;
-  text-indent: -9ch;
-  white-space: pre-wrap;
+  display: grid;
+  grid-template-columns: 5.2em 1fr;
+  padding: 2px 6px;
+  border-radius: 3px;
 }
 
-.setup-stints .is-chosen {
-  color: #ffe066;
+.setup-stints > div > b {
+  white-space: pre;
+  font-weight: 700;
+}
+
+.setup-stints > .is-chosen {
+  background: var(--navy);
+  color: #fff;
 }
 
 /* sticks to the bottom of the screen while the card scrolls, so Confirm and Cancel are always in reach */
@@ -1737,8 +1937,8 @@ body[data-screen='home'] #screen-home {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 0;
-  background: #0f141b;
+  padding: 6px 0;
+  background: var(--wall);
 }
 
 /* Wide screens (a phone in landscape): the controls on the left, the stint estimates on the right, so it scrolls less. */
@@ -1747,7 +1947,7 @@ body[data-screen='home'] #screen-home {
     display: grid;
     grid-template-columns: 1fr auto;
     column-gap: 20px;
-    width: min(800px, 100%);
+    width: min(760px, 100%);
   }
 
   .setup-head,
@@ -1765,12 +1965,13 @@ body[data-screen='home'] #screen-home {
 /* A phone in landscape: start under the HUD's top bar, so the car's tire, fuel and lap stay readable. */
 @media (max-height: 500px) {
   .setup-panel {
-    padding-top: calc(36px + env(safe-area-inset-top));
+    padding-top: calc(42px + env(safe-area-inset-top));
   }
 
   .setup-card {
     padding: 2px 12px;
-    font-size: 13px;
+    border-top-width: 5px;
+    font-size: 15px;
   }
 
   .setup-body {
@@ -1779,7 +1980,7 @@ body[data-screen='home'] #screen-home {
 
   .setup-card h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .setup-row {
@@ -1788,107 +1989,107 @@ body[data-screen='home'] #screen-home {
   }
 
   .setup-actions {
-    padding: 0;
-  }
-
-  .setup-row > span:first-child {
-    flex-basis: 6.5em;
+    padding: 0 0 5px;
   }
 
   .setup-note {
     margin-bottom: 2px;
+    font-size: 14px;
   }
 }
 
-/* Race recap (src/ui/recap_page.ts, #169) */
+/* Race recap (src/ui/recap_page.ts, #169), and the history and championship pages */
 .recap {
+  box-sizing: border-box;
   max-width: 980px;
   margin: 0 auto;
-  /* the status and version lines sit over the bottom of the screen */
-  padding-bottom: 36px;
+  padding: 14px 20px 20px;
+  background: var(--wall);
+  border-top: 8px solid var(--red);
+  border-radius: 0 0 var(--corner) var(--corner);
 }
 
 .recap-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 14px;
+  margin-bottom: 10px;
 }
 
 .recap-head h1 {
   margin: 0;
-  font-size: 18px;
-  color: #e6edf3;
 }
 
 .recap h2 {
-  margin: 16px 0 6px;
-  font-size: 15px;
-  color: #e6edf3;
+  margin: 18px 0 6px;
+  font-size: 20px;
+  font-weight: 800;
 }
 
-.recap button {
-  min-height: 36px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 4px;
-  background: #c7d1db;
-  color: #0b0f14;
-  font: inherit;
-  cursor: pointer;
-}
-
-.recap button:disabled {
-  opacity: 0.4;
-  cursor: default;
+/* a wide table scrolls by itself: the page behind it stays put */
+.recap-body {
+  overflow-x: auto;
 }
 
 .recap-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
 }
 
 .recap-table th,
 .recap-table td {
-  padding: 5px 8px;
+  padding: 7px 8px;
   text-align: left;
-  border-bottom: 1px solid #2a3642;
+  border-bottom: 1px solid var(--fog);
 }
 
 .recap-table th {
-  color: #9fb0bf;
-  font-weight: normal;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .recap-click {
   cursor: pointer;
 }
 
-.recap-click:hover,
+.recap-click:hover {
+  background: #fff;
+}
+
+.recap-table small {
+  font-size: 13px;
+}
+
 .recap-table .is-current {
-  background: rgba(255, 224, 102, 0.12);
+  background: #cde8f6;
+  font-weight: 750;
 }
 
 .recap-hint {
   margin: 8px 0;
-  color: #9fb0bf;
-  font-size: 12px;
+  color: var(--ink-soft);
 }
 
 .recap-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
-  margin: 8px 0;
+  margin: 10px 0;
+  /* room for the red button's lower edge in the scrolling body */
+  padding-bottom: 4px;
 }
 
 .recap-detail {
   margin: 8px 0 12px;
-  padding: 8px 10px;
-  background: #0f141b;
-  border: 1px solid #2a3642;
-  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border-left: 6px solid var(--sky);
+}
+
+.recap-detail b {
+  font-weight: 800;
 }
 
 .home-races ul {
@@ -1899,9 +2100,11 @@ body[data-screen='home'] #screen-home {
 
 .home-races button {
   width: 100%;
-  min-height: 36px;
   margin: 3px 0;
+  padding: 6px 12px;
   text-align: left;
+  font-weight: 600;
+  white-space: normal;
 }
 
 /* Board replay controls (#169): a bar over the bottom of the board, under the HUD panels' own dock. */
@@ -1915,33 +2118,19 @@ body[data-screen='home'] #screen-home {
   align-items: center;
   gap: 8px;
   max-width: calc(100% - 16px);
+  box-sizing: border-box;
   padding: 6px 10px;
-  background: rgba(15, 20, 27, 0.94);
-  border: 1px solid #2a3642;
-  border-radius: 8px;
-  color: #c7d1db;
-  font-size: 13px;
-}
-
-.replay-bar[hidden] {
-  display: none;
+  background: var(--navy);
+  border-radius: var(--corner);
 }
 
 .replay-bar button {
   min-width: 44px;
-  min-height: 36px;
   padding: 0 12px;
-  border: 0;
-  border-radius: 4px;
-  background: #c7d1db;
-  color: #0b0f14;
-  font: inherit;
-  cursor: pointer;
 }
 
-.replay-bar button:disabled {
-  opacity: 0.4;
-  cursor: default;
+.replay-bar #replayCount {
+  white-space: nowrap;
 }
 
 .replay-bar #replayText {
@@ -1960,11 +2149,37 @@ body[data-screen='home'] #screen-home {
 .field.check span {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: #c7d1db;
-  font-size: 13px;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
 }
 
 .field.check small {
-  max-width: 28em;
+  max-width: 34em;
+  font-size: 15px;
+}
+
+/* A finger: 44 px to touch, for what is smaller with a mouse. */
+@media (pointer: coarse) {
+  #hud .hud-select-actions button,
+  #hud .hud-menu-body button,
+  #hud .hud-follow-clear,
+  .chat .chat-mute,
+  .chat .chat-unmute,
+  .chat .chat-send,
+  .field.check span {
+    min-height: 44px;
+  }
+
+  .chat .chat-mute,
+  .chat .chat-unmute {
+    min-width: 44px;
+  }
+
+  .hud-feed summary,
+  .hud-chat summary {
+    margin: -8px 0;
+    padding: 12px 0;
+  }
 }

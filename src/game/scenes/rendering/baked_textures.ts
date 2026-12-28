@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { renderScale } from '../../hidpi';
 import { must } from '../../must';
+import { paint, PALETTE } from '../../palette';
+import { SIGN_FONT } from '../../ui_font';
 
 // Canvas renderer on purpose (AGENTS.md): what repeats is drawn once into a canvas texture and shown as an Image, with
 // plain 2D canvas calls (no WebGL-only feature). Baked at `renderScale()` times 2: the player can pinch to 3x, and a
@@ -67,17 +69,30 @@ export function targetLayers(t: TargetRing): RingLayer[] {
   const layers: RingLayer[] = [
     { radius: 10, width: 2, color: t.color, alpha: 0.95, fillAlpha: 0.4 }
   ];
-  if (t.squeeze) layers.push({ radius: 13, width: 3, color: 0xffb020, alpha: 1, dashes: 10 });
+  if (t.squeeze) {
+    layers.push({ radius: 13, width: 3, color: paint('amber'), alpha: 1, dashes: 10 });
+  }
   // dashed like the squeeze ring but blue and thinner, and round it when a push ends tucked in behind the next car
   if (t.tuck) {
-    layers.push({ radius: t.squeeze ? 16 : 13, width: 2, color: 0x7fb4ff, alpha: 1, dashes: 8 });
+    layers.push({
+      radius: t.squeeze ? 16 : 13,
+      width: 2,
+      color: paint('sky'),
+      alpha: 1,
+      dashes: 8
+    });
   }
   if (t.slingshot) {
-    layers.push({ radius: 13, width: 2, color: 0xffd166, alpha: 1 });
-    if (t.slingshotOnly) layers.push({ radius: 16, width: 2, color: 0xffd166, alpha: 1 });
+    layers.push({ radius: 13, width: 2, color: paint('amber'), alpha: 1 });
+    if (t.slingshotOnly) layers.push({ radius: 16, width: 2, color: paint('amber'), alpha: 1 });
   }
   if (t.risk !== 'none') {
-    layers.push({ radius: 14, width: t.risk === 'empty' ? 4 : 2, color: 0xff4d4d, alpha: 1 });
+    layers.push({
+      radius: 14,
+      width: t.risk === 'empty' ? 4 : 2,
+      color: paint('coral'),
+      alpha: 1
+    });
   }
   return layers;
 }
@@ -128,25 +143,25 @@ export function carBodyTexture(
   });
 }
 
-const BADGE = 12;
+/** Width of a number badge in world units; a car is 15 wide. */
+export const BADGE = 15;
 
 /** The dark disc with the car number, which stays upright while the body turns. Centred on the car. */
 export function badgeTexture(scene: Phaser.Scene, carId: number): string {
   return bake(scene, `badge:${carId}`, BADGE, BADGE, (ctx) => {
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = css(0x0b0f14);
+    ctx.fillStyle = PALETTE.navy;
     ctx.beginPath();
-    ctx.arc(BADGE / 2, BADGE / 2, 5.5, 0, Math.PI * 2);
+    ctx.arc(BADGE / 2, BADGE / 2, 7, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 1;
     ctx.fillStyle = '#ffffff';
     const text = String(carId);
-    // Two digits (cars 10 and 11) are wider than the disc at 9px: a smaller font, and a width cap so the digits stay
-    // inside whatever monospace font the device has (fillText squeezes the text to fit).
-    ctx.font = text.length > 1 ? '8px monospace' : '9px monospace';
+    // Two digits (cars 10 and 11) are wider than the disc at 11px: a smaller font, and a width cap so the digits stay
+    // inside whatever font the device has (fillText squeezes the text to fit).
+    ctx.font = `${text.length > 1 ? 9 : 11}px ${SIGN_FONT}`;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, BADGE / 2, BADGE / 2, text.length > 1 ? 8.2 : undefined);
+    // centred on the digit itself: a font's "middle" is that of its lowercase
+    const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(text);
+    ctx.fillText(text, BADGE / 2, BADGE / 2 + (up - down) / 2, text.length > 1 ? 11.5 : undefined);
   });
 }
 

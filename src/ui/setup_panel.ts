@@ -59,7 +59,7 @@ const TEMPLATE = `
     ${COMPOUNDS.map((c) => `<div data-testid="setup-stint-${c}"></div>`).join('')}
   </div>
   <div class="setup-actions">
-    <button type="button" data-testid="setup-confirm">Confirm</button>
+    <button type="button" class="primary" data-testid="setup-confirm">Confirm</button>
     <button type="button" data-testid="setup-suggest">Suggested</button>
     <button type="button" data-testid="setup-cancel">Cancel</button>
   </div>
@@ -162,7 +162,9 @@ export class SetupPanel {
     const { setup, options } = this;
     if (!setup || !options) return;
     for (const c of COMPOUNDS) {
-      this.q(`setup-compound-${c}`).classList.toggle('is-chosen', setup.compound === c);
+      const button = this.q(`setup-compound-${c}`);
+      button.classList.toggle('is-chosen', setup.compound === c);
+      button.setAttribute('aria-pressed', String(setup.compound === c));
     }
     // The cycle budget is what the wing and the compound buy in pace; the wear shows in the stint lines below.
     this.q('setup-wing').textContent = `${setup.wing} (pace ${options.pace(setup)})`;
@@ -171,7 +173,9 @@ export class SetupPanel {
     const stints = options.stints(setup);
     for (const c of COMPOUNDS) {
       const line = this.q(`setup-stint-${c}`);
-      line.textContent = `${setup.compound === c ? '>' : ' '} ${c.padEnd(6)} ${formatStint(stints[c])}`;
+      const name = document.createElement('b');
+      name.textContent = `${setup.compound === c ? '>' : ' '} ${c} `;
+      line.replaceChildren(name, formatStint(stints[c]));
       line.classList.toggle('is-chosen', setup.compound === c);
     }
   }

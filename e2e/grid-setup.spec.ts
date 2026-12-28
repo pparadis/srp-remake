@@ -1,17 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { collectErrors, playMyTurn, quickRace, waitForRace } from './support/game';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-// Needs a real browser: the Setup button is a canvas object, pressed with the real mouse; the menu it opens is DOM
-// (#159), so it is clicked by test id.
+// Needs a real browser: a journey through the scene, its menu and the HUD in one race.
 type SetupButton = 'wing-minus' | 'fuel-minus' | 'compound-soft' | 'suggest' | 'confirm';
-
-async function pressSetup(page: Page) {
-  const pos = await page.evaluate(() => window.__srp!.uiButtonPos('setup'));
-  expect(pos, 'the Setup button is on screen').not.toBeNull();
-  await page.mouse.click(pos!.x, pos!.y);
-}
 
 // The panel opens by itself on the first turn, with the three compounds and a fuel load (#148).
 test('the grid setup opens by itself, picks a compound and a fuel load, and is not forced again', async ({
@@ -20,7 +13,7 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   const errors = collectErrors(page);
   await quickRace(page, { bots: 2, laps: 3, keepGridSetup: true });
   const press = async (name: 'setup' | SetupButton) => {
-    if (name === 'setup') await pressSetup(page);
+    if (name === 'setup') await page.getByTestId('hud-setup').click();
     else await page.getByTestId(`setup-${name}`).click();
   };
   const panel = page.getByTestId('setup-panel');
@@ -61,7 +54,7 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
   await expect(panel).toBeHidden();
 
   await playMyTurn(page);
-  await expect.poll(() => page.evaluate(() => window.__srp!.uiButtonPos('setup'))).toBeNull();
+  await expect(page.getByTestId('hud-setup')).toBeHidden();
   expect(errors).toEqual([]);
 });
 

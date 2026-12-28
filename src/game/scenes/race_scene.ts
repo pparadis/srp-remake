@@ -1,8 +1,8 @@
 import { renderScale, textResolution } from '../hidpi';
-import { UI_FONT } from '../ui_font';
+import { SIGN_FONT, UI_FONT } from '../ui_font';
+import { paint, PALETTE } from '../palette';
 import { FrameGovernor, isFrameLimit } from '../frame_governor';
 import { must } from '../must';
-import { pinToScreen } from './ui/pin_to_screen';
 import Phaser from 'phaser';
 import type { TrackData, TrackCell } from '../types/track';
 import type { BotLevel, Car } from '../types/car';
@@ -35,11 +35,9 @@ import { positionAsTest, type CarEdit } from '../race/sandbox';
 import type { SandboxCommand } from '../../ui/sandbox_panel';
 import { validateTrack } from '../../validation/track_validation';
 import { SetupPanel, type SetupPanelOptions } from '../../ui/setup_panel';
-import { DebugButtons } from './ui/debug_buttons';
-import { makeButton } from './ui/make_button';
 import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
 import { TargetMarkers, type TargetMarker } from './ui/target_markers';
-import { badgeTexture, carBodyTexture } from './rendering/baked_textures';
+import { BADGE, badgeTexture, carBodyTexture } from './rendering/baked_textures';
 import { trackBakeScale } from './rendering/track_bake';
 import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
 import { drawTrack as drawTrackGraphics, laneColor } from './rendering/track_renderer';
@@ -77,8 +75,6 @@ declare global {
     __srp?: {
       state: () => ReturnType<typeof buildGameDebugSnapshot>;
       cellScreenPos: (cellId: string) => { x: number; y: number } | null;
-      /** Centre of the canvas Setup button (page coordinates). Null when hidden. */
-      uiButtonPos: (name: 'setup') => { x: number; y: number } | null;
       /** Where a car token is drawn right now (page coordinates), mid-tween included. */
       tokenScreenPos: (carId: number) => { x: number; y: number } | null;
       /** The rotation of a car's body in radians (Phaser's: 0 = pointing up), mid-drag and mid-glide included. */
@@ -123,10 +119,6 @@ declare global {
 type CellMap = Map<string, TrackCell>;
 
 export class RaceScene extends Phaser.Scene {
-  private static readonly UI = {
-    padding: 10,
-    bottomButtonYPad: 10
-  };
   private static readonly HUD = {
     hoverMaxDist: 18,
     // tap to move: a fingertip's reach in world units (cells are 24 apart; the nearest target in reach wins)
@@ -157,9 +149,6 @@ export class RaceScene extends Phaser.Scene {
   /** The server's turn counter, from its last state (0 solo). The session's own index is the place in the round. */
   private serverTurn = 0;
   private setupPanel!: SetupPanel;
-  private skipButton!: Phaser.GameObjects.Text;
-  private setupButton!: Phaser.GameObjects.Text;
-  private debugButtons!: DebugButtons;
   private showCarsAndMoves = true;
   private confetti: Confetti | null = null;
   // Set by the e2e hook: no celebration may run over a screenshot.
@@ -172,7 +161,8 @@ export class RaceScene extends Phaser.Scene {
   private fit: Fit | null = null;
   private userView: UserView = FITTED;
   private viewTween: Phaser.Tweens.Tween | null = null;
-  private fitButton!: Phaser.GameObjects.Text;
+  /** The HUD was last told that the player has zoomed in (its Fit button shows). */
+  private fitShown = false;
   // The preview of the move the player is about to make, and the last move of each car (docs/strategy-and-feel.md).
   private gPreview!: Phaser.GameObjects.Graphics;
   private gTow!: Phaser.GameObjects.Graphics;
@@ -211,15 +201,40 @@ export class RaceScene extends Phaser.Scene {
   };
   private readonly onHudCommand = (event: Event) => {
     const command = (event as CustomEvent<HudCommand>).detail;
-    if (command?.type === 'confirm-move') this.confirmSelectedTarget();
-    else if (command?.type === 'cancel-move') {
-      this.session.clearSelection();
-      this.drawTargets();
-      this.emitHud();
-    } else if (command?.type === 'follow-car') {
-      this.session.followCar(command.carId);
-      this.drawFollowedCar();
-      this.emitHud();
+    switch (command.type) {
+      case 'confirm-move':
+        this.confirmSelectedTarget();
+        break;
+      case 'cancel-move':
+        this.session.clearSelection();
+        this.drawTargets();
+        this.emitHud();
+        break;
+      case 'follow-car':
+        this.session.followCar(command.carId);
+        this.drawFollowedCar();
+        this.emitHud();
+        break;
+      case 'skip':
+        this.skipTurn();
+        break;
+      case 'setup':
+        this.openGridSetup();
+        break;
+      case 'fit':
+        this.resetView();
+        break;
+      case 'copy-debug':
+        void this.copyDebug(this.session.debugSnapshot(), 'debug');
+        break;
+      case 'copy-bot-debug':
+        void this.copyDebug(this.session.botDecisionSnapshot(), 'bot debug');
+        break;
+      case 'copy-bot-debug-short':
+        void this.copyDebug(this.session.botDecisionSnapshot(true), 'bot debug (short)');
+        break;
+      default:
+        command satisfies never;
     }
   };
   private readonly onSandboxCommand = (event: Event) =>
@@ -292,28 +307,19 @@ export class RaceScene extends Phaser.Scene {
     this.gTow = this.add.graphics().setDepth(3); // under the target rings, the preview and the cars
     this.drawTrack();
     this.centerTrack();
-    this.setUIFixed();
-    this.scale.on('resize', () => {
-      this.layoutUI();
-      this.centerTrack();
-    });
+    this.scale.on('resize', () => this.centerTrack());
     // the position first: the tokens are made where the cars are (nothing moves them before the first turn)
     this.loadStartPosition();
     this.spawnCarTokens();
     this.initTurn();
     this.recomputeTargets();
     this.drawTargets();
-    this.layoutUI();
     this.createSetupPanel();
-    this.createSkipButton();
-    this.createSetupButton();
-    this.createFitButton();
-    this.createDebugButtons();
+    this.queueGridSetupOffer();
     this.emitHud();
     this.centerTrack(); // the HUD has its content now: fit the track to the space it really leaves
     this.applyCarsAndMovesVisibility();
     this.updateExternalToggleLabel();
-    this.setUIFixed();
     this.reactToRace(); // seeds the feel memory: nothing fires for the state we start in
     // game.destroy() emits DESTROY, not SHUTDOWN: without both, a dead scene keeps
     // reacting to lobby events (the next online race would hit its destroyed sprites).
@@ -445,7 +451,7 @@ export class RaceScene extends Phaser.Scene {
         view: () => ({
           userZoom: this.userView.zoom,
           zoom: this.cameras.main.zoom,
-          fitVisible: this.fitButton?.visible ?? false
+          fitVisible: this.zoomedIn()
         }),
         overlays: () => ({
           preview: this.previewShown,
@@ -465,7 +471,6 @@ export class RaceScene extends Phaser.Scene {
           for (const carId of [...this.glides.keys()]) this.finishGlide(carId);
         },
         cellScreenPos: (cellId) => this.cellScreenPos(cellId),
-        uiButtonPos: () => this.uiButtonScreenPos(),
         pointerProbe: () => {
           const pointer = this.input.activePointer;
           const hits = this.input.hitTestPointer(pointer);
@@ -547,7 +552,7 @@ export class RaceScene extends Phaser.Scene {
       this.clearCarVisuals();
       this.spawnCarTokens();
       this.updateActiveCarVisuals();
-      this.updateSkipButtonState();
+      this.queueGridSetupOffer();
       this.drawTargets();
       this.emitHud();
     }
@@ -565,8 +570,8 @@ export class RaceScene extends Phaser.Scene {
     const cell = this.cellMap.get(car.cellId);
     if (!cell) return;
     const halo = this.add.ellipse(cell.pos.x, cell.pos.y, 40, 26);
-    halo.setStrokeStyle(3, 0xfff27a, 0.95);
-    halo.setFillStyle(0xfff27a, 0.08);
+    halo.setStrokeStyle(3, paint('sky'), 0.95);
+    halo.setFillStyle(paint('sky'), 0.08);
     halo.setVisible(false);
     halo.setDepth(60);
     this.activeHalos.set(car.carId, halo);
@@ -577,7 +582,7 @@ export class RaceScene extends Phaser.Scene {
       .image(0, 0, carBodyTexture(this, spriteKey, 15, 28))
       .setDisplaySize(15, 28);
     body.setRotation(spriteRotation(cell, this.cellMap));
-    const badge = this.add.image(0, 0, badgeTexture(this, car.carId)).setDisplaySize(12, 12);
+    const badge = this.add.image(0, 0, badgeTexture(this, car.carId)).setDisplaySize(BADGE, BADGE);
 
     const token = this.add.container(cell.pos.x, cell.pos.y, [body, badge]);
     token.setDepth(50);
@@ -622,7 +627,7 @@ export class RaceScene extends Phaser.Scene {
     this.recomputeTargets();
     this.updateActiveCarVisuals();
     this.drawTargets();
-    this.updateSkipButtonState();
+    this.queueGridSetupOffer();
     this.emitHud();
     this.reactToRace();
   }
@@ -633,7 +638,7 @@ export class RaceScene extends Phaser.Scene {
     this.updateActiveCarVisuals();
     this.recomputeTargets();
     this.drawTargets();
-    this.updateSkipButtonState();
+    this.queueGridSetupOffer();
     this.emitHud();
     this.reactToRace();
     this.maybeFollowMyCar();
@@ -870,7 +875,7 @@ export class RaceScene extends Phaser.Scene {
       const end = this.posOf(must(move.path.at(-1), 'last cell of a move'));
       g.fillStyle(color, 0.9);
       g.fillCircle(end.x, end.y, 3.5);
-      g.lineStyle(move.pit ? 2 : 1, move.pit ? 0xffe066 : 0x0b0f14, 0.9);
+      g.lineStyle(move.pit ? 2 : 1, paint(move.pit ? 'amber' : 'navy'), 0.9);
       g.strokeCircle(end.x, end.y, move.pit ? 6 : 3.5);
     }
     const at = this.posOf(car.cellId);
@@ -951,7 +956,7 @@ export class RaceScene extends Phaser.Scene {
       this.syncTokens();
       this.updateActiveCarVisuals();
     }
-    this.updateSkipButtonState();
+    this.queueGridSetupOffer();
   }
 
   private drawTargets() {
@@ -971,7 +976,7 @@ export class RaceScene extends Phaser.Scene {
         x: cell.pos.x,
         y: cell.pos.y,
         ring: {
-          color: info.isPitTrigger ? 0xffe066 : laneColor(cell.laneIndex),
+          color: info.isPitTrigger ? paint('amber') : laneColor(cell.laneIndex),
           squeeze: Boolean(info.squeezePassed),
           slingshot: Boolean(info.slingshot),
           slingshotOnly: Boolean(info.slingshotOnly),
@@ -1008,7 +1013,7 @@ export class RaceScene extends Phaser.Scene {
       }
       if (points.length < 2) continue;
       const heading = headingOf(start, this.cellMap);
-      this.gTow.lineStyle(2, link.ready ? 0xffd166 : 0x7fb4ff, 0.6);
+      this.gTow.lineStyle(2, paint(link.ready ? 'amber' : 'sky'), 0.6);
       for (const offset of [-4, 0, 4]) {
         const line = points.map((p) => ({
           x: p.x - heading.y * offset,
@@ -1030,16 +1035,10 @@ export class RaceScene extends Phaser.Scene {
     const target = this.cellMap.get(preview.cellId);
     if (!target) return;
     this.previewShown = preview;
-    const color =
-      preview.kind === 'pit'
-        ? 0xffe066
-        : preview.kind === 'slingshot'
-          ? 0xffd166
-          : preview.kind === 'squeeze'
-            ? 0xffb020
-            : laneColor(target.laneIndex);
+    // amber: not an ordinary move (a stop, a slingshot, a push)
+    const color = preview.kind === 'move' ? laneColor(target.laneIndex) : paint('amber');
     const path = roadPath(preview.cells.map((id) => this.posOf(id)));
-    this.gPreview.lineStyle(7, 0x0b0f14, 0.35); // a dark edge, so it reads on the asphalt and on the kerbs
+    this.gPreview.lineStyle(7, paint('navy'), 0.35); // a dark edge, so it reads on the asphalt and on the kerbs
     path.draw(this.gPreview, 64);
     this.gPreview.lineStyle(4, color, 0.9);
     path.draw(this.gPreview, 64);
@@ -1155,14 +1154,6 @@ export class RaceScene extends Phaser.Scene {
     this.emitHud();
   }
 
-  private setUIFixed() {
-    const fixed = [this.skipButton, this.setupButton, this.fitButton].filter(Boolean);
-    // zoomed in, a car can pass under the buttons: they stay on top of the board
-    for (const button of [this.skipButton, this.setupButton, this.fitButton]) button?.setDepth(80);
-    for (const obj of fixed) pinToScreen(obj);
-    if (this.debugButtons) this.debugButtons.setFixed();
-  }
-
   // Fit the track between the DOM HUD panels (columns on a desktop, a top bar on a phone) and above the bottom buttons;
   // the player's zoom and pan (pinch, drag on the empty board, wheel) sit on top of that fit (camera_view.ts).
   private centerTrack() {
@@ -1184,8 +1175,7 @@ export class RaceScene extends Phaser.Scene {
     const gl = css.left * s;
     const gr = css.right * s;
     const top = css.top * s;
-    // Room for the Skip button (and, on a desktop, the debug buttons) under the track: on a phone Skip is 29 px tall,
-    // 10 px up.
+    // Room for the Skip button under the track (`.hud-actions` in style.css: 34 px tall, 5 px up on a phone, else 8).
     const bottom = (isCompactHud() ? 44 : 50) * s;
     const zoom = Phaser.Math.Clamp(
       Math.min((w - gl - gr) / (maxX - minX), (h - top - bottom) / (maxY - minY)),
@@ -1209,7 +1199,7 @@ export class RaceScene extends Phaser.Scene {
     this.applyView();
   }
 
-  // The camera for the fit and the player's view; also lays the fixed UI out again (it counter-scales by the zoom).
+  // The camera for the fit and the player's view; the HUD shows its Fit button once the player has zoomed in.
   private applyView() {
     if (!this.fit) return;
     const view = viewOf(this.fit, this.userView);
@@ -1220,8 +1210,7 @@ export class RaceScene extends Phaser.Scene {
     // The camera's matrix and world view are rebuilt before the next render; pointer.worldX and cellScreenPos read them
     // now (a tap right after a pinch), so bring them up to date.
     cam.preRender();
-    this.layoutUI();
-    this.updateFitButton();
+    if (this.zoomedIn() !== this.fitShown) this.emitHud();
   }
 
   private setUserView(user: UserView) {
@@ -1301,9 +1290,8 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  // The Fit button only shows while the player has zoomed in.
-  private updateFitButton() {
-    this.fitButton?.setVisible(this.userView.zoom > 1.01 && !this.modalActive());
+  private zoomedIn(): boolean {
+    return this.userView.zoom > 1.01;
   }
 
   private addLog(line: string) {
@@ -1328,44 +1316,10 @@ export class RaceScene extends Phaser.Scene {
         fontFamily: UI_FONT,
         resolution: textResolution(),
         fontSize: '10px',
-        color: '#e6edf3'
+        color: PALETTE.wall
       });
       label.setDepth(20);
       this.forwardIndexLabels.push(label);
-    }
-  }
-
-  private layoutUI() {
-    const w = this.scale.width;
-    const h = this.scale.height;
-    const ui = RaceScene.UI;
-    const s = renderScale(); // canvas pixels per CSS pixel (hidpi.ts)
-    if (this.setupButton) {
-      this.setupButton.setPosition(w / 2 - 90 * s, h - ui.bottomButtonYPad * s);
-    }
-    if (this.skipButton) {
-      this.skipButton.setPosition(w / 2, h - ui.bottomButtonYPad * s);
-    }
-    if (this.fitButton) {
-      this.fitButton.setPosition(w / 2 + 90 * s, h - ui.bottomButtonYPad * s);
-    }
-    if (this.debugButtons) {
-      this.debugButtons.layout(w, h, ui.padding * s, ui.bottomButtonYPad * s);
-      // developer tools: no room for them on a phone, and their F / C / E companions need a keyboard anyway
-      for (const t of this.debugButtons.getTexts()) t.setVisible(!isCompactHud());
-    }
-    // Fixed (scrollFactor 0) objects are zoomed with the camera; undo that so the UI keeps its size (`s`: one CSS
-    // pixel per unit, `k` undoes the camera zoom on positions).
-    const z = this.cameras.main.zoom;
-    const k = 1 / z;
-    const texts = [
-      this.skipButton,
-      this.setupButton,
-      this.fitButton,
-      ...(this.debugButtons?.getTexts() ?? [])
-    ].filter(Boolean);
-    for (const t of texts) {
-      if (t) t.setScale(k * s).setPosition(w / 2 + (t.x - w / 2) * k, h / 2 + (t.y - h / 2) * k);
     }
   }
 
@@ -1380,43 +1334,6 @@ export class RaceScene extends Phaser.Scene {
   /** A modal that takes the board's input is open: the setup menu. */
   private modalActive(): boolean {
     return this.setupPanel?.isActive() === true;
-  }
-
-  private createSkipButton() {
-    this.skipButton = makeButton(this, 'Skip turn', {
-      fontSize: '14px',
-      originX: 0.5,
-      originY: 1,
-      onClick: () => this.skipTurn()
-    });
-    this.updateSkipButtonState();
-    this.layoutUI();
-    this.setUIFixed();
-  }
-
-  private createSetupButton() {
-    this.setupButton = makeButton(this, 'Setup', {
-      fontSize: '14px',
-      originX: 0.5,
-      originY: 1,
-      onClick: () => this.openGridSetup()
-    });
-    this.updateSkipButtonState();
-    this.layoutUI();
-    this.setUIFixed();
-  }
-
-  // Back to the fitted track: only shown once the player has zoomed in (double-tap on the board does the same).
-  private createFitButton() {
-    this.fitButton = makeButton(this, 'Fit', {
-      fontSize: '14px',
-      originX: 0.5,
-      originY: 1,
-      onClick: () => this.resetView()
-    });
-    this.fitButton.setVisible(false);
-    this.layoutUI();
-    this.setUIFixed();
   }
 
   // Before a car's first turn: compound and wing, once and free (the car keeps the turn).
@@ -1445,16 +1362,6 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  private createDebugButtons() {
-    this.debugButtons = new DebugButtons(this, {
-      onCopyDebug: () => this.copyDebugSnapshot(),
-      onCopyBotDebug: () => this.copyBotDecisionSnapshot(),
-      onCopyBotDebugShort: () => this.copyShortBotDecisionSnapshot()
-    });
-    this.layoutUI();
-    this.setUIFixed();
-  }
-
   private updateExternalToggleLabel() {
     const button = document.getElementById('toggleCarsMovesBtn') as HTMLButtonElement | null;
     if (!button) return;
@@ -1479,19 +1386,8 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  private updateSkipButtonState() {
-    if (!this.skipButton) return;
-    const canSkip = this.session.canSkip();
-    this.skipButton.setAlpha(canSkip ? 1 : 0.4);
-    if (canSkip) this.skipButton.setInteractive({ useHandCursor: true });
-    else this.skipButton.disableInteractive();
-    if (this.setupButton) {
-      const canSetup = this.session.canSetup();
-      this.setupButton.setVisible(canSetup);
-      if (canSetup) this.setupButton.setInteractive({ useHandCursor: true });
-      else this.setupButton.disableInteractive();
-    }
-    // a tick later: this runs while the scene is still being made, before the panel has been laid out
+  // a tick later: this runs while the scene is still being made, before the panel has been laid out
+  private queueGridSetupOffer() {
     this.time.delayedCall(0, () => this.offerGridSetup());
   }
 
@@ -1507,40 +1403,14 @@ export class RaceScene extends Phaser.Scene {
     return this.session.canSetup() && !this.offeredSetup.has(this.activeCar.carId);
   }
 
-  private async copyDebugSnapshot() {
-    const snapshot = this.session.debugSnapshot();
-    const payload = JSON.stringify(snapshot, null, 2);
-    try {
-      await navigator.clipboard.writeText(payload);
-      this.addLog('Copied debug snapshot to clipboard.');
-    } catch {
-      this.addLog('Clipboard failed. Check console for snapshot.');
-      console.log('Debug snapshot:', payload);
-    }
-  }
-
-  private async copyBotDecisionSnapshot() {
-    const snapshot = this.session.botDecisionSnapshot();
-    const payload = JSON.stringify(snapshot, null, 2);
-    try {
-      await navigator.clipboard.writeText(payload);
-      this.addLog('Copied bot decision snapshot to clipboard.');
-    } catch {
-      this.addLog('Clipboard failed. Check console for bot snapshot.');
-      console.log('Bot decision snapshot:', payload);
-    }
-  }
-
-  private async copyShortBotDecisionSnapshot() {
-    const snapshot = this.session.botDecisionSnapshot(true);
-    const payload = JSON.stringify(snapshot, null, 2);
-    try {
-      await navigator.clipboard.writeText(payload);
-      this.addLog('Copied short bot decision snapshot to clipboard.');
-    } catch {
-      this.addLog('Clipboard failed. Check console for short bot snapshot.');
-      console.log('Short bot decision snapshot:', payload);
-    }
+  // From the race menu. The toast says it: on a phone the race feed is in the closed drawer.
+  private async copyDebug(snapshot: object, what: string) {
+    const copied = await this.copyText(JSON.stringify(snapshot, null, 2), `Copied ${what}.`);
+    window.dispatchEvent(
+      new CustomEvent('srp:toast', {
+        detail: { text: copied ? `Copied ${what}` : 'Copy failed: see the console', kind: 'info' }
+      })
+    );
   }
 
   private async copyCellId(cellId: string) {
@@ -1672,12 +1542,11 @@ export class RaceScene extends Phaser.Scene {
     this.pitBoxLabels = boxes.map((box) =>
       this.add
         .text(box.label.x, box.label.y, String(box.carId), {
-          fontFamily: UI_FONT,
+          fontFamily: SIGN_FONT,
           resolution: textResolution(),
-          fontSize: box.mine ? '16px' : '13px',
-          fontStyle: 'bold',
+          fontSize: box.mine ? '17px' : '14px',
           color: '#ffffff',
-          stroke: '#0b0f14',
+          stroke: PALETTE.navy,
           strokeThickness: 3
         })
         .setOrigin(0.5)
@@ -1709,24 +1578,6 @@ export class RaceScene extends Phaser.Scene {
     return cell ? this.worldToScreen(cell.pos.x, cell.pos.y) : null;
   }
 
-  // Centre of the canvas Setup button in page coordinates, or null while it is not on screen. The buttons are fixed
-  // (scrollFactor 0) and zoomed with the camera around its centre.
-  private uiButtonScreenPos(): { x: number; y: number } | null {
-    const button = this.setupButton;
-    if (!button || !button.visible) return null;
-    const b = button.getBounds();
-    const cam = this.cameras.main;
-    const rect = this.game.canvas.getBoundingClientRect();
-    const cx = cam.width / 2;
-    const cy = cam.height / 2;
-    const canvasX = (b.centerX - cx) * cam.zoom + cx;
-    const canvasY = (b.centerY - cy) * cam.zoom + cy;
-    return {
-      x: rect.left + canvasX * (rect.width / this.scale.width),
-      y: rect.top + canvasY * (rect.height / this.scale.height)
-    };
-  }
-
   private worldToScreen(wx: number, wy: number): { x: number; y: number } {
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();
@@ -1747,9 +1598,10 @@ export class RaceScene extends Phaser.Scene {
 
   // One plain snapshot for the DOM HUD (src/ui/hud.ts); sent after every change it shows.
   private emitHud() {
-    this.updateFitButton();
+    this.fitShown = this.zoomedIn();
     const snapshot = this.session.hudSnapshot({
       hoverCell: this.hoverCell,
+      zoomedIn: this.fitShown,
       showCarsAndMoves: this.showCarsAndMoves,
       showForwardIndex: this.showForwardIndex,
       cellScreenPos: (cellId) => this.cellScreenPos(cellId)
@@ -1833,13 +1685,15 @@ export class RaceScene extends Phaser.Scene {
     }
   }
 
-  private async copyText(text: string, done: string) {
+  private async copyText(text: string, done: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(text);
       this.addLog(done);
+      return true;
     } catch {
       this.addLog('Clipboard failed. Check the console.');
       console.log(text);
+      return false;
     }
   }
 }

@@ -96,6 +96,10 @@ export interface HudSnapshot {
   activeCarId: number;
   /** The local player may drag the active car right now. */
   canControl: boolean;
+  /** What the buttons under the board offer: Skip turn (always there, off while not allowed), Setup and Fit. */
+  canSkip?: boolean;
+  canSetup?: boolean;
+  zoomedIn?: boolean;
   /** The board still plays earlier moves (cars gliding): the race is ahead of it and input waits. */
   carsMoving: boolean;
   /** All cars in standings order. */
@@ -168,8 +172,22 @@ const TEMPLATE = `
     <div class="hud-meter"><span>Moves</span><span data-testid="hud-budget"></span>
       <div class="hud-pips" data-testid="hud-pips"></div></div>
   </section>
-  <div class="hud-hint" data-testid="hud-hint">F: fwd overlay &middot; C: cars+moves &middot; M: sound</div>
-  <button type="button" class="hud-mute" data-testid="hud-mute" aria-pressed="false">Sound: on</button>
+  <details class="hud-menu" data-testid="hud-menu">
+    <summary data-testid="hud-menu-toggle">Menu</summary>
+    <div class="hud-menu-body">
+      <button type="button" data-testid="hud-mute" aria-pressed="false">Sound: on</button>
+      <button type="button" data-testid="hud-copy-debug">Copy debug</button>
+      <button type="button" data-testid="hud-copy-bot-debug">Copy bot debug</button>
+      <button type="button" data-testid="hud-copy-bot-debug-short">Copy bot debug (short)</button>
+      <button type="button" data-testid="hud-fps-toggle" aria-pressed="false">FPS: off</button>
+      <div class="hud-menu-keys">Keys: M sound, P frame rate,<br>F cell numbers, C hide the cars</div>
+    </div>
+  </details>
+</div>
+<div class="hud-actions">
+  <button type="button" data-testid="hud-setup" hidden>Setup</button>
+  <button type="button" data-testid="hud-skip" disabled>Skip turn</button>
+  <button type="button" data-testid="hud-fit" hidden>Fit</button>
 </div>
 <button type="button" class="hud-drawer-toggle" data-testid="hud-drawer-toggle" aria-expanded="false">Standings<span class="hud-drawer-dot" data-testid="hud-drawer-dot" aria-label="Unread chat" hidden></span></button>
 <div class="hud-right">
@@ -184,7 +202,6 @@ const TEMPLATE = `
     <summary>Chat<span class="hud-chat-unread" data-testid="hud-chat-unread" hidden></span></summary>
     <div class="hud-chat-body" data-testid="hud-chat-body"></div>
   </details>
-  <button type="button" class="hud-fps-toggle" data-testid="hud-fps-toggle" aria-pressed="false">FPS: off</button>
 </div>
 <div class="hud-fps" data-testid="hud-fps" hidden></div>
 <div class="hud-toast" data-testid="hud-toast" role="status" hidden></div>
@@ -192,8 +209,8 @@ const TEMPLATE = `
 <div class="hud-select" data-testid="hud-select" hidden>
   <div class="hud-select-info" data-testid="hud-select-info"></div>
   <div class="hud-select-actions">
-    <button type="button" class="hud-select-confirm" data-testid="hud-select-confirm">Move here</button>
-    <button type="button" class="hud-select-cancel" data-testid="hud-select-cancel">Cancel</button>
+    <button type="button" class="primary" data-testid="hud-select-confirm">Move here</button>
+    <button type="button" data-testid="hud-select-cancel">Cancel</button>
   </div>
 </div>
 <pre class="hud-debug" data-testid="hud-debug" hidden></pre>
@@ -212,9 +229,40 @@ export function mountHud(root: HTMLElement) {
   });
   const send = (detail: HudCommand) =>
     window.dispatchEvent(new CustomEvent<HudCommand>('srp:hud-command', { detail }));
-  // Tap to move: the picked target's card asks the scene to play it, or to drop the pick.
-  q(root, 'hud-select-confirm').addEventListener('click', () => send({ type: 'confirm-move' }));
-  q(root, 'hud-select-cancel').addEventListener('click', () => send({ type: 'cancel-move' }));
+  // Buttons that only ask the scene for something: the picked target's card (tap to move), the board's own buttons and
+  // the menu's tools for a problem report.
+  const buttons = {
+    'hud-select-confirm': 'confirm-move',
+    'hud-select-cancel': 'cancel-move',
+    'hud-skip': 'skip',
+    'hud-setup': 'setup',
+    'hud-fit': 'fit',
+    'hud-copy-debug': 'copy-debug',
+    'hud-copy-bot-debug': 'copy-bot-debug',
+    'hud-copy-bot-debug-short': 'copy-bot-debug-short'
+  } as const;
+  for (const [id, type] of Object.entries(buttons)) {
+    q(root, id).addEventListener('click', () => send({ type }));
+  }
+  // The menu closes like a menu: on a press anywhere else, and on Escape (the focus goes back to its button).
+  const menu = q(root, 'hud-menu') as HTMLDetailsElement;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!menu.contains(event.target as Node)) menu.open = false;
+    },
+    true
+  );
+  // a copy answers with a toast, which the open menu would cover
+  menu.addEventListener('click', (event) => {
+    const id = (event.target as HTMLElement).dataset.testid;
+    if (id?.startsWith('hud-copy')) menu.open = false;
+  });
+  menu.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    q(root, 'hud-menu-toggle').focus();
+  });
   // Follow a car (#135): a click on its standings row (the rows are rebuilt on every render), All cars to stop.
   q(root, 'hud-standings').addEventListener('click', (event) => {
     const row = (event.target as Element).closest<HTMLElement>('tr[data-car-id]');
@@ -227,7 +275,9 @@ export function mountHud(root: HTMLElement) {
 
 /** What the HUD asks the race scene to do (`srp:hud-command` on window). */
 export type HudCommand =
-  | { type: 'confirm-move' | 'cancel-move' }
+  | { type: 'confirm-move' | 'cancel-move' | 'skip' | 'setup' | 'fit' }
+  /** Problem reports: the race's state, or how the bots decided, to the clipboard. */
+  | { type: 'copy-debug' | 'copy-bot-debug' | 'copy-bot-debug-short' }
   /** Follow this car (the one already followed: stop), null: follow nobody. */
   | { type: 'follow-car'; carId: number | null };
 
@@ -385,7 +435,7 @@ export function renderFps(root: Element, on: boolean, text: string) {
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-export type ToastKind = 'lap' | 'final' | 'slingshot' | 'draft';
+export type ToastKind = 'lap' | 'final' | 'slingshot' | 'draft' | 'info';
 
 /** A short banner in the middle of the race screen ("Lap 2 / 5", "Final lap", "Slingshot!"). */
 export function showToast(root: Element, text: string, kind: ToastKind = 'lap', ms = 2500) {
@@ -495,6 +545,10 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
   const banner = q(root, 'hud-banner');
   banner.textContent = bannerText(s);
   banner.className = `hud-banner${s.finished ? ' is-finished' : s.canControl ? (s.boxedIn || s.pitOrSkip || s.pitLaneBlocked ? ' is-mine is-boxed' : ' is-mine') : ''}`;
+
+  (q(root, 'hud-skip') as HTMLButtonElement).disabled = !s.canSkip;
+  q(root, 'hud-setup').hidden = !s.canSetup;
+  q(root, 'hud-fit').hidden = !s.zoomedIn;
 
   q(root, 'hud-card').hidden = !me;
   if (me) {

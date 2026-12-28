@@ -192,7 +192,7 @@ dodge the limit.
 ```
 
 `/health` answers `{ ok, lobbies, sha }`; `sha` is the commit the server runs, which the web page shows next to its own
-(bottom right on the home and lobby screens, amber when they differ). The server takes it from `GIT_SHA`, else from
+(the last line of the home page, amber when they differ). The server takes it from `GIT_SHA`, else from
 `RENDER_GIT_COMMIT` (Render sets it on every deploy, nothing to configure), else from `git rev-parse HEAD`, else `unknown`.
 
 ## Quick Verify

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hudGutters, isCompactHud } from './layout';
 import styles from '../style.css?raw';
+import indexHtml from '../../index.html?raw';
 
 // A HUD panel at a given page rectangle, docked (or not) through the --hud-dock CSS property.
 function panel(
@@ -74,13 +75,19 @@ describe('page height', () => {
   });
 });
 
+describe('the hidden attribute', () => {
+  // `.card { display: flex }` once showed the empty "Recent races" card
+  it('wins over any class that sets display', () => {
+    expect(styles).toMatch(/^\[hidden\] \{\s*display: none !important;/m);
+  });
+});
+
 describe('version on the race screen', () => {
-  // The version label sat over the board (on a phone, over the bottom kerb): the race does not show it. The home and
-  // lobby screens do, which is where a home-screen app running an older copy is noticed.
-  it('is hidden in a race and not on the home and lobby screens', () => {
-    expect(styles).toMatch(/body\[data-screen='race'\] \.version \{[^}]*display:\s*none/);
-    expect(styles).not.toMatch(
-      /body\[data-screen='(home|lobby)'\] \.version[^{]*\{[^}]*display:\s*none/
-    );
+  // The version label sat over the board (on a phone, over the bottom kerb). It is the last line of the home page now
+  // (#348), which is where a home-screen app running an older copy is noticed: no other screen shows it.
+  it('is the last thing on the home page and on no other screen', () => {
+    const page = new DOMParser().parseFromString(indexHtml, 'text/html');
+    expect(page.querySelectorAll('.version')).toHaveLength(1);
+    expect(page.querySelector('#screen-home .home')!.lastElementChild!.id).toBe('version');
   });
 });

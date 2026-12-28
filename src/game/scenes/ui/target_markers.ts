@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { textResolution } from '../../hidpi';
 import { UI_FONT } from '../../ui_font';
+import { PALETTE } from '../../palette';
 import { must } from '../../must';
 import {
   bakeFactor,
@@ -47,10 +48,10 @@ export class TargetMarkers {
         .text(0, 0, '', {
           fontFamily: UI_FONT,
           resolution: textResolution(),
-          fontSize: '11px',
+          fontSize: '15px',
           color: '#ffffff',
           fontStyle: 'bold',
-          stroke: '#0b0f14',
+          stroke: PALETTE.navy,
           strokeThickness: 3
         })
         .setOrigin(0.5, 0.5)

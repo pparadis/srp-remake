@@ -563,6 +563,49 @@ describe('hud', () => {
     expect(text(root, 'hud-fps-toggle')).toBe('FPS: off');
   });
 
+  it('has the buttons of the board: Skip turn is off while not allowed, Setup and Fit only show when they apply', () => {
+    const button = (id: string) =>
+      root.querySelector<HTMLButtonElement>(`[data-testid="hud-${id}"]`)!;
+    renderHud(root, snap());
+    expect(button('skip').disabled).toBe(true);
+    expect([button('setup').hidden, button('fit').hidden]).toEqual([true, true]);
+    renderHud(root, snap({ canSkip: true, canSetup: true, zoomedIn: true }));
+    expect(button('skip').disabled).toBe(false);
+    expect([button('setup').hidden, button('fit').hidden]).toEqual([false, false]);
+  });
+
+  it('sends what its buttons and the menu ask for, one command each', () => {
+    const sent: string[] = [];
+    const listen = (e: Event) => sent.push((e as CustomEvent<{ type: string }>).detail.type);
+    window.addEventListener('srp:hud-command', listen);
+    renderHud(root, snap({ canSkip: true, canSetup: true, zoomedIn: true }));
+    const ids = ['skip', 'setup', 'fit', 'copy-debug', 'copy-bot-debug', 'copy-bot-debug-short'];
+    for (const id of ids) {
+      root.querySelector<HTMLButtonElement>(`[data-testid="hud-${id}"]`)!.click();
+    }
+    window.removeEventListener('srp:hud-command', listen);
+    expect(sent).toEqual(ids);
+  });
+
+  it('the menu closes on a press outside and on Escape, and stays open for its own buttons', () => {
+    const menu = root.querySelector<HTMLDetailsElement>('[data-testid="hud-menu"]')!;
+    const press = (el: Element) =>
+      el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    menu.open = true;
+    press(menu.querySelector('[data-testid="hud-mute"]')!);
+    menu.querySelector<HTMLElement>('[data-testid="hud-mute"]')!.click();
+    expect(menu.open).toBe(true);
+    // a copy closes it: the toast that says so would be under it
+    menu.querySelector<HTMLElement>('[data-testid="hud-copy-debug"]')!.click();
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    press(document.body);
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(menu.open).toBe(false);
+  });
+
   describe('toast', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

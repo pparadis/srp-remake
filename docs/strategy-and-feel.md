@@ -42,7 +42,7 @@
 - Confetti is a pool of Images of baked colour swatches (`confetti.ts`) and removes itself after about 3.5 s.
   `__srp.freezeAnimations()` also stops it, for screenshots.
 - Sound (`src/ui/sound.ts`) is a WebAudio synth without asset files. It stays silent until the first click
-  or key press (autoplay policy), while muted, and in test builds. The "Sound: on/off" button in the HUD and
+  or key press (autoplay policy), while muted, and in test builds. The "Sound: on/off" button in the race menu and
   the `M` key toggle it; the choice is kept in `localStorage["srp:muted"]`.
 
 ## Car setup (compound, fuel load, wing; #148)
@@ -66,7 +66,7 @@ menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
 ### Drafting on screen
 
 The rules are [`drafting`](features.md#drafting) and [`slingshot`](features.md#slingshot) (#83, #93, #98). The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; the compact
-phone bar shows a short chip instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`, 11px so the bar stays one
+phone bar shows a short chip instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`, 13px so the bar stays one
 line), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
 
 On the board:
@@ -128,8 +128,8 @@ several turns), so the scene animates the difference:
 
 ### Preview and trail (issue #86)
 
-- **Preview:** the path of the move about to be made, drawn as a line along the road in the target lane's colour (gold
-  for a slingshot, amber for a push past a car, yellow for a pit stop) under a dark edge. The target is the picked one (a tap),
+- **Preview:** the path of the move about to be made, drawn as a line along the road in the target lane's colour (amber
+  for a slingshot, a push past a car or a pit stop) under a dark edge. The target is the picked one (a tap),
   else the one under the pointer (hover, or the dragged car). `RaceSession.previewFor(hoverCellId)` gives it (path
   round the other cars, straight through them for a push); `RaceScene.drawPreview()` redraws on hover or target
   change only, never per frame.
