@@ -52,8 +52,8 @@ function drawKerb(
 // the white wall round the outside: on the shade it throws, a dark gap away from the kerb.
 function drawSurface(g: Phaser.GameObjects.Graphics, area: PitArea): void {
   for (const [from, to, color] of [
-    [-61, -72.5, 'shade'],
-    [-67.5, -70.5, 'wall']
+    [OUTER_EDGE, OUTER_EDGE - 11.5, 'shade'],
+    [OUTER_EDGE - 6.5, OUTER_EDGE - 9.5, 'wall']
   ] as const) {
     g.lineStyle(from - to, paint(color), 1);
     g.strokePoints(vectors(area.line(0, area.length, (from + to) / 2)), true, true);
