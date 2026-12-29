@@ -8,7 +8,7 @@ import {
   type WingLevel
 } from '../game/constants';
 import { must } from '../game/must';
-import { wornTireCap } from '../game/systems/resource_system';
+import { roundWear, wornTireCap } from '../game/systems/resource_system';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
 import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
@@ -82,6 +82,8 @@ export interface HudHover {
   /** The active car's tire and fuel (percent) before the move, to show what is left after it. */
   tireBefore: number;
   fuelBefore: number;
+  /** The car's limit after this move, when the wear on its tires lowers it (#283). */
+  wornCap?: number;
   /** Fuel burnt per cell walked by this move (its size changes it: a 9 burns more than an 8). Absent for a stop. */
   fuelPerCell?: number;
   /** The part of `tireCost` a bend on the way costs (absent on a straight) (#297). */
@@ -353,7 +355,7 @@ export function resourceWarning(car: Pick<HudCar, 'tire' | 'fuel'>): string | nu
 /** Tooltip content for a hovered target: the move and what tire and fuel are left after it. */
 function renderTooltip(tip: HTMLElement, h: HudHover) {
   const part = (label: 'tire' | 'fuel', before: number, cost: number) => {
-    const after = Math.max(0, before - cost);
+    const after = Math.max(0, roundWear(before - cost)); // as the engine does
     const span = document.createElement('span');
     span.className = `hud-${resourceLevel(label, after)}`;
     span.append(...withValues(`${label} ${Math.round(before)}% → ${Math.round(after)}%`));
@@ -407,10 +409,10 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
       warn.className = 'hud-crit hud-tooltip-warn';
       warn.textContent = `Empties your ${empties.join(' and ')}: max ${MOVE_BUDGET.zeroResourceMax} moves next`;
       nodes.push(warn);
-    } else if (wornTireCap(tire.after) !== wornTireCap(h.tireBefore)) {
+    } else if (h.wornCap !== undefined) {
       const worn = document.createElement('div');
       worn.className = 'hud-warn hud-tooltip-warn';
-      worn.append(...withValues(`Wears your tires: max ${wornTireCap(tire.after)} a move next`));
+      worn.append(...withValues(`Wears your tires: max ${h.wornCap} a move next`));
       nodes.push(worn);
     }
   }

@@ -237,7 +237,7 @@ describe('RaceSession: the marker of a target', () => {
     expect(new Set(lane.map(([, m]) => m.risk))).toEqual(new Set(['none']));
   });
 
-  it('warns when the move leaves tire or fuel under 20%, and more when it leaves none', () => {
+  it('warns when the move leaves the tire under 10% or the fuel under 20%, and more when it leaves none', () => {
     const far = { cellId: 'Z20_L1_00' };
     const at = { cellId: 'Z04_L1_00' };
     const risks = (me: Partial<Car>) =>
@@ -248,6 +248,39 @@ describe('RaceSession: the marker of a target', () => {
     expect(risks({ tire: 19, fuel: 100 })).toEqual(new Set(['none']));
     expect(risks({ tire: 10, fuel: 100 })).toEqual(new Set(['low']));
     expect(risks({ tire: 0.1, fuel: 100 })).toEqual(new Set(['empty']));
+  });
+});
+
+describe('RaceSession: what a move leaves [worn-tires]', () => {
+  /** The first target of a car alone at `Z04`, with the tires `spare` percent above what the move costs. */
+  const at = (spare: number, over: Partial<Car> = {}) => {
+    const session = solo({ botCars: 1 });
+    Object.assign(session.cars[0]!, { cellId: 'Z04_L1_00', ...over });
+    Object.assign(session.cars[1]!, { cellId: 'Z20_L1_00' });
+    session.recomputeTargets();
+    const [id] = [...session.validTargets].find(([, t]) => t.tireCost > 0)!;
+    const cost = session.validTargets.get(id)!.tireCost;
+    session.cars[0]!.tire = Math.round((spare + cost) * 10) / 10;
+    session.recomputeTargets();
+    const cell = session.cellMap.get(id)!;
+    const info = session.validTargets.get(id)!;
+    const hover = hud(session, { hoverCell: cell }).hover!;
+    return { wornCap: hover.wornCap, risk: session.markerOf(cell, info).risk, session, info };
+  };
+
+  it('warns below a mark, not exactly on it, and not when an empty tank is the limit', () => {
+    expect(at(25).wornCap).toBeUndefined();
+    expect(at(24.9).wornCap).toBe(7);
+    expect(at(24.9, { fuel: 0 }).wornCap).toBeUndefined();
+    expect(at(10).risk).toBe('none');
+    expect(at(9.9).risk).toBe('low');
+  });
+
+  it('rounds as the engine does, so a tenth lost in floating point is no warning', () => {
+    const { session, info } = at(25);
+    session.activeCar.tire = 33.3;
+    expect(33.3 - 8.3).toBeLessThan(25);
+    expect(session.resourcesAfter({ ...info, tireCost: 8.3 }).tire).toBe(25);
   });
 });
 

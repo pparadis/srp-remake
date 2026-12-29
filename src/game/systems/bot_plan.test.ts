@@ -248,6 +248,15 @@ describe('bends in the plan', () => {
     expect(turnsLeft(last(11), cell('Z22_L1_00'), plan(5)).never).toBeGreaterThan(flat(11, 7));
   });
 
+  it('the pace counts the bends still to come', () => {
+    const p = plan(5);
+    const even = { ...p, tireLap: p.tireLap.map((_wear, fwd) => fwd) }; // the same wear, spread over the lap
+    const pace = (tire: number, id: string, on: typeof p) =>
+      sustainablePace(car({ lapCount: 1, tire, fuel: 40, pitServiced: true }), cell(id), on);
+    expect([pace(88, 'Z05_L1_00', p), pace(88, 'Z05_L1_00', even)]).toEqual([9, 8]);
+    expect([pace(87, 'Z12_L1_00', p), pace(87, 'Z12_L1_00', even)]).toEqual([8, 9]);
+  });
+
   it('a pass early will do in a full field, where the last pass has a queue, and not for a car alone', () => {
     const worn = car({
       lapCount: 3,

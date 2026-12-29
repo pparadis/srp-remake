@@ -133,9 +133,9 @@ describe('hud', () => {
     expect(text(root, 'hud-pace')).toBe('Max 4 a move · pace to the flag: 4');
   });
 
-  it('[worn-tires] the card of a move says so when it crosses a mark, also for a push past, and only then', () => {
+  it('[worn-tires] the card of a move says the lower limit it is given, and its level is rounded as the engine does', () => {
     const base = { x: 1, y: 2, distance: 8, moveSpend: 7, fuelCost: 4, isPit: false };
-    const tip = (tireBefore: number, tireCost: number, squeezePassed?: number) => {
+    const tip = (tireBefore: number, tireCost: number, wornCap?: number) => {
       renderHud(
         root,
         snap({
@@ -144,17 +144,18 @@ describe('hud', () => {
             tireBefore,
             tireCost,
             fuelBefore: 80,
-            ...(squeezePassed ? { squeezePassed } : {})
+            ...(wornCap ? { wornCap } : {})
           }
         })
       );
       return text(root, 'hud-tooltip');
     };
-    expect(tip(27, 5)).toContain('Wears your tires: max 7 a move next');
-    expect(tip(27, 11, 1)).toContain('Wears your tires: max 6 a move next');
-    expect(tip(40, 5)).not.toContain('Wears');
-    expect(tip(24, 5)).not.toContain('Wears'); // already below that mark
-    expect(tip(4, 5)).not.toContain('Wears'); // empty has its own line
+    expect(tip(27, 5, 7)).toContain('Wears your tires: max 7 a move next');
+    expect(tip(27, 5)).not.toContain('Wears');
+    expect(tip(4, 5, 4)).not.toContain('Wears'); // empty has its own line
+    // 33.3 - 8.3 is 24.999... in floating point, and 25% in the race
+    tip(33.3, 8.3);
+    expect(root.querySelector('[data-testid="hud-tooltip"] span')!.className).toBe('hud-ok');
   });
 
   it('picks the banner for each turn situation', () => {

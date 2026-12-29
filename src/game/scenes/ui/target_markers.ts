@@ -19,7 +19,7 @@ export interface TargetMarker {
   shape: MarkerShape;
   /** The move ends in a slipstream. */
   tow: boolean;
-  /** The move leaves tire or fuel under 20% (low) or none of it (empty). */
+  /** The move leaves the tire under 10% or the fuel under 20% (low), or none of one (empty). */
   risk: 'none' | 'low' | 'empty';
   /** Picked with a tap: Move here is next. */
   picked: boolean;

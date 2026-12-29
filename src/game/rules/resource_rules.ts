@@ -3,7 +3,7 @@
 import type { Car, CarSetup } from '../types/car';
 import type { LaneWear } from '../systems/bend_wear';
 
-type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
+export type Wearing = Pick<Car, 'tire' | 'fuel' | 'setup'>;
 
 /** The length of the race. */
 export interface RaceScale {

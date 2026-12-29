@@ -16,7 +16,7 @@ import {
   WING_LEVELS,
   WORN_TIRES
 } from '../constants';
-import type { RaceScale, ResourceRules } from '../rules/resource_rules';
+import type { RaceScale, ResourceRules, Wearing } from '../rules/resource_rules';
 import type { CarSetup } from '../types/car';
 import { laneWearPerProgress, type LaneWear } from './bend_wear';
 import type { TrackIndex } from './track_index';
@@ -54,6 +54,18 @@ export function wornTireCap(tire: number): number | null {
   return WORN_TIRES.find((mark) => tire < mark.below)?.cap ?? null;
 }
 
+/** The most move points one move of this car may spend. */
+function moveCapOf(car: Wearing): number {
+  if (car.fuel === 0) return MOVE_BUDGET.zeroResourceMax;
+  return Math.min(COMPOUND_TABLE[car.setup.compound].cap, wornTireCap(car.tire) ?? Infinity);
+}
+
+/** The car's limit when its tires wearing down from `tireBefore` lowered it, else null (an empty tank can be the limit). */
+export function loweredTireCap(tireBefore: number, car: Wearing): number | null {
+  const cap = moveCapOf(car);
+  return cap < moveCapOf({ ...car, tire: tireBefore }) ? cap : null;
+}
+
 function isValidFuelLoad(fuelLoad: number | undefined): boolean {
   return (
     fuelLoad === undefined ||
@@ -88,10 +100,7 @@ function makeRules(laneWear: LaneWear): ResourceRules {
         psiOk
       );
     },
-    moveCap(car) {
-      if (car.fuel === 0) return MOVE_BUDGET.zeroResourceMax;
-      return Math.min(COMPOUND_TABLE[car.setup.compound].cap, wornTireCap(car.tire) ?? Infinity);
-    },
+    moveCap: moveCapOf,
     wornTires: WORN_TIRES,
     cycleBudget(car) {
       const { cap, budget } = COMPOUND_TABLE[car.setup.compound];
