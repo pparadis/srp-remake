@@ -8,10 +8,10 @@ function makeToken(setVisible: ReturnType<typeof vi.fn>): Phaser.GameObjects.Con
   } as unknown as Phaser.GameObjects.Container;
 }
 
-function makeHalo(setVisible: ReturnType<typeof vi.fn>): Phaser.GameObjects.Ellipse {
+function makeHalo(setVisible: ReturnType<typeof vi.fn>): Phaser.GameObjects.Image {
   return {
     setVisible
-  } as unknown as Phaser.GameObjects.Ellipse;
+  } as unknown as Phaser.GameObjects.Image;
 }
 
 describe('applyCarsMovesVisibility', () => {

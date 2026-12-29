@@ -247,7 +247,7 @@ test("the player cannot act until the bots' cars have arrived (#189)", async ({ 
   await playMyTurn(page);
 
   // The bots have played in the race at once and it is the player's turn again, but their cars are still gliding:
-  // no halo, nothing to drag, no target rings, and the banner says why.
+  // no halo, nothing to drag, no target markers, and the banner says why.
   const during = await page.evaluate(() => {
     const srp = window.__srp!;
     return {

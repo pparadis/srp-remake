@@ -7,7 +7,7 @@ interface RegisterSandboxInputHandlersParams {
   scene: Phaser.Scene;
   isEditing: () => boolean;
   carIdOfToken: (obj: Phaser.GameObjects.GameObject) => number | null;
-  // Token and halo follow the pointer while dragging.
+  // The token follows the pointer while dragging.
   moveToken: (carId: number, x: number, y: number) => void;
   findNearestCell: (x: number, y: number, maxDist: number) => TrackCell | null;
   onSelect: (carId: number) => void;

@@ -23,8 +23,8 @@
 
 - Car card: "stint" line under the bars, the pit chip, and "Out of fuel: max 4 moves" when a resource is 0.
 - Hover tooltip: `Move 7 - tire 63% → 58% - fuel ...`, each part coloured by the level it lands on; a move
-  that empties tire or fuel adds a warning. Targets that leave tire or fuel under 20% get a red ring on the
-  board (thicker when empty).
+  that empties tire or fuel adds a warning. On the board, targets that leave tire or fuel under
+  20% have a red "!", and a thick red rim too when one would be empty.
 - Setup menu (grid and pit stop): stint of a fresh set of each compound at the setup being edited, live. On the grid the
   "Setup" button next to Skip opens it, until the car's first move. Online, a pit menu still open when the turn ends or
   the race finishes closes by itself.
@@ -71,13 +71,16 @@ line), which pulses once when it appears and when the count goes up (none under 
 On the board:
 
 - **Tows:** a few faint streaks from each car in a tow (every car's, not only yours) along its lane to the car ahead,
-  only while that car is still there (once it has moved on the streaks would lead to nothing; the card and the targets'
-  rings still say you are in the tow): blue while counting, gold when the slingshot is open
+  only while that car is still there (once it has moved on the streaks would lead to nothing; the card still
+  says you are in the tow): blue while counting, gold when the slingshot is open
   (`RaceSession.draftLinks()`, `RaceScene.drawTow()`; redrawn on a turn change and hidden while cars glide).
-- **Targets:** a move that ends 1-2 behind a car in its lane has a blue dashed ring (`RaceSession.endsTucked`, the
-  `tuck` layer in `baked_textures.ts`); a slingshot target has a gold ring, doubled when only the slingshot puts it in
-  reach (`TargetInfo.slingshotOnly`). A push past a car has a dashed amber ring, with the blue one outside it when the push
-  ends in a tow.
+- **Targets** (`RaceSession.markerOf`, drawn by `target_markers.ts`): each is one marker with its price, told by its shape as
+  well as its color. A white circle is an ordinary move, a yellow diamond a slingshot (the lane change is free), a pink arrow
+  along the road a push past a car, a purple square the way into the pits. Two marks can come with it: three blue
+  streaks behind it when the move ends in a tow (1-2 behind a car in its lane, `endsTucked`), and the red "!" of a low
+  tire or fuel. The picked one is larger and red.
+- **Cars:** nobody is faded. Your car always has a thin blue frame, filled and pulsing when it is your turn (still under
+  `prefers-reduced-motion`); online, a rival on turn has a dashed white one.
 - **Tooltip and tap card:** "Draft: less wear", "Ends in the tow: less wear next move", "Slingshot: the lane change is
   free" or "Slingshot: only in reach thanks to the draft".
 
@@ -127,8 +130,8 @@ several turns), so the scene animates the difference:
 
 ### Preview and trail (issue #86)
 
-- **Preview:** the path of the move about to be made, drawn as a line along the road in the target lane's colour (amber
-  for a slingshot, a push past a car or a pit stop) under a dark edge. The target is the picked one (a tap),
+- **Preview:** the path of the move about to be made, drawn as a blue line along the road with a dark edge, under
+  the markers. The target is the picked one (a tap),
   else the one under the pointer (hover, or the dragged car). `RaceSession.previewFor(hoverCellId)` gives it (path
   round the other cars, straight through them for a push); `RaceScene.drawPreview()` redraws on hover or target
   change only, never per frame.

@@ -15,9 +15,11 @@ describe('pitBoxViews', () => {
     }
   );
 
-  it('writes each number on the infield side of its box, clear of the driving lane', () => {
-    for (const { walls, label } of pitBoxViews(small as unknown as TrackData, 11, null)) {
-      expect(label.y).toBeLessThan(Math.min(...walls.map((p) => p.y))); // the lane runs below the boxes on the screen
+  it('paints each number in the middle of its box, where its car stands', () => {
+    const track = small as unknown as TrackData;
+    for (const { carId, label } of pitBoxViews(track, 11, null)) {
+      const { pos } = track.cells.find((c) => c.box === carId)!;
+      expect(Math.hypot(label.x - pos.x, label.y - pos.y), `box ${carId}`).toBeLessThan(5);
     }
   });
 });

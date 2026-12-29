@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { renderScale } from '../../hidpi';
 import { must } from '../../must';
-import { paint, PALETTE } from '../../palette';
+import { PALETTE } from '../../palette';
+import { carPaint } from '../../systems/spawn_system';
 import { SIGN_FONT } from '../../ui_font';
 
 // Canvas renderer on purpose (AGENTS.md): what repeats is drawn once into a canvas texture and shown as an Image, with
@@ -39,129 +40,218 @@ function bake(
   return full;
 }
 
-/** One circle of a target marker, in world units around the cell centre. */
-export interface RingLayer {
-  radius: number;
-  width: number;
-  color: number;
-  alpha: number;
-  /** a filled disc under the stroke */
-  fillAlpha?: number;
-  /** a dashed ring (Phaser graphics has no dash style): this many dashes, each half of its slot */
-  dashes?: number;
+/** What a move costs or is, told by the marker's shape as well as its color. */
+export type MarkerShape =
+  /** an ordinary move: a white circle */
+  | 'move'
+  /** the tow makes its lane change free: a yellow diamond */
+  | 'slingshot'
+  /** straight past the cars ahead, for tire: an arrow along the road */
+  | 'push'
+  /** into the pits: a square */
+  | 'pit';
+
+export interface MarkerLook {
+  shape: MarkerShape;
+  /** The move leaves no tire or no fuel: a thick red rim. */
+  empty: boolean;
+  /** Picked with a tap (Move here is next): red. */
+  picked: boolean;
 }
 
-export interface TargetRing {
-  color: number;
-  /** squeeze (a push past cars): a dashed amber ring */
-  squeeze: boolean;
-  /** slingshot: a gold ring, doubled when only the slingshot puts the target in reach */
-  slingshot: boolean;
-  slingshotOnly: boolean;
-  /** tuck: the move ends 1-2 cells behind a car in its lane, so the car is in the tow for its next move: a blue dashed ring */
-  tuck: boolean;
-  /** risk: the move leaves a resource under 20% (thin ring) or empty (thick ring) */
-  risk: 'none' | 'low' | 'empty';
+const SHAPE_COLOR = {
+  move: PALETTE.wall,
+  slingshot: PALETTE.amber,
+  push: PALETTE.coral,
+  pit: PALETTE['lane-pit']
+} satisfies Record<MarkerShape, string>;
+
+/** Half the width of a marker in world units. Two lanes are 24 apart, so two markers side by side never touch. */
+export const MARKER_RADIUS = 10.5;
+
+// Every marker, streaks and badge included, fits in a box this wide, centred on the cell.
+const MARKER_BOX = 44;
+
+function markerPath(ctx: CanvasRenderingContext2D, shape: MarkerShape, r: number): void {
+  const corners = {
+    move: [],
+    slingshot: [
+      [0, -1.18],
+      [1.18, 0],
+      [0, 1.18],
+      [-1.18, 0]
+    ],
+    push: [
+      [-0.95, -0.9],
+      [0.55, -0.9],
+      [1.5, 0],
+      [0.55, 0.9],
+      [-0.95, 0.9]
+    ],
+    pit: [
+      [-0.92, -0.92],
+      [0.92, -0.92],
+      [0.92, 0.92],
+      [-0.92, 0.92]
+    ]
+  }[shape];
+  ctx.beginPath();
+  if (shape === 'move') ctx.arc(0, 0, r, 0, Math.PI * 2);
+  for (const [x = 0, y = 0] of corners) ctx.lineTo(x * r, y * r);
+  ctx.closePath();
 }
 
-/** The circles of a target marker, bottom to top. */
-export function targetLayers(t: TargetRing): RingLayer[] {
-  const layers: RingLayer[] = [
-    { radius: 10, width: 2, color: t.color, alpha: 0.95, fillAlpha: 0.4 }
-  ];
-  if (t.squeeze) {
-    layers.push({ radius: 13, width: 3, color: paint('amber'), alpha: 1, dashes: 10 });
-  }
-  // dashed like the squeeze ring but blue and thinner, and round it when a push ends tucked in behind the next car
-  if (t.tuck) {
-    layers.push({
-      radius: t.squeeze ? 16 : 13,
-      width: 2,
-      color: paint('sky'),
-      alpha: 1,
-      dashes: 8
-    });
-  }
-  if (t.slingshot) {
-    layers.push({ radius: 13, width: 2, color: paint('amber'), alpha: 1 });
-    if (t.slingshotOnly) layers.push({ radius: 16, width: 2, color: paint('amber'), alpha: 1 });
-  }
-  if (t.risk !== 'none') {
-    layers.push({
-      radius: 14,
-      width: t.risk === 'empty' ? 4 : 2,
-      color: paint('coral'),
-      alpha: 1
-    });
-  }
-  return layers;
+function bakeCentred(
+  scene: Phaser.Scene,
+  key: string,
+  draw: (ctx: CanvasRenderingContext2D) => void
+): string {
+  return bake(scene, key, MARKER_BOX, MARKER_BOX, (ctx) => {
+    ctx.translate(MARKER_BOX / 2, MARKER_BOX / 2);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    draw(ctx);
+  });
 }
 
-/** The ring of the target picked with a tap (Move here is next). */
-export const SELECTED_RING: RingLayer[] = [{ radius: 16, width: 3, color: 0xffffff, alpha: 1 }];
+/** Texture key of a marker without its price, baked on first use. A push points right: turn it along the road. */
+export function markerTexture(scene: Phaser.Scene, look: MarkerLook): string {
+  const { shape, empty, picked } = look;
+  return bakeCentred(scene, `marker:${shape}:${empty}:${picked}`, (ctx) => {
+    const r = picked ? MARKER_RADIUS + 2 : MARKER_RADIUS;
+    // rims from the outside in, each a stroke half hidden by the next one and the fill
+    const rims: Array<[number, string]> = picked
+      ? [
+          [7, PALETTE.navy],
+          [5, '#ffffff']
+        ]
+      : empty
+        ? [
+            [7, '#ffffff'],
+            [5, PALETTE.red]
+          ]
+        : [[3, PALETTE.navy]];
+    markerPath(ctx, shape, r - 1);
+    for (const [width, color] of rims) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.fillStyle = picked ? PALETTE.red : SHAPE_COLOR[shape];
+    ctx.fill();
+  });
+}
 
-// All layers fit in a box this wide (the biggest ring, 16, plus its stroke), centred on the cell.
-const RING_BOX = 40;
-
-/** Texture key of a marker, baked on first use. The image is centred: its origin is the cell. */
-export function ringTexture(scene: Phaser.Scene, layers: RingLayer[]): string {
-  const key = `ring:${layers.map((l) => [l.radius, l.width, l.color, l.alpha, l.fillAlpha ?? 0, l.dashes ?? 0].join('/')).join(',')}`;
-  return bake(scene, key, RING_BOX, RING_BOX, (ctx) => {
-    const c = RING_BOX / 2;
-    for (const l of layers) {
-      if (l.fillAlpha !== undefined) {
-        ctx.globalAlpha = l.fillAlpha;
-        ctx.fillStyle = css(l.color);
-        ctx.beginPath();
-        ctx.arc(c, c, l.radius, 0, Math.PI * 2);
-        ctx.fill();
+/** The move keeps the car in a slipstream: three blue streaks behind the marker (it drives right: turn it along the road). */
+export function towTexture(scene: Phaser.Scene): string {
+  return bakeCentred(scene, 'marker-tow', (ctx) => {
+    for (const [width, color] of [
+      [4.5, PALETTE.navy],
+      [2.5, PALETTE.sky]
+    ] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      for (const [y, tail] of [
+        [-6, -17],
+        [0, -20],
+        [6, -17]
+      ] as const) {
+        ctx.moveTo(-6, y);
+        ctx.lineTo(tail, y);
       }
-      ctx.globalAlpha = l.alpha;
-      ctx.strokeStyle = css(l.color);
-      ctx.lineWidth = l.width;
-      const slots = l.dashes ?? 1;
-      for (let i = 0; i < slots; i += 1) {
-        const a0 = (i / slots) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.arc(c, c, l.radius, a0, a0 + (l.dashes ? Math.PI / slots : Math.PI * 2));
-        ctx.stroke();
-      }
+      ctx.stroke();
     }
   });
 }
 
-/** A car picture at its display size (w x h world units), downscaled once instead of on every frame. */
-export function carBodyTexture(
-  scene: Phaser.Scene,
-  spriteKey: string,
-  w: number,
-  h: number
-): string {
-  return bake(scene, `body:${spriteKey}`, w, h, (ctx) => {
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(scene.textures.get(spriteKey).getSourceImage() as HTMLImageElement, 0, 0, w, h);
+/** The move leaves tire or fuel under 20%: a red "!" at the marker's upper right. */
+export function warningTexture(scene: Phaser.Scene): string {
+  return bakeCentred(scene, 'marker-warning', (ctx) => {
+    ctx.translate(9, -9);
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.red;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    // drawn, not a letter: it must not depend on the font
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -2.8);
+    ctx.lineTo(0, 0.4);
+    ctx.moveTo(0, 3);
+    ctx.lineTo(0, 3.01);
+    ctx.stroke();
   });
 }
 
-/** Width of a number badge in world units; a car is 15 wide. */
-export const BADGE = 15;
+/** A car's size on the board, in world units. In the outer lane it just clears the kerb. */
+export const CAR_WIDTH = 19;
+export const CAR_LENGTH = 35;
 
-/** The dark disc with the car number, which stays upright while the body turns. Centred on the car. */
-export function badgeTexture(scene: Phaser.Scene, carId: number): string {
-  return bake(scene, `badge:${carId}`, BADGE, BADGE, (ctx) => {
-    ctx.fillStyle = PALETTE.navy;
+/** A car picture at its display size, downscaled once instead of on every frame. */
+export function carBodyTexture(scene: Phaser.Scene, spriteKey: string): string {
+  return bake(scene, `body:${spriteKey}`, CAR_WIDTH, CAR_LENGTH, (ctx) => {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      scene.textures.get(spriteKey).getSourceImage() as HTMLImageElement,
+      0,
+      0,
+      CAR_WIDTH,
+      CAR_LENGTH
+    );
+  });
+}
+
+/**
+ * The frame round a car: `turn` (it is yours to move now), `mine` (your car, while you wait) and `other` (a rival on
+ * turn, dashed). Drawn pointing up, like the cars.
+ */
+export type CarFrame = 'turn' | 'mine' | 'other';
+
+export function carFrameTexture(scene: Phaser.Scene, frame: CarFrame): string {
+  const [w, h] = [CAR_WIDTH + 8, CAR_LENGTH + 10];
+  const pad = 3;
+  return bake(scene, `car-frame:${frame}`, w + 2 * pad, h + 2 * pad, (ctx) => {
     ctx.beginPath();
-    ctx.arc(BADGE / 2, BADGE / 2, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.roundRect(pad, pad, w, h, 11);
+    if (frame === 'turn') {
+      ctx.fillStyle = PALETTE.sky;
+      ctx.globalAlpha = 0.35;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineWidth = frame === 'turn' ? 3.5 : 2;
+    ctx.strokeStyle = frame === 'other' ? '#ffffff' : PALETTE.sky;
+    if (frame === 'other') ctx.setLineDash([6, 4]);
+    ctx.stroke();
+  });
+}
+
+/** Box of a car number in world units. */
+export const NUMBER_BOX = 26;
+
+/** A car's number, large and upright while the body turns, with a rim so that it reads on both of its colors. */
+export function numberTexture(scene: Phaser.Scene, carId: number): string {
+  return bake(scene, `number:${carId}`, NUMBER_BOX, NUMBER_BOX, (ctx) => {
+    const light = carPaint(carId - 1).digits === 'light';
     const text = String(carId);
-    // Two digits (cars 10 and 11) are wider than the disc at 11px: a smaller font, and a width cap so the digits stay
-    // inside whatever font the device has (fillText squeezes the text to fit).
-    ctx.font = `${text.length > 1 ? 9 : 11}px ${SIGN_FONT}`;
+    const wide = text.length > 1;
+    ctx.font = `${wide ? 15.5 : 17.5}px ${SIGN_FONT}`;
     ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = light ? PALETTE.navy : '#ffffff';
+    ctx.fillStyle = light ? '#ffffff' : PALETTE.navy;
     // centred on the digit itself: a font's "middle" is that of its lowercase
     const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(text);
-    ctx.fillText(text, BADGE / 2, BADGE / 2 + (up - down) / 2, text.length > 1 ? 11.5 : undefined);
+    const y = NUMBER_BOX / 2 + (up - down) / 2;
+    // two digits are squeezed to the width of a car, whatever font the device has
+    const maxWidth = wide ? CAR_WIDTH : undefined;
+    ctx.strokeText(text, NUMBER_BOX / 2, y, maxWidth);
+    ctx.fillText(text, NUMBER_BOX / 2, y, maxWidth);
   });
 }
 

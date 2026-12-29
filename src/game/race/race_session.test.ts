@@ -199,6 +199,48 @@ describe('RaceSession: drafting', () => {
   });
 });
 
+describe('RaceSession: the marker of a target', () => {
+  function markers(me: Partial<Car>, bot: Partial<Car>) {
+    const session = solo({ botCars: 1 });
+    Object.assign(session.cars[0]!, me);
+    Object.assign(session.cars[1]!, bot);
+    session.recomputeTargets();
+    return new Map(
+      [...session.validTargets].map(([id, info]) => [
+        id,
+        session.markerOf(session.cellMap.get(id)!, info)
+      ])
+    );
+  }
+
+  it('tells an ordinary move, a slingshot, a push past a car and the way into the pits apart', () => {
+    const inTow = markers({ cellId: 'Z05_L1_00', draftTurns: 2 }, { cellId: 'Z07_L1_00' });
+    expect(inTow.get('Z06_L1_00')).toEqual({ shape: 'move', tow: true, risk: 'none' });
+    expect(inTow.get('Z06_L2_00')).toMatchObject({ shape: 'slingshot', tow: false });
+    // two cars side by side leave only the way straight through
+    const session = solo({ botCars: 2 });
+    const [me, a, b] = session.cars as [Car, Car, Car];
+    Object.assign(me, { cellId: 'Z05_L1_00' });
+    Object.assign(a, { cellId: 'Z06_L1_00' });
+    Object.assign(b, { cellId: 'Z06_L2_00' });
+    session.recomputeTargets();
+    const [push, info] = [...session.validTargets].find(([, t]) => t.squeezePassed)!;
+    expect(session.markerOf(session.cellMap.get(push)!, info).shape).toBe('push');
+    const pit = markers({ cellId: 'Z20_L1_00', tire: 1 }, { cellId: 'Z05_L1_00' });
+    expect(pit.get('PIT_00')).toEqual({ shape: 'pit', tow: false, risk: 'none' });
+  });
+
+  it('warns when the move leaves tire or fuel under 20%, and more when it leaves none', () => {
+    const far = { cellId: 'Z20_L1_00' };
+    const at = { cellId: 'Z04_L1_00' };
+    const risks = (me: Partial<Car>) =>
+      new Set([...markers({ ...at, ...me }, far).values()].map((m) => m.risk));
+    expect(risks({ tire: 100, fuel: 100 })).toEqual(new Set(['none']));
+    expect(risks({ tire: 100, fuel: 19 })).toEqual(new Set(['low']));
+    expect(risks({ tire: 0.1, fuel: 100 })).toEqual(new Set(['empty']));
+  });
+});
+
 describe('RaceSession: solo', () => {
   it('starts with the human on pole and the bots behind, on turn when the race opens', () => {
     const session = solo({ botCars: 3 });

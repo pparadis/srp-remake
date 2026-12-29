@@ -6,7 +6,7 @@ interface ApplyCarsMovesVisibilityParams {
   setActiveHaloTween: (tween: Phaser.Tweens.Tween | null) => void;
   clearTargets: () => void;
   carTokens: Map<number, Phaser.GameObjects.Container>;
-  activeHalos: Map<number, Phaser.GameObjects.Ellipse>;
+  activeHalos: Map<number, Phaser.GameObjects.Image>;
   setDraggable: (token: Phaser.GameObjects.Container, isDraggable: boolean) => void;
   updateActiveCarVisuals: () => void;
   drawTargets: () => void;

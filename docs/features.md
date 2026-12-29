@@ -77,7 +77,7 @@ True for every rule, so not repeated in each entry:
 - `computeTargets` (`race_engine.ts`) lists a car's legal moves, and `applyAction` plays one. Solo and the server run
   this same code. The server refuses anything `computeTargets` did not offer, whatever the page sends.
 - Bots choose among the same targets as a player and pay the same price. "Bots" says only what they do with the rule.
-- On screen a target is a ring with its price. Pointing at it (or tapping it) shows the price and the tire and fuel left.
+- On screen a target is a marker with its price (a white circle for an ordinary move). Pointing at it (or tapping it) shows the price and the tire and fuel left.
 
 ## How to change a rule
 
@@ -256,7 +256,7 @@ budget: check the setup sweep in `bot_levels.test.ts`, and the examples in `stra
 
 ### `squeeze`
 
-**You see.** A car is ahead in your lane, and cells beyond it have a dashed amber ring. The card says "Push past 1 car
+**You see.** A car is ahead in your lane, and cells beyond it have a pink arrow. The card says "Push past 1 car
 (-7% tire)". When you have no other move the banner says "Boxed in - push past (-7% tire per car) or skip".
 
 **The rule.**
@@ -290,7 +290,7 @@ whole price. #331
 `SQUEEZE_TIRE_PER_CAR` (`constants.ts`); [the walk](movement-spec.md#squeeze-push-past). The code says "squeeze", the
 screen says "push past". Bots: Easy counts the tire like any wear, Normal and Hard count the cells it makes them crawl
 later (`evaluateNormalTargets`), and the [`autopilot`](#autopilot) pushes only when it has no other move on the track.
-HUD: `TargetInfo.squeezePassed`, amber ring and preview, "push past 1 car" in the feed.
+HUD: `TargetInfo.squeezePassed`, the arrow marker, "push past 1 car" in the feed.
 
 **Tests.** `movement_system.test.ts` (cells, prices, the tow), `race_engine.test.ts` (the position that started this, next
 to a normal move, an empty tire, boxed in, every bot level), `race_session.test.ts`, `hud.test.ts` and
@@ -373,7 +373,7 @@ feed says "skips (no moves)" for it too.
 ### `drafting`
 
 **You see.** End a move just behind a car and you are in its tow: "In the tow: less wear". Targets that keep you in a tow
-have a blue dashed ring.
+have three blue streaks behind them.
 
 **The rule.**
 
@@ -398,7 +398,7 @@ played).
 
 **In the code.** `draftAhead` (`draft_system.ts`), the count `Car.draftTurns` set in `applyAction` (`race_engine.ts`),
 `DRAFT_RANGE`, `DRAFT_FUEL_FACTOR` and `DRAFT_TIRE_FACTOR` (`constants.ts`). Bots: they see the lower wear, but do not
-look for a tow. HUD: chip, streaks and rings, see
+look for a tow. HUD: chip, streaks and markers, see
 [Drafting on screen](strategy-and-feel.md#drafting-on-screen).
 
 **Tests.** `draft_system.test.ts` (who counts as ahead), `movement_system.test.ts` (the savings), `race_engine.test.ts`
@@ -412,8 +412,8 @@ diagram.
 
 ### `slingshot`
 
-**You see.** After two moves in a row ending in a tow: "Slingshot ready". Lane changes that get cheaper have a gold ring,
-a double one when you could not reach the cell without it.
+**You see.** After two moves in a row ending in a tow: "Slingshot ready". Lane changes that get cheaper are
+yellow diamonds. The card says so when you could not reach the cell without it.
 
 **The rule.**
 
