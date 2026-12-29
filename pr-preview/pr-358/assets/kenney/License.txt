@@ -9,7 +9,7 @@
 	License: (Creative Commons Zero, CC0)
 	http://creativecommons.org/publicdomain/zero/1.0/
 
-	This content is free to use in personal, educational and commercial projects.
+	This content is free to use in personal, educational and commercial projects.
 	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
 
 			------------------------------
@@ -23,5 +23,5 @@
 
 			------------------------------
 
-	Changed for this game: car-red.png (the pack's copy was orange), car-white.png, car-purple.png,
-	car-pink.png, car-brown.png and car-maroon.png are car-blue.png with its body repainted.
+	Changed for this game: every car here is one of the pack's cars, enlarged and repainted in two
+	colors with a pattern of its own.
