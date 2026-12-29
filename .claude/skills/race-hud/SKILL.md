@@ -70,6 +70,13 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   name, positions, car numbers and big moments, `UI_FONT` for all else, no text under 13 px. The canvas rasterises a text
   once, so `BootScene` waits for both (`fontsReady`). Low tire or fuel is never a color alone (`.hud-crit` puts a "!"
   before it).
+- The home page and the race setup (#348) draw the real track: `src/ui/track_picture.ts` makes an SVG with the
+  board's `pit_area.ts` (the curves, and how far each line is from lane 1) and `pit_boxes.ts`: a change to the road's shape
+  reaches both, a change to the paint in `track_renderer.ts` is made in the picture too.
+  The home page loads no Phaser. Its cars (`src/ui/home_track.ts`) are images moved by transform animations, which the
+  browser plays without a script and without painting the track again; they stop when the track is off the screen or the
+  page is hidden, and never start under `prefers-reduced-motion`. The race setup of a solo race and the online lobby are
+  one card: `#lobbyCard.is-solo` is the setup's look, `.solo-only` / `.online-only` the parts only one of them has.
 - Phones (issue #49): the page is sized with `100dvh` (`body` in `style.css`; `100vh` is only the fallback): on iOS
   Safari `100vh` is the screen without the browser bars, and `overflow: hidden` would cut off the bottom of the race
   screen while they show. Phaser can stay at the old size after a phone rotation (its `orientationchange` handler eats

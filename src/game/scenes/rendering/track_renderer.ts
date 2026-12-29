@@ -7,8 +7,12 @@ import { carColor } from '../../systems/spawn_system';
 import { headingOf } from './heading';
 import {
   BOX_BACK,
+  KERB_WIDTH,
+  LANE_1_2,
   LANE_1_EDGE,
+  LANE_2_3,
   OUTER_EDGE,
+  OUTER_KERB,
   PIT_LANE_EDGE,
   pitArea,
   type PitArea
@@ -26,12 +30,6 @@ function laneColor(laneIndex: number): number {
 }
 
 const ASPHALT = paint('asphalt');
-const KERB_WIDTH = 7;
-
-/** Distances from the lane-1 line away from the infield (negative, as `PitArea` counts them); the lanes are 24 apart. */
-const LANE_1_2 = -12;
-const LANE_2_3 = -36;
-const OUTER_KERB = -62.5;
 const MAIN_WIDTH = LANE_1_EDGE - OUTER_EDGE;
 
 function vectors(points: ReadonlyArray<{ x: number; y: number }>): Phaser.Math.Vector2[] {

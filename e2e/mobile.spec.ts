@@ -571,7 +571,7 @@ for (const size of [
 test('phone held upright: the lobby settings and buttons wrap inside the card, none runs off the screen (#175)', async ({
   page
 }) => {
-  const check = async (ids: string[]) => {
+  const check = async (ids: string[], height = 44) => {
     for (const width of [430, 360]) {
       await page.setViewportSize({ width, height: 932 });
       const card = (await tid(page, 'lobby-bots')
@@ -580,7 +580,7 @@ test('phone held upright: the lobby settings and buttons wrap inside the card, n
       for (const id of ids) {
         const box = (await tid(page, id).boundingBox())!;
         expect(box.x + box.width, `${id} at ${width}`).toBeLessThanOrEqual(card.x + card.width);
-        expect(box.height, `${id} at ${width}`).toBe(44);
+        expect(box.height, `${id} at ${width}`).toBe(height);
       }
       // Safari draws its own select, shorter than the Laps field, unless this is off
       await expect(tid(page, 'lobby-bots')).toHaveCSS('appearance', 'none');
@@ -588,7 +588,8 @@ test('phone held upright: the lobby settings and buttons wrap inside the card, n
   };
   const settings = ['lobby-bots', 'lobby-laps', 'lobby-track'];
   await page.goto('/solo');
-  await check([...settings, 'lobby-bot-level', 'lobby-start', 'lobby-season', 'lobby-leave']);
+  await check([...settings, 'lobby-bot-level', 'lobby-season']);
+  await check(['lobby-start', 'lobby-leave'], 60); // the race setup's main button, and the one beside it
   await createLobby(page);
   const online = ['lobby-humans', 'lobby-turn-timer', 'lobby-name', 'chat-input', 'chat-send'];
   await check([...settings, ...online, 'lobby-invite-link', 'lobby-copy', 'lobby-start']);

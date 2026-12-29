@@ -1,165 +1,155 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import track from '../../public/tracks/oval16_3lanes.json';
+import { pitArea } from '../game/scenes/rendering/pit_area';
 import type { TrackData } from '../game/types/track';
-import { laneCells, pitLapPoints, renderHomeTrack, setHomeTrackRunning } from './home_track';
+import { lapKeyframes, lapPoints, mountHomeTrack, pitLapPoints } from './home_track';
 
 const TRACK = track as unknown as TrackData;
-let svg: SVGSVGElement;
-
-const pathPoints = (d: string) =>
-  [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => ({
-    x: Number(m[1]),
-    y: Number(m[2])
-  }));
-const q = <T extends Element>(selector: string) => [...svg.querySelectorAll<T>(selector)];
+const AREA = pitArea(TRACK);
+const lanePoints = (lane: number) =>
+  TRACK.cells.filter((c) => c.laneIndex === lane && c.box === undefined).map((c) => c.pos);
+const away = (p: { x: number; y: number }, points: Array<{ x: number; y: number }>) =>
+  Math.min(...points.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+let root: HTMLElement;
+const cars = () => [...root.querySelectorAll<HTMLImageElement>('img.home-car')];
 
 beforeEach(() => {
-  svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as SVGSVGElement;
-  document.body.replaceChildren(svg);
+  root = document.createElement('div');
+  document.body.replaceChildren(root);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  delete (Element.prototype as Partial<Element>).animate;
 });
 
-describe('renderHomeTrack', () => {
-  it('draws one closed path per main lane and a dashed open one for the pit lane', () => {
-    renderHomeTrack(svg);
-    expect(q('path.home-lane[id]').map((p) => p.id)).toEqual([
-      'home-lane-1',
-      'home-lane-2',
-      'home-lane-3',
-      'home-pit'
-    ]);
-    for (const lane of [1, 2, 3]) {
-      expect(svg.querySelector(`#home-lane-${lane}`)!.getAttribute('d')).toMatch(/ Z$/);
-    }
-    expect(svg.querySelector('#home-pit')!.getAttribute('d')).not.toMatch(/Z$/);
-    expect(svg.querySelector('#home-pit')!.classList.contains('home-lane-pit')).toBe(true);
+describe('pitLapPoints', () => {
+  it('is a lap on lane 1, then one through every cell of the pit lane, with no jump', () => {
+    const lap = pitLapPoints(AREA)!;
+    const [first, second] = [lap.slice(0, lap.length / 2), lap.slice(lap.length / 2)];
+    for (const cell of lanePoints(1)) expect(away(cell, first)).toBeLessThan(1);
+    // the sampled points are a quarter of a cell apart
+    for (const cell of lanePoints(0)) expect(away(cell, second)).toBeLessThan(9);
+    lap.forEach((p, i) => {
+      const next = lap[(i + 1) % lap.length]!;
+      expect(Math.hypot(next.x - p.x, next.y - p.y)).toBeLessThan(25);
+    });
   });
 
-  it('links the pit lane to lane 1 at the entry and at the exit', () => {
-    renderHomeTrack(svg);
-    const links = q('path.home-lane-pit:not(#home-pit)').map((p) =>
-      pathPoints(p.getAttribute('d')!)
-    );
-    expect(links).toEqual([
-      [
-        { x: 755, y: 230 },
-        { x: 824, y: 254 }
-      ], // lane 1 -> PIT_ENTRY
-      [
-        { x: 296, y: 254 },
-        { x: 365, y: 230 }
-      ] // PIT_EXIT -> lane 1
-    ]);
-  });
-
-  it('follows the lanes in forwardIndex order', () => {
-    renderHomeTrack(svg);
-    for (const [lane, id] of [
-      [1, 'home-lane-1'],
-      [2, 'home-lane-2'],
-      [3, 'home-lane-3'],
-      [0, 'home-pit']
-    ] as const) {
-      const expected = TRACK.cells
-        .filter((c) => c.laneIndex === lane && !c.box)
-        .sort((a, b) => a.forwardIndex - b.forwardIndex)
-        .map((c) => c.pos);
-      expect(pathPoints(svg.querySelector(`#${id}`)!.getAttribute('d')!)).toEqual(expected);
-    }
-    expect(laneCells(TRACK, 1)[0]!.forwardIndex).toBe(0);
-  });
-
-  it('sets a viewBox that covers every cell', () => {
-    renderHomeTrack(svg);
-    const [x, y, w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [
-      number,
-      number,
-      number,
-      number
-    ];
-    for (const { pos } of TRACK.cells) {
-      expect(pos.x).toBeGreaterThanOrEqual(x);
-      expect(pos.x).toBeLessThanOrEqual(x + w);
-      expect(pos.y).toBeGreaterThanOrEqual(y);
-      expect(pos.y).toBeLessThanOrEqual(y + h);
-    }
-  });
-
-  it('puts the start line across the main lanes of the start zone, and draws the pit boxes', () => {
-    renderHomeTrack(svg);
-    const line = svg.querySelector('line.home-start')!;
-    const ys = TRACK.cells.filter((c) => c.zoneIndex === 1 && c.laneIndex > 0).map((c) => c.pos.y);
-    expect(Number(line.getAttribute('x1'))).toBe(690);
-    expect(Number(line.getAttribute('y1'))).toBeLessThanOrEqual(Math.min(...ys));
-    expect(Number(line.getAttribute('y2'))).toBeGreaterThanOrEqual(Math.max(...ys));
-    expect(q('path.home-box')).toHaveLength(11);
-  });
-
-  it('runs three cars along paths that exist, at their own speeds, the first one also through the pits', () => {
-    renderHomeTrack(svg);
-    const cars = q<SVGGElement>('g.home-car');
-    expect(cars).toHaveLength(3);
-    const refs = cars.map((car) => car.querySelector('mpath')!.getAttribute('href')!.slice(1));
-    expect(refs).toEqual(['home-pit-lap', 'home-lane-2', 'home-lane-3']);
-    for (const id of refs) expect(svg.querySelector(`#${id}`)).not.toBeNull();
-    const durations = cars.map((car) => car.querySelector('animateMotion')!.getAttribute('dur'));
-    expect(new Set(durations).size).toBe(3);
-    expect(cars.map((car) => car.querySelector('image')!.getAttribute('href'))).toEqual([
-      '/assets/kenney/car-red.png',
-      '/assets/kenney/car-blue.png',
-      '/assets/kenney/car-yellow.png'
-    ]);
-  });
-
-  it('the pit lap runs a normal lap, then lane 1 to the pit entry, the whole pit lane, and back to where it began', () => {
-    renderHomeTrack(svg);
-    const lap = pathPoints(svg.querySelector('#home-pit-lap')!.getAttribute('d')!);
-    const pit = laneCells(TRACK, 0).map((c) => c.pos);
-    expect(lap.slice(-pit.length)).toEqual(pit);
-    const rejoin = TRACK.cells.find((c) => c.id === 'Z14_L1_00')!.pos;
-    expect(lap[0]).toEqual(rejoin); // starts where the pit exit rejoins lane 1
-    expect(lap.filter((p) => p.x === rejoin.x && p.y === rejoin.y)).toHaveLength(2); // once per lap
-    expect(lap).toHaveLength(laneCells(TRACK, 1).length + pitLapPoints(TRACK)!.length);
-  });
-
-  it('without a pit lane the first car just laps lane 1', () => {
+  it('is null without a pit lane, and the other cars still run', () => {
     const noPit = { ...TRACK, cells: TRACK.cells.filter((c) => c.laneIndex !== 0) };
-    expect(pitLapPoints(noPit)).toBeNull();
-    renderHomeTrack(svg, noPit);
-    expect(svg.querySelector('#home-pit')).toBeNull();
-    expect(q('mpath')[0]!.getAttribute('href')).toBe('#home-lane-1');
-  });
-
-  it('re-rendering replaces the drawing instead of stacking it', () => {
-    renderHomeTrack(svg);
-    renderHomeTrack(svg);
-    expect(q('g.home-car')).toHaveLength(3);
-    expect(q('path.home-lane')).toHaveLength(6); // 3 lanes, the pit lane and its 2 links
-  });
-
-  it('with reduced motion the cars stand still at the start of their paths and nothing animates', () => {
-    renderHomeTrack(svg, TRACK, { reducedMotion: true });
-    expect(q('animateMotion')).toHaveLength(0);
-    const cars = q<SVGGElement>('g.home-car');
-    expect(cars).toHaveLength(3);
-    for (const car of cars) {
-      expect(car.getAttribute('transform')).toMatch(/^translate\(\d+ \d+\) rotate\(-?[\d.]+\)$/);
-    }
-    expect(cars[1]!.getAttribute('transform')).toBe('translate(690 494) rotate(180)'); // lane 2, facing along the straight
+    expect(pitLapPoints(pitArea(noPit))).toBeNull();
+    mountHomeTrack(root, noPit);
+    expect(cars()).toHaveLength(6);
   });
 });
 
-describe('setHomeTrackRunning', () => {
-  it('pauses and resumes the laps', () => {
-    const pause = vi.fn();
-    const unpause = vi.fn();
-    Object.assign(svg, { pauseAnimations: pause, unpauseAnimations: unpause });
-    setHomeTrackRunning(svg, false);
-    setHomeTrackRunning(svg, true);
-    expect([pause.mock.calls.length, unpause.mock.calls.length]).toEqual([1, 1]);
+describe('lapPoints', () => {
+  it.each([1, 2, 3])('passes the cells of lane %i', (lane) => {
+    const lap = lapPoints(AREA, lane);
+    for (const cell of lanePoints(lane)) expect(away(cell, lap)).toBeLessThan(12);
+  });
+});
+
+describe('lapKeyframes', () => {
+  const frames = lapKeyframes(lapPoints(AREA, 2), 0.3, { x: 0, y: 0 });
+  const angle = (transform: string) => Number(/rotate\((.*)deg\)/.exec(transform)![1]);
+  const place = (transform: string) => /translate\([^)]*\)/.exec(transform)![0];
+
+  it('ends where it began, one whole turn later, with no jump on the way', () => {
+    expect(place(frames.at(-1)!.transform)).toBe(place(frames[0]!.transform));
+    expect(angle(frames.at(-1)!.transform) - angle(frames[0]!.transform)).toBeCloseTo(360, 0);
+    for (let i = 1; i < frames.length; i += 1) {
+      expect(Math.abs(angle(frames[i]!.transform) - angle(frames[i - 1]!.transform))).toBeLessThan(
+        20
+      );
+    }
   });
 
-  it('is harmless where SMIL control is missing', () => {
-    expect(() => setHomeTrackRunning(svg, false)).not.toThrow();
+  it('runs from 0 to 1 in order', () => {
+    expect([frames[0]!.offset, frames.at(-1)!.offset]).toEqual([0, 1]);
+    for (let i = 1; i < frames.length; i += 1) {
+      expect(frames[i]!.offset).toBeGreaterThan(frames[i - 1]!.offset);
+    }
+  });
+});
+
+describe('mountHomeTrack', () => {
+  // the browser parts jsdom has not: the animations, the observer and the "less motion" setting
+  function browser() {
+    const laps: Array<{
+      play: () => void;
+      pause: () => void;
+      cancel: () => void;
+      running: boolean;
+    }> = [];
+    Element.prototype.animate = vi.fn(() => {
+      const lap = {
+        running: true,
+        play: () => void (lap.running = true),
+        pause: () => void (lap.running = false),
+        cancel: () => void (lap.running = false)
+      };
+      laps.push(lap);
+      return lap as unknown as Animation;
+    });
+    const motion = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal('matchMedia', () => motion);
+    let see: (onScreen: boolean) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(report: (entries: Array<{ isIntersecting: boolean }>) => void) {
+          see = (isIntersecting) => report([{ isIntersecting }]);
+        }
+        observe() {}
+      }
+    );
+    const less = (matches: boolean) => {
+      motion.matches = matches;
+      motion.dispatchEvent(new Event('change'));
+    };
+    return { laps, less, see: (onScreen: boolean) => see(onScreen) };
+  }
+  const running = (laps: Array<{ running: boolean }>) => laps.filter((lap) => lap.running).length;
+
+  it('puts seven different cars on the track', () => {
+    mountHomeTrack(root);
+    expect(new Set(cars().map((car) => car.src)).size).toBe(7);
+    expect(cars().every((car) => car.style.transform.startsWith('translate('))).toBe(true);
+    expect(root.querySelector('svg')).not.toBeNull();
+  });
+
+  it('runs, each with its number, only while the track is on the screen and the page is visible', () => {
+    const { laps, see } = browser();
+    mountHomeTrack(root);
+    expect(laps).toHaveLength(0);
+    see(true);
+    expect(running(laps)).toBe(14);
+    see(false); // scrolled past, or another screen
+    expect(running(laps)).toBe(0);
+    see(true);
+    expect(laps).toHaveLength(14);
+    expect(running(laps)).toBe(14);
+
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(running(laps)).toBe(0);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(running(laps)).toBe(14);
+  });
+
+  it('stands still for a player who asks for less motion, also when that changes', () => {
+    const { laps, less, see } = browser();
+    less(true);
+    mountHomeTrack(root);
+    see(true);
+    expect(laps).toHaveLength(0);
+    less(false);
+    expect(running(laps)).toBe(14);
+    less(true);
+    expect(running(laps)).toBe(0);
   });
 });

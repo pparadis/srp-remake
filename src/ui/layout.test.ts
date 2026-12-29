@@ -149,6 +149,8 @@ describe('version on the race screen', () => {
   it('is the last thing on the home page and on no other screen', () => {
     const page = new DOMParser().parseFromString(indexHtml, 'text/html');
     expect(page.querySelectorAll('.version')).toHaveLength(1);
-    expect(page.querySelector('#screen-home .home')!.lastElementChild!.id).toBe('version');
+    expect(page.querySelector('#screen-home .home > :last-child')!.lastElementChild!.id).toBe(
+      'version'
+    );
   });
 });

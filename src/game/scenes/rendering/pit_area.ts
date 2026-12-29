@@ -5,7 +5,7 @@ import { INNER_MAIN_LANE, PIT_LANE } from '../../constants';
 import { must } from '../../must';
 import type { TrackCell, TrackData } from '../../types/track';
 
-interface Vec {
+export interface Vec {
   x: number;
   y: number;
 }
@@ -16,6 +16,11 @@ export const PIT_LANE_EDGE = 36;
 export const BOX_BACK = 60;
 /** The other side of the track: leaves a car in lane 3 (48 from lane 1) clear of the kerb, in the bends too. */
 export const OUTER_EDGE = -61;
+/** On that side too: the paint between two lanes (the lanes are 24 apart) and the middle of the kerb. */
+export const LANE_1_2 = -12;
+export const LANE_2_3 = -36;
+export const OUTER_KERB = -62.5;
+export const KERB_WIDTH = 7;
 
 const STEP = 1 / 16;
 /** Two chords that turn less than this (radians) are on one straight: the cells stand on whole units. */

@@ -102,21 +102,34 @@ describe('main (solo flow)', () => {
     expect(byId('version').textContent).toContain('server offline');
   });
 
-  it('draws the home track at startup and pauses its laps while another screen is shown', async () => {
-    const pause = vi.fn();
-    const unpause = vi.fn();
-    Object.assign(SVGSVGElement.prototype, { pauseAnimations: pause, unpauseAnimations: unpause });
+  it('draws the home track with its cars at startup', async () => {
     await import('./main');
-    expect(document.querySelectorAll('#homeTrack g.home-car')).toHaveLength(3);
-    expect(document.querySelector('#homeTrack #home-lane-1')).not.toBeNull();
-    expect([pause.mock.calls.length, unpause.mock.calls.length]).toEqual([0, 1]);
+    expect(document.querySelectorAll('#homeTrack .home-car')).toHaveLength(7);
+    expect(document.querySelector('#homeTrack svg path')).not.toBeNull();
+  });
 
-    byId('homeQuickBtn').click(); // the solo lobby
-    expect(pause).toHaveBeenCalledTimes(1);
-    goBack('/');
-    expect(unpause).toHaveBeenCalledTimes(2);
-    delete (SVGSVGElement.prototype as Partial<SVGSVGElement>).pauseAnimations;
-    delete (SVGSVGElement.prototype as Partial<SVGSVGElement>).unpauseAnimations;
+  it('the race setup shows the chosen track, and says why a championship cannot start', async () => {
+    const asked = vi.fn(async (url: string) =>
+      Response.json(url.includes('/tracks/') ? track : { ok: true })
+    );
+    vi.stubGlobal('fetch', asked);
+    await import('./main');
+    byId('homeQuickBtn').click();
+    expect(byId('lobbyCard').classList.contains('is-solo')).toBe(true);
+    expect(byId('lobbyTitle').textContent).toBe('Race setup');
+    const picture = byId('lobbyTrackPicture');
+    await vi.waitFor(() => expect(picture.querySelector('svg')).not.toBeNull());
+    expect(picture.getAttribute('aria-label')).toBe('The track: Oval');
+
+    const pick = (id: string, value: string) => {
+      byId<HTMLSelectElement>(id).value = value;
+      byId(id).dispatchEvent(new Event('change'));
+    };
+    pick('lobbyTrack', 'oval32_3lanes');
+    expect(picture.getAttribute('aria-label')).toBe('The track: Big oval');
+    expect(byId('lobbySeasonHint').textContent).toContain('4 races');
+    pick('lobbyBots', '0');
+    expect(byId('lobbySeasonHint').textContent).toBe('A championship needs at least one bot.');
   });
 
   it('"Race now" is the main button and leads to the solo lobby', async () => {
@@ -931,7 +944,7 @@ describe('main (solo flow)', () => {
       await import('./main');
     }
 
-    it('offers a new championship, which takes its cars from the Quick race card', async () => {
+    it('offers a new championship, which takes its cars from the race setup', async () => {
       await import('./main');
       expect(tid('season-status')).toBeNull();
       tid('season-new').click();
@@ -1053,11 +1066,12 @@ describe('main (solo flow)', () => {
       expect(tid('season-status').textContent).toMatch(/^Race 2 of 4/);
     });
 
-    it('a Quick race while a championship runs is a plain Quick race, and the Quick race card cannot start a second championship', async () => {
+    it('a race started from the setup while a championship runs is a plain one, and the setup cannot start a second championship', async () => {
       await startSeason();
       finish([2, 1, 3, 4]);
       byId('resultsLobbyBtn').click();
       expect(byId<HTMLButtonElement>('lobbySeasonBtn').disabled).toBe(true);
+      expect(byId('lobbySeasonHint').textContent).toContain('A championship is running');
       byId('lobbyStartBtn').click();
       await vi.waitFor(() => expect(startGame).toHaveBeenCalledTimes(2));
       expect(options(1).season).toBeUndefined();

@@ -11,7 +11,7 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
     the frame rate. A toast says that a copy worked.
   - “Copy debug” button copies a JSON snapshot with car + movement context.
   - “Copy bot debug” button copies structured bot decision traces.
-- Sandbox (solo dev tool): open the app with `?sandbox` (add `&seed=N`), then Quick race. `&pos=<base64>` opens straight in the race with that position.
+- Sandbox (solo dev tool): open the app with `?sandbox` (add `&seed=N`), then Race now. `&pos=<base64>` opens straight in the race with that position.
   `E` toggles edit mode (bots wait): drag any car to any free cell, press a car to make it the one to play, edit its
   cell, lap, tire, fuel, compound, driver and move points in the panel; targets recompute live. `E` again plays on with
   the normal rules. "Copy as test" copies the position as a vitest case (offered targets as the expectation: edit the
