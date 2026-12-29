@@ -148,8 +148,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   judged in `applyAction` after the move) puts the car in the tow: its next move wears less (fuel x0.8, tire x0.9), and
   after 2 such moves in a row (`Car.draftTurns`) a lane change skips the +1 surcharge (`TargetInfo.slingshot`). It is
   judged at the end of the move because every car has moved away by the start of the next turn (a start-of-turn rule
-  never fired in a real race). Always on; see `docs/movement-spec.md`. The HUD (#83, #93): a draft chip in the phone
-  bar, tows drawn on the board, blue streaks behind moves that keep the tow, yellow diamonds for slingshot targets, toasts from
+  never fired in a real race). Always on; see `docs/movement-spec.md`. The HUD (#83, #93): a draft chip under the phone's
+  top bar, tows drawn on the board, blue streaks behind moves that keep the tow, yellow diamonds for slingshot targets, toasts from
   `feel_events.ts` (`docs/strategy-and-feel.md`).
 - Squeeze (#331, "push past" on screen): next to the normal targets, `computeSqueezeTargets` offers the free cells beyond the
   car ahead in the same lane, straight through, at one point a cell and `SQUEEZE_TIRE_PER_CAR` (7%) tire per car passed. A

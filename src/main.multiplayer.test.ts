@@ -311,6 +311,7 @@ describe('main multiplayer screens', () => {
     expect(window.location.pathname).toBe('/');
     expect(byId('homeNotice').hidden).toBe(false);
     expect(byId('homeNotice').textContent).toContain('404');
+    expect(byId('statusLine').hidden).toBe(true); // no "joining missing..." left behind
   });
 
   it('says to wait a few seconds when the server rate limits the join, and keeps the seat', async () => {

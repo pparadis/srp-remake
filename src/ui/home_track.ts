@@ -1,210 +1,160 @@
-// The animated mini track on the home page: an inline SVG of the real track, three cars lapping it with SMIL
-// (`animateMotion`, no JS loop, no canvas) and one of them diving into the pit lane every other lap. Phaser-free.
+// The home page's track (#348): the picture of the real one with cars lapping on it. Each car is an <img> moved by a
+// CSS transform animation, which the browser's compositor plays on its own: no script per frame, and the track under the
+// cars is not painted again (SVG's own animation repainted all of it every frame).
 import track from '../../public/tracks/oval16_3lanes.json';
-import { MAIN_LANES, PIT_LANE } from '../game/constants';
+import { INNER_MAIN_LANE, MIDDLE_MAIN_LANE, OUTER_MAIN_LANE, PIT_LANE } from '../game/constants';
 import { must } from '../game/must';
-import { pitBoxViews } from '../game/scenes/rendering/pit_boxes';
-import { CAR_SPRITES } from '../game/systems/spawn_system';
-import { trackOfJson, type TrackCell, type TrackData } from '../game/types/track';
+import {
+  LANE_1_EDGE,
+  PIT_LANE_EDGE,
+  pitArea,
+  type PitArea,
+  type Vec
+} from '../game/scenes/rendering/pit_area';
+import { carSprite } from '../game/systems/spawn_system';
+import { trackOfJson, type TrackData } from '../game/types/track';
+import { carNumber, pictureFrame, trackPicture } from './track_picture';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const PAD = 40; // room for the curbs and the cars
-const CAR = { w: 15, h: 28 }; // as drawn in the race
-/** Seconds per lap: the outer lane is the longest way round, so it is the slowest. */
-const LAP_SECONDS = [9, 10.5, 12.5];
+/** A car in track units: as the pictures' (71 x 131), a little larger than on the board. */
+const CAR = { w: 20, h: 36.9 };
 
-interface Point {
-  x: number;
-  y: number;
+/** The cars, spread out so that the part of the track on the page is never empty: the one of the pit lane drives through it every other lap. `at`: how far round its path it starts. */
+const FIELD = [
+  { sprite: 0, lane: PIT_LANE, at: 0.93, seconds: 34 },
+  { sprite: 1, lane: MIDDLE_MAIN_LANE, at: 0.4, seconds: 18.5 },
+  { sprite: 3, lane: MIDDLE_MAIN_LANE, at: 0.73, seconds: 18.5 },
+  { sprite: 8, lane: MIDDLE_MAIN_LANE, at: 0.06, seconds: 18.5 },
+  { sprite: 2, lane: OUTER_MAIN_LANE, at: 0.22, seconds: 20 },
+  { sprite: 5, lane: OUTER_MAIN_LANE, at: 0.55, seconds: 20 },
+  { sprite: 7, lane: OUTER_MAIN_LANE, at: 0.88, seconds: 20 }
+] as const;
+
+/** From the lane-1 line to the middle of the pit lane. */
+const PIT_INSET = (LANE_1_EDGE + PIT_LANE_EDGE) / 2;
+
+/** A closed path along the track without its last point, which is the first again; every fourth point is smooth enough. */
+function closedPath(line: Vec[]): Vec[] {
+  return line.filter((_p, i) => i % 4 === 0 && i < line.length - 1);
 }
 
-function svgEl(name: string, attrs: Record<string, string | number> = {}) {
-  const el = document.createElementNS(SVG_NS, name);
-  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, String(value));
-  return el;
-}
-
-function byForward(a: TrackCell, b: TrackCell): number {
-  return a.forwardIndex - b.forwardIndex;
-}
-function points(cells: TrackCell[]): Point[] {
-  return cells.map((c) => c.pos);
-}
-function pathData(pts: Point[], closed: boolean): string {
-  return `M ${pts.map((p) => `${p.x} ${p.y}`).join(' L ')}${closed ? ' Z' : ''}`;
-}
-
-/** The lane's cells in driving order (the pit lane: its driving lane, without the boxes). */
-export function laneCells(data: TrackData, laneIndex: number): TrackCell[] {
-  return data.cells.filter((c) => c.laneIndex === laneIndex && c.box === undefined).sort(byForward);
+/** A lap in a main lane, down the middle of it. */
+export function lapPoints(area: PitArea, lane: number): Vec[] {
+  return closedPath(area.line(0, area.length, (INNER_MAIN_LANE - lane) * 24));
 }
 
 /**
- * The lap that stops in the pits, as one closed path: it starts where the pit exit rejoins lane 1, runs lane 1 to the
- * cell that leads into the pit entry, drives the pit lane and ends on the rejoin cell again. Null when the track has no pit.
+ * Two laps as one closed path, from where the pit exit joins lane 1: round on lane 1, then round again through the pit
+ * lane. Null when the track has no pit lane.
  */
-export function pitLapPoints(data: TrackData): Point[] | null {
-  const byId = new Map(data.cells.map((c) => [c.id, c]));
-  const entry = data.cells.find((c) => c.tags?.includes('PIT_ENTRY'));
-  const exit = data.cells.find((c) => c.tags?.includes('PIT_EXIT'));
-  const rejoin = exit?.next.map((id) => byId.get(id)).find((c) => c?.laneIndex === MAIN_LANES[0]);
-  const feeder =
-    entry && data.cells.find((c) => c.laneIndex === MAIN_LANES[0] && c.next.includes(entry.id));
-  if (!entry || !exit || !rejoin || !feeder) return null;
-  const lane = laneCells(data, MAIN_LANES[0]);
-  // lane 1 from the rejoin cell round to the feeder (it wraps past the start line)
-  const from = lane.indexOf(rejoin);
-  const run = [...lane.slice(from), ...lane.slice(0, from)];
-  const toFeeder = run.slice(0, run.indexOf(feeder) + 1);
-  return [...points(toFeeder), ...points(laneCells(data, PIT_LANE))];
+export function pitLapPoints(area: PitArea): Vec[] | null {
+  if (!area.lane) return null;
+  const { leave, from, to, join } = area.lane;
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const inset = (u: number): number => {
+    const second = u - 2 * area.length;
+    if (second < leave || second > join) return 0;
+    if (second < from) return PIT_INSET * ease((second - leave) / (from - leave));
+    return second <= to ? PIT_INSET : PIT_INSET * ease((join - second) / (join - to));
+  };
+  return closedPath(area.line(join, join + 2 * area.length, inset));
 }
 
-/** Which way a car faces at `pts[i]` (degrees, 0 = to the right). */
-function headingAt(pts: Point[], i: number): number {
-  const a = must(pts[i], 'point of the heading');
-  const b = must(pts[(i + 1) % pts.length], 'next point of the heading');
-  return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-}
-
-function carImage(index: number) {
-  // Kenney cars point up; the motion path turns the x axis along the way, so the sprite is turned a quarter.
-  return svgEl('image', {
-    href: `${import.meta.env.BASE_URL}assets/kenney/${CAR_SPRITES[index % CAR_SPRITES.length]}.png`,
-    width: CAR.w,
-    height: CAR.h,
-    x: -CAR.w / 2,
-    y: -CAR.h / 2,
-    transform: 'rotate(90)'
+/**
+ * One lap of a smooth closed path as the keyframes of a car at an even speed, beginning `at` of the way round. Lengths are in
+ * percent of the car's own size, so the picture can have any size.
+ */
+export function lapKeyframes(
+  points: Vec[],
+  at: number,
+  origin: Vec
+): Array<{ offset: number; transform: string }> {
+  const n = points.length;
+  const first = Math.floor(at * n);
+  const point = (i: number) => must(points[(first + i + n) % n], 'point of the lap');
+  const lengths = points.map((_p, i) => {
+    const [a, b] = [point(i), point(i + 1)];
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
+  const total = lengths.reduce((sum, size) => sum + size, 0);
+  let done = 0;
+  let turned: number | null = null;
+  return Array.from({ length: n + 1 }, (_k, i) => {
+    const [p, before, after] = [point(i), point(i - 1), point(i + 1)];
+    const heading = Math.atan2(after.y - before.y, after.x - before.x);
+    // never the long way round when the angle passes 180 degrees
+    turned =
+      turned === null
+        ? heading
+        : turned + Math.atan2(Math.sin(heading - turned), Math.cos(heading - turned));
+    const x = ((p.x - origin.x - CAR.w / 2) / CAR.w) * 100;
+    const y = ((p.y - origin.y - CAR.h / 2) / CAR.h) * 100;
+    // the cars of the pictures point up
+    const angle = (turned * 180) / Math.PI + 90;
+    const transform = `translate(${x.toFixed(1)}%, ${y.toFixed(1)}%) rotate(${angle.toFixed(1)}deg)`;
+    const offset = i === n ? 1 : done / total;
+    done += lengths[i] ?? 0;
+    return { offset, transform };
   });
 }
 
-export interface HomeTrackOptions {
-  /** Static grid instead of laps (prefers-reduced-motion). */
-  reducedMotion?: boolean;
-}
+/** Draws the track in `root` and sets the cars going; they stand still for a player who asks for less motion. */
+export function mountHomeTrack(root: HTMLElement, data: TrackData = trackOfJson(track)): void {
+  const frame = pictureFrame(data);
+  root.style.aspectRatio = `${frame.w} / ${frame.h}`;
+  const area = pitArea(data);
+  const cars = FIELD.flatMap(({ sprite, lane, at, seconds }) => {
+    const path = lane === PIT_LANE ? pitLapPoints(area) : lapPoints(area, lane);
+    if (!path?.length) return [];
+    const frames = lapKeyframes(path, at, frame);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = `${import.meta.env.BASE_URL}assets/kenney/${carSprite(sprite)}.png`;
+    // the number stays upright while the car turns, as on the board
+    const number = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    number.setAttribute('viewBox', `0 0 ${CAR.w} ${CAR.h}`);
+    number.append(carNumber(sprite + 1, { x: CAR.w / 2, y: CAR.h / 2 }));
+    const upright = frames.map(({ offset, transform }) => ({
+      offset,
+      transform: transform.replace(/ rotate.*/, '')
+    }));
+    return [
+      { node: img, frames, seconds },
+      { node: number, frames: upright, seconds }
+    ].map((part) => {
+      part.node.setAttribute('class', 'home-car');
+      part.node.style.width = `${(CAR.w / frame.w) * 100}%`;
+      part.node.style.height = `${(CAR.h / frame.h) * 100}%`;
+      part.node.style.transform = must(part.frames[0], 'start of the lap').transform;
+      return part;
+    });
+  });
+  root.replaceChildren(trackPicture(data), ...cars.map((car) => car.node));
 
-export function renderHomeTrack(
-  svg: SVGSVGElement,
-  data: TrackData = trackOfJson(track),
-  options: HomeTrackOptions = {}
-) {
-  const xs = data.cells.map((c) => c.pos.x);
-  const ys = data.cells.map((c) => c.pos.y);
-  const [minX, maxX, minY, maxY] = [
-    Math.min(...xs) - PAD,
-    Math.max(...xs) + PAD,
-    Math.min(...ys) - PAD,
-    Math.max(...ys) + PAD
-  ];
-  svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`);
-  svg.replaceChildren();
-
-  const defs = svgEl('defs');
-  const lanes = svgEl('g', { class: 'home-lanes' });
-  const cars = svgEl('g', { class: 'home-cars' });
-  svg.append(defs, lanes, cars);
-
-  // Lanes: every main lane a closed loop in forwardIndex order, the pit lane an open dashed line.
-  for (const lane of MAIN_LANES) {
-    const pts = points(laneCells(data, lane));
-    if (pts.length === 0) continue;
-    const d = pathData(pts, true);
-    lanes.append(
-      svgEl('path', { id: `home-lane-${lane}`, class: `home-lane home-lane-${lane}`, d })
-    );
-  }
-  const pit = points(laneCells(data, PIT_LANE));
-  if (pit.length > 0) {
-    lanes.append(
-      svgEl('path', { id: 'home-pit', class: 'home-lane home-lane-pit', d: pathData(pit, false) })
-    );
-  }
-
-  // The pit lane joins lane 1 at its entry and its exit: a short dashed link at each end.
-  const cellById = new Map(data.cells.map((c) => [c.id, c]));
-  for (const from of data.cells) {
-    for (const id of from.next) {
-      const to = cellById.get(id);
-      if (
-        !to ||
-        from.laneIndex === to.laneIndex ||
-        (from.laneIndex !== PIT_LANE && to.laneIndex !== PIT_LANE)
-      ) {
-        continue;
+  const lessMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let onScreen = false;
+  let laps: Animation[] = [];
+  const update = () => {
+    if (lessMotion?.matches) {
+      for (const lap of laps) lap.cancel();
+      laps = [];
+    } else if (onScreen && !document.hidden) {
+      if (laps.length === 0) {
+        laps = cars.map(({ node, frames, seconds }) =>
+          node.animate(frames, { duration: seconds * 1000, iterations: Infinity })
+        );
       }
-      lanes.append(
-        svgEl('path', { class: 'home-lane home-lane-pit', d: pathData([from.pos, to.pos], false) })
-      );
-    }
-  }
-
-  // The pit boxes, a row beside the pit lane that turns with it, open onto it.
-  for (const box of pitBoxViews(data, 0, null)) {
-    lanes.append(svgEl('path', { class: 'home-box', d: pathData(box.walls, false) }));
-  }
-
-  // Start line across the main lanes in the start/finish zone.
-  const start = data.cells.find((c) => c.tags?.includes('START_FINISH'));
-  if (start) {
-    const zone = data.cells.filter(
-      (c) => c.zoneIndex === start.zoneIndex && c.laneIndex !== PIT_LANE
-    );
-    const zy = zone.map((c) => c.pos.y);
-    const zx = zone.map((c) => c.pos.x);
-    lanes.append(
-      svgEl('line', {
-        class: 'home-start',
-        x1: Math.min(...zx),
-        y1: Math.min(...zy) - 8,
-        x2: Math.max(...zx),
-        y2: Math.max(...zy) + 8
-      })
-    );
-  }
-
-  // Cars: one per main lane; the first also takes a pit lap every other lap (two laps in one path).
-  const pitLap = pitLapPoints(data);
-  MAIN_LANES.forEach((lane, i) => {
-    const lanePts = points(laneCells(data, lane));
-    if (lanePts.length === 0) return;
-    const g = svgEl('g', { class: 'home-car', 'data-lane': lane });
-    const seconds = must(LAP_SECONDS[i % LAP_SECONDS.length], 'lap time');
-    let pathId = `home-lane-${lane}`;
-    let heading = headingAt(lanePts, 0);
-    let at = must(lanePts[0], 'start of the lane');
-
-    if (i === 0 && pitLap) {
-      // normal lap from the rejoin cell, then the pit lap, which ends where this one starts
-      const startAt = must(pitLap[0], 'start of the pit lap');
-      const from = lanePts.findIndex((p) => p.x === startAt.x && p.y === startAt.y);
-      const around = from < 0 ? lanePts : [...lanePts.slice(from), ...lanePts.slice(0, from)];
-      const lap = [...around, ...pitLap];
-      defs.append(svgEl('path', { id: 'home-pit-lap', d: pathData(lap, true) }));
-      pathId = 'home-pit-lap';
-      heading = headingAt(lap, 0);
-      at = must(lap[0], 'start of the lap');
-    }
-
-    if (options.reducedMotion) {
-      // static: each car waits at the start of its path, facing along it
-      g.setAttribute('transform', `translate(${at.x} ${at.y}) rotate(${heading})`);
+      for (const lap of laps) lap.play();
     } else {
-      const motion = svgEl('animateMotion', {
-        dur: `${seconds * (pathId === 'home-pit-lap' ? 2 : 1)}s`,
-        begin: `${-i * 3.1}s`,
-        repeatCount: 'indefinite',
-        rotate: 'auto'
-      });
-      motion.append(svgEl('mpath', { href: `#${pathId}` }));
-      g.append(motion);
+      for (const lap of laps) lap.pause();
     }
-    g.append(carImage(i));
-    cars.append(g);
-  });
-}
-
-/** Pauses the laps while the home page is not on screen, so a race or a lobby pays nothing for them. */
-export function setHomeTrackRunning(svg: SVGSVGElement, running: boolean) {
-  if (running) svg.unpauseAnimations?.();
-  else svg.pauseAnimations?.();
+  };
+  lessMotion?.addEventListener('change', update);
+  document.addEventListener('visibilitychange', update);
+  // Off while the page is scrolled past the track or shows another screen (not in jsdom, where the cars stand still)
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      onScreen = entries.at(-1)?.isIntersecting ?? false;
+      update();
+    }).observe(root);
+  }
 }

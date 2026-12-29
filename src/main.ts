@@ -47,7 +47,8 @@ import {
 import type { SeasonCars } from './game/race/race_session';
 import { importFresh } from './ui/lazy';
 import { listSavedRaces, loadSavedRace, saveRace, type SavedRace } from './ui/recap_store';
-import { renderHomeTrack, setHomeTrackRunning } from './ui/home_track';
+import { mountHomeTrack } from './ui/home_track';
+import { showTrackPicture } from './ui/track_picture';
 import { mountVersion, renderVersion, type ServerVersion } from './ui/version';
 import { showUncaughtErrors, startRenderProbe } from './ui/diagnostics';
 import { NO_WEBGL_MESSAGE, webglSupported } from './ui/webgl_support';
@@ -82,7 +83,6 @@ function el<T extends HTMLElement>(id: string): T {
 
 const app = el('app');
 showUncaughtErrors(el('crashReport'));
-const homeTrack = must(document.querySelector<SVGSVGElement>('#homeTrack'), 'element #homeTrack');
 const statusLine = el('statusLine');
 const homeNotice = el('homeNotice');
 const homeName = el<HTMLInputElement>('homeName');
@@ -90,6 +90,7 @@ const homeJoinCode = el<HTMLInputElement>('homeJoinCode');
 const homeButtons = ['homeQuickBtn', 'homeCreateBtn', 'homeJoinBtn'].map((id) =>
   el<HTMLButtonElement>(id)
 );
+const lobbyCard = el('lobbyCard');
 const lobbyTitle = el('lobbyTitle');
 const lobbyNote = el('lobbyNote');
 const lobbyPlayersBlock = el('lobbyPlayersBlock');
@@ -104,6 +105,7 @@ const lobbyHumansField = el('lobbyHumansField');
 const lobbyBots = el<HTMLSelectElement>('lobbyBots');
 const lobbyLaps = el<HTMLInputElement>('lobbyLaps');
 const lobbyTrack = el<HTMLSelectElement>('lobbyTrack');
+const lobbyTrackPicture = el('lobbyTrackPicture');
 lobbyTrack.replaceChildren(
   ...TRACK_CHOICES.map((track) => new Option(track.name, track.id, track.id === DEFAULT_TRACK_ID))
 );
@@ -135,6 +137,7 @@ const homeRaces = el('homeRaces');
 const homeRaceList = el('homeRaceList');
 const homeSeason = el('homeSeason');
 const lobbySeasonBtn = el<HTMLButtonElement>('lobbySeasonBtn');
+const lobbySeasonHint = el('lobbySeasonHint');
 const resultsSeason = el('resultsSeason');
 const resultsSeasonLine = el('resultsSeasonLine');
 const hud = el('hud');
@@ -526,7 +529,7 @@ function getComposition(): RaceComposition {
       seed: lastLobby.raceState?.seed ?? 0
     };
   }
-  // A season race is built from the season, never from the Quick race card (#273)
+  // A season race is built from the season, never from the race setup (#273)
   if (season && seasonRaceIndex !== null) {
     const race = must(season.races[seasonRaceIndex], 'race of the season');
     return {
@@ -581,7 +584,6 @@ function showScreen(screen: Screen) {
     raceOver = false;
     replayBar.stop();
   }
-  setHomeTrackRunning(homeTrack, screen === 'home');
   // the race screen can leave the page (or the home screen) scrolled; a screen opens at its top. Only on a change:
   // every lobby update calls showScreen("lobby") again and must not throw the scroll back
   if (changed) {
@@ -659,7 +661,7 @@ function playNextSeasonRace() {
   navigate({ name: 'soloRace' });
 }
 
-// The cars and the bot level are the Quick race card's.
+// The cars and the bot level are the race setup's.
 function startNewSeason() {
   if (mode !== 'solo' || backendBusy || soloSettings.botCars < 1) return;
   if (!webglSupported()) {
@@ -730,7 +732,7 @@ function saveFinishedRace(
 }
 
 // A finished solo race goes to the server's public history (#170), anonymous (the log holds no name). On by default, the
-// player can untick the box in the Quick race card; only an explicit "0" is remembered as off. The server replays the
+// player can untick the box in the race setup; only an explicit "0" is remembered as off. The server replays the
 // log before keeping it. Never in the way: it runs after the results are up, and a failure only says so.
 const SHARE_KEY = 'srp:share-solo';
 let shareSolo = true;
@@ -909,7 +911,10 @@ function renderLobby() {
   const waiting = !online || lobby?.status === 'WAITING';
   const settings = lobby?.settings;
 
-  lobbyTitle.textContent = online ? 'Lobby' : 'Quick race';
+  // the race setup of a solo race and the online lobby are one screen with two looks (`.is-solo` in style.css)
+  lobbyCard.classList.toggle('is-solo', !online);
+  lobbyTitle.textContent = online ? 'Lobby' : 'Race setup';
+  lobbyLeaveBtn.textContent = online ? 'Leave' : 'Home';
   lobbyPlayersBlock.hidden = !online;
   lobbyInviteBlock.hidden = !online;
   lobbyHumansField.hidden = !online;
@@ -920,6 +925,7 @@ function renderLobby() {
   lobbyLaps.value = String(settings?.raceLaps ?? soloSettings.raceLaps);
   lobbyBotLevel.value = settings?.botLevel ?? soloSettings.botLevel;
   lobbyTrack.value = settings?.trackId ?? soloSettings.trackId;
+  if (!online) void showTrackPicture(lobbyTrackPicture, soloSettings.trackId);
   // A championship lobby (#273): the calendar sets the track and the laps of the race to come
   const onlineSeason = online && settings?.season === true;
   const runningSeason = lobby?.season && !isSeasonFinished(lobby.season) ? lobby.season : undefined;
@@ -960,11 +966,12 @@ function renderLobby() {
   const seasonRunning = season !== null && !isSeasonFinished(season);
   lobbySeasonBtn.hidden = online || sandbox;
   lobbySeasonBtn.disabled = backendBusy || seasonRunning || soloSettings.botCars < 1;
-  lobbySeasonBtn.title = seasonRunning
-    ? 'A championship is running: finish or abandon it first.'
+  lobbySeasonHint.hidden = sandbox;
+  lobbySeasonHint.textContent = seasonRunning
+    ? 'A championship is running: finish or abandon it on the home page first.'
     : soloSettings.botCars < 1
       ? 'A championship needs at least one bot.'
-      : '';
+      : 'Or 4 races in a row against these bots, for points. The tracks and laps are set for you.';
   const canPlayAgain =
     online && lobby?.status === 'FINISHED' && lobby.terminationReason === 'race_finished';
   lobbyPlayAgainBtn.hidden = !(canPlayAgain && isHost);
@@ -1081,6 +1088,7 @@ function leaveOnline() {
 function kickToHome(message: string) {
   leaveOnline();
   navigate({ name: 'home' }, 'replace');
+  setStatus('', true); // "joining ...": the notice says how that went
   showNotice(message);
 }
 
@@ -1986,9 +1994,7 @@ void backendClient
     }
   });
 window.setInterval(renderTurnTimer, 250);
-renderHomeTrack(homeTrack, undefined, {
-  reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-});
+mountHomeTrack(el('homeTrack'));
 startRouter((route, source) => void handleRoute(route, source));
 if (positionReady && currentRoute().name === 'home') {
   // The URL stays as it is, so a reload plays the same position again.

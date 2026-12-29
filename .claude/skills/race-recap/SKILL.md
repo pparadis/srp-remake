@@ -32,10 +32,10 @@ names, trackId }` to a seated player once somebody has won (409 before, 401 bad 
   (`result.order`, the recap's places from `RaceSession.recapInfo().order` = `finishOrder`), so the table outlives the
   saved races (only the last 10 are kept); a result links to its recap while that saved race still exists.
   `loadSeason` drops a broken one. One started before a rule change carries on under the new rules, with its points.
-- A season race is built from the season, never from the Quick race card: `getComposition()` in `main.ts` gives its
+- A season race is built from the season, never from the race setup: `getComposition()` in `main.ts` gives its
   track, laps, seed and bots, and `seasonCars()` pins names, styles (`RaceSeat.style`) and the grid on the session
   (`RaceSessionSetup.names/styles/grid`, through the `REG_SEASON_CARS` registry key). The cars and bot level are the
-  Quick race card's when "Start championship" is pressed. The grid of race 3 is the
+  race setup's when "Start championship" is pressed. The grid of race 3 is the
   standings reversed (`seasonGrid`): `createRace(..., grid)` and `RaceLog.grid` take it, `replayRace` and the upload
   accept it (`createRace` refuses a grid that is not one slot per car, so a bad upload is a 400).
 - No restart: Next race marks the race `started`; one that is not finished (back, the tab closed and reopened) is

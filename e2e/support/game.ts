@@ -111,7 +111,7 @@ export async function startRace(page: Page, opts: { keepGridSetup?: boolean } = 
   await waitForRace(page, opts);
 }
 
-/** Home -> Quick race -> settings -> Start; ends on the Race screen. */
+/** Home -> Race now -> settings -> Start; ends on the Race screen. */
 export async function quickRace(
   page: Page,
   opts: {

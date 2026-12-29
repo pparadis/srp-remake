@@ -26,121 +26,119 @@
   <body data-screen="home">
     <section id="screen-home" data-screen="home" class="screen">
       <div class="home">
-        <header class="home-head">
-          <h1 class="home-title">SRP Racing</h1>
-          <p class="home-tagline">Turn-based racing. Every lap is a decision.</p>
-        </header>
+        <div class="home-hero">
+          <h1 class="home-title">
+            <span class="home-plate">S</span><span class="home-plate">R</span
+            ><span class="home-plate">P</span> <span class="home-word">Racing</span>
+          </h1>
 
-        <div class="card home-cta">
-          <p id="homeNotice" class="notice" data-testid="home-notice" hidden></p>
-          <button
-            id="homeQuickBtn"
-            data-testid="home-quick"
-            type="button"
-            class="primary home-race"
-          >
-            Race now
-          </button>
-          <p class="home-sub">Solo against bots, no sign-up.</p>
-          <label class="field home-name">
-            <span>Racing as</span>
-            <input
-              id="homeName"
-              data-testid="home-name"
-              type="text"
-              value="Player"
-              maxlength="24"
-            />
-          </label>
-          <h2>Or race friends online</h2>
-          <button id="homeCreateBtn" data-testid="home-create" type="button">Create lobby</button>
-          <div class="row">
-            <input
-              id="homeJoinCode"
-              data-testid="home-join-code"
-              type="text"
-              placeholder="Lobby code"
-              aria-label="Lobby code"
-            />
-            <button id="homeJoinBtn" data-testid="home-join" type="button">Join with code</button>
+          <div class="home-start">
+            <p id="homeNotice" class="notice" data-testid="home-notice" hidden></p>
+            <p class="home-tagline">Turn-based racing. Every lap is a decision.</p>
+            <label class="field home-name">
+              <span>Racing as</span>
+              <input
+                id="homeName"
+                data-testid="home-name"
+                type="text"
+                value="Player"
+                maxlength="24"
+                autocomplete="nickname"
+              />
+            </label>
+            <button
+              id="homeQuickBtn"
+              data-testid="home-quick"
+              type="button"
+              class="primary home-race"
+            >
+              Race now
+            </button>
+            <p class="home-solo">Solo against bots, no sign-up.</p>
           </div>
-          <button id="homeHistoryBtn" data-testid="home-history" type="button">
-            Public race history
-          </button>
+
+          <div class="home-view">
+            <div
+              id="homeTrack"
+              class="home-track"
+              data-testid="home-track"
+              role="img"
+              aria-label="Cars lapping the oval, one of them driving through the pit lane"
+            ></div>
+          </div>
         </div>
 
-        <div id="homeSeason" class="card home-season" data-testid="home-season"></div>
-        <div id="homeOnlineSeason" class="card home-season" data-testid="home-online-season" hidden>
-          <h2>Online championship</h2>
-          <p id="homeOnlineSeasonLabel" class="home-sub" data-testid="online-season-label"></p>
-          <button id="homeOnlineSeasonBtn" data-testid="online-season-resume" type="button">
-            Resume in a new lobby
-          </button>
+        <div class="home-more">
+          <section class="home-block">
+            <h2>Race friends online</h2>
+            <button id="homeCreateBtn" data-testid="home-create" type="button">Create lobby</button>
+            <div class="row">
+              <input
+                id="homeJoinCode"
+                data-testid="home-join-code"
+                type="text"
+                placeholder="Lobby code"
+                aria-label="Lobby code"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <button id="homeJoinBtn" data-testid="home-join" type="button">Join with code</button>
+            </div>
+          </section>
+
+          <div class="home-block">
+            <section id="homeSeason" class="home-season" data-testid="home-season"></section>
+            <section
+              id="homeOnlineSeason"
+              class="home-season"
+              data-testid="home-online-season"
+              hidden
+            >
+              <h2>Online championship</h2>
+              <p id="homeOnlineSeasonLabel" class="home-sub" data-testid="online-season-label"></p>
+              <button id="homeOnlineSeasonBtn" data-testid="online-season-resume" type="button">
+                Resume in a new lobby
+              </button>
+            </section>
+          </div>
+
+          <section class="home-block">
+            <h2>Past races</h2>
+            <p class="home-sub">See how other races were won, move by move.</p>
+            <button id="homeHistoryBtn" data-testid="home-history" type="button">
+              Public race history
+            </button>
+            <div id="homeRaces" class="home-races" data-testid="home-races" hidden>
+              <h3>Your last races</h3>
+              <ul id="homeRaceList"></ul>
+            </div>
+          </section>
+
+          <section class="home-block home-how">
+            <h2>How to race</h2>
+            <ol class="home-steps">
+              <li>On your turn, drag your car to a marked cell, or tap the cell.</li>
+              <li>
+                Every move wears your tires and burns fuel. Stop in the pits before they run out.
+              </li>
+              <li>The first car to finish the last lap wins.</li>
+            </ol>
+          </section>
+
+          <button
+            id="version"
+            data-testid="version"
+            type="button"
+            class="version"
+            title="Click to copy the version"
+          ></button>
         </div>
-
-        <div id="homeRaces" class="card home-races" data-testid="home-races" hidden>
-          <h2>Recent races</h2>
-          <ul id="homeRaceList"></ul>
-        </div>
-
-        <svg
-          id="homeTrack"
-          class="home-track"
-          data-testid="home-track"
-          role="img"
-          aria-label="Three cars lapping the track, one of them stopping in the pit lane"
-          preserveAspectRatio="xMidYMid meet"
-        ></svg>
-
-        <ul class="home-pitch">
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            <div>
-              <strong>Plan your stint</strong>
-              <span>Tires and fuel wear with every move, and each lane costs differently.</span>
-            </div>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h12l-3 4 3 4H6" /></svg>
-            <div>
-              <strong>Box at the right time</strong>
-              <span>Pit stops win or lose races.</span>
-            </div>
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="8" cy="9" r="3" />
-              <circle cx="16" cy="9" r="3" />
-              <path d="M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5" />
-            </svg>
-            <div>
-              <strong>Race bots or friends</strong>
-              <span>Easy, Normal and Hard bots, or an online lobby you share by link.</span>
-            </div>
-          </li>
-        </ul>
-
-        <ol class="home-steps">
-          <li>Drag your car to a highlighted cell.</li>
-          <li>Watch your tires and fuel.</li>
-          <li>First across the line after N laps wins.</li>
-        </ol>
-
-        <button
-          id="version"
-          data-testid="version"
-          type="button"
-          class="version"
-          title="Click to copy the version"
-        ></button>
       </div>
     </section>
 
     <section id="screen-lobby" data-screen="lobby" class="screen">
-      <div class="card">
+      <div id="lobbyCard" class="card">
         <h1 id="lobbyTitle" data-testid="lobby-title">Lobby</h1>
         <p id="lobbyNote" class="notice" data-testid="lobby-note" hidden></p>
         <div id="lobbyPlayersBlock">
@@ -165,100 +163,114 @@
           <h2>Chat</h2>
           <div id="lobbyChatSlot"></div>
         </div>
-        <h2>Settings</h2>
-        <div class="row wrap">
-          <label class="field" id="lobbyHumansField">
-            <span>Humans</span>
-            <select id="lobbyHumans" data-testid="lobby-humans">
-              <option value="1">1</option>
-              <option value="2" selected>2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="10">10</option>
-              <option value="11">11</option>
-            </select>
+        <div
+          id="lobbyTrackPicture"
+          class="setup-track solo-only"
+          data-testid="lobby-track-picture"
+          role="img"
+        ></div>
+        <div class="race-options">
+          <h2 class="online-only">Settings</h2>
+          <div class="row wrap">
+            <div class="option-group">
+              <h2 class="solo-only">Track and laps</h2>
+              <label class="field" id="lobbyTrackField">
+                <span>Track</span>
+                <select id="lobbyTrack" data-testid="lobby-track"></select>
+              </label>
+              <label class="field">
+                <span>Laps</span>
+                <input
+                  id="lobbyLaps"
+                  data-testid="lobby-laps"
+                  type="number"
+                  min="1"
+                  max="50"
+                  step="1"
+                  value="5"
+                />
+              </label>
+            </div>
+            <div class="option-group">
+              <h2 class="solo-only">Rivals</h2>
+              <label class="field" id="lobbyHumansField">
+                <span>Humans</span>
+                <select id="lobbyHumans" data-testid="lobby-humans">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Bots</span>
+                <select id="lobbyBots" data-testid="lobby-bots">
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3" selected>3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                </select>
+              </label>
+              <label class="field" id="lobbyBotLevelField">
+                <span>Bot level</span>
+                <select id="lobbyBotLevel" data-testid="lobby-bot-level">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </label>
+            </div>
+            <label class="field" id="lobbyTurnTimerField">
+              <span>Turn timer</span>
+              <select id="lobbyTurnTimer" data-testid="lobby-turn-timer">
+                <option value="0">Off</option>
+                <option value="30">30 s</option>
+                <option value="60" selected>60 s</option>
+                <option value="120">2 min</option>
+              </select>
+            </label>
+          </div>
+          <label class="field check" id="lobbySeasonField">
+            <span>
+              <input id="lobbySeason" data-testid="lobby-season-toggle" type="checkbox" />
+              Championship
+            </span>
+            <small>
+              4 races on the same cars, F1 points, the grid reversed in race 3. The cars, the bots
+              and the tracks are fixed from the first race.
+            </small>
           </label>
-          <label class="field">
-            <span>Bots</span>
-            <select id="lobbyBots" data-testid="lobby-bots">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3" selected>3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="10">10</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Laps</span>
-            <input
-              id="lobbyLaps"
-              data-testid="lobby-laps"
-              type="number"
-              min="1"
-              max="50"
-              step="1"
-              value="5"
-            />
-          </label>
-          <label class="field" id="lobbyTrackField">
-            <span>Track</span>
-            <select id="lobbyTrack" data-testid="lobby-track"></select>
-          </label>
-          <label class="field" id="lobbyBotLevelField">
-            <span>Bot level</span>
-            <select id="lobbyBotLevel" data-testid="lobby-bot-level">
-              <option value="easy">Easy</option>
-              <option value="normal" selected>Normal</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-          <label class="field" id="lobbyTurnTimerField">
-            <span>Turn timer</span>
-            <select id="lobbyTurnTimer" data-testid="lobby-turn-timer">
-              <option value="0">Off</option>
-              <option value="30">30 s</option>
-              <option value="60" selected>60 s</option>
-              <option value="120">2 min</option>
-            </select>
+          <div id="lobbySeasonBlock" hidden>
+            <p id="lobbySeasonStatus" data-testid="lobby-season-status"></p>
+            <button id="lobbyStandingsBtn" data-testid="lobby-season-standings" type="button">
+              Standings
+            </button>
+          </div>
+          <label class="field check" id="lobbyShareField">
+            <span>
+              <input id="lobbyShare" data-testid="lobby-share" type="checkbox" />
+              Share my races anonymously
+            </span>
+            <small>
+              The moves of each finished solo race go to the public history: no name, no account.
+              Untick to keep your races to yourself.
+            </small>
           </label>
         </div>
-        <label class="field check" id="lobbySeasonField">
-          <span>
-            <input id="lobbySeason" data-testid="lobby-season-toggle" type="checkbox" />
-            Championship
-          </span>
-          <small>
-            4 races on the same cars, F1 points, the grid reversed in race 3. The cars, the bots and
-            the tracks are fixed from the first race.
-          </small>
-        </label>
-        <div id="lobbySeasonBlock" hidden>
-          <p id="lobbySeasonStatus" data-testid="lobby-season-status"></p>
-          <button id="lobbyStandingsBtn" data-testid="lobby-season-standings" type="button">
-            Standings
-          </button>
-        </div>
-        <label class="field check" id="lobbyShareField">
-          <span>
-            <input id="lobbyShare" data-testid="lobby-share" type="checkbox" />
-            Share my races anonymously
-          </span>
-          <small>
-            The moves of each finished solo race go to the public history: no name, no account.
-            Untick to keep your races to yourself.
-          </small>
-        </label>
         <div id="lobbyInviteBlock">
           <h2>Invite link</h2>
           <div class="row">
@@ -266,12 +278,9 @@
             <button id="lobbyCopyBtn" data-testid="lobby-copy" type="button">Copy</button>
           </div>
         </div>
-        <div class="row wrap">
+        <div class="row wrap lobby-actions">
           <button id="lobbyStartBtn" data-testid="lobby-start" type="button" class="primary">
             Start race
-          </button>
-          <button id="lobbySeasonBtn" data-testid="lobby-season" type="button">
-            Start championship
           </button>
           <button
             id="lobbyPlayAgainBtn"
@@ -283,6 +292,10 @@
             Play again
           </button>
           <button id="lobbyLeaveBtn" data-testid="lobby-leave" type="button">Leave</button>
+          <p id="lobbySeasonHint" class="solo-only" data-testid="lobby-season-hint"></p>
+          <button id="lobbySeasonBtn" data-testid="lobby-season" type="button">
+            Start championship
+          </button>
         </div>
       </div>
     </section>

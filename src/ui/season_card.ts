@@ -67,7 +67,7 @@ function button(label: string, testid: string, onClick: () => void): HTMLButtonE
 }
 
 /**
- * No season: "New championship" (the cars and the bot level are picked on the Quick race card). Running: where it
+ * No season: "New championship" (the cars and the bot level are picked on the race setup). Running: where it
  * stands, Next race, Standings and Abandon. Finished: the champion, Standings and New championship.
  */
 export function renderSeasonCard(

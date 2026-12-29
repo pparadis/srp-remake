@@ -467,7 +467,21 @@ input[type='checkbox'] {
     align-self: flex-start;
     max-width: calc(100vw - 32px);
     margin: 0 8px 4px;
+    white-space: normal;
   }
+}
+
+/* On the home page it is a bar across the bottom, under the page on every screen: whole, however long. */
+body[data-screen='home'] #statusLine:not([hidden]) {
+  position: static;
+  flex: none;
+  align-self: stretch;
+  max-width: none;
+  margin: 0;
+  padding: 6px calc(16px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
+  border-radius: 0;
+  white-space: normal;
 }
 
 /* The race screen has its own HUD; the status line would sit on its buttons. */
@@ -1534,167 +1548,261 @@ body:has(#replayBar:not([hidden])) #hud .hud-actions {
   color: var(--ink-soft);
 }
 
-/* ---- Home page: hero, pitch, call to action ---- */
-
+/* ---- Home page (#348): the sign, "Race now" and the track on the sky, everything else on the wall below ---- */
 body[data-screen='home'] #screen-home {
+  display: block;
   overflow-y: auto;
-  align-items: flex-start;
+  padding: 0;
 }
 
-#screen-home .home {
-  margin: auto;
-  width: min(1040px, 100%);
+.home {
+  --side-left: calc(clamp(16px, 5vw, 72px) + env(safe-area-inset-left));
+  --side-right: calc(clamp(16px, 5vw, 72px) + env(safe-area-inset-right));
+
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-hero {
+  --sign: clamp(92px, 16vw, 236px);
+
+  /* the next part always shows a little: there is more below */
+  min-height: clamp(236px, min(74dvh, 62vw), 760px);
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas:
-    'head  cta'
-    'track cta'
-    'pitch steps';
-  gap: 20px 32px;
-  align-items: start;
+  grid-template-columns: var(--sign) minmax(236px, 330px) minmax(0, 1fr);
+  column-gap: clamp(16px, 4.5vw, 64px);
+  padding: 0 var(--side-right) 0 var(--side-left);
+  border-bottom: 10px solid var(--red);
 }
 
-#screen-home .home-head {
-  grid-area: head;
-}
-
-#screen-home .home-title {
+/* the painted sign: a post as tall as the hero with a plate for each letter */
+.home-title {
   margin: 0;
-  font: 400 46px/1 var(--font-sign);
+  box-sizing: border-box;
+  padding: calc(clamp(8px, 2dvh, 18px) + env(safe-area-inset-top)) calc(var(--sign) * 0.06)
+    clamp(8px, 3dvh, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--sign) * 0.04);
+  background: var(--navy);
+  font: 400 1em/1 var(--font-sign);
+  text-align: center;
 }
 
-#screen-home .home-tagline {
-  margin: 6px 0 0;
-  font-size: 22px;
+.home-plate {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--corner);
+  background: var(--red);
+  color: #fff;
+  font-size: min(calc(var(--sign) * 0.66), 19dvh);
+}
+
+.home-plate:nth-child(2) {
+  background: var(--amber);
+  color: var(--navy);
+}
+
+.home-plate:nth-child(3) {
+  background: var(--wall);
+  color: var(--navy);
+}
+
+.home-word {
+  padding-top: calc(var(--sign) * 0.06);
+  color: var(--amber);
+  font-size: calc(var(--sign) * 0.19);
+}
+
+.home-start {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 2.2dvh, 18px);
+  padding: calc(10px + env(safe-area-inset-top)) 0 14px;
+}
+
+.home-start p {
+  margin: 0;
+}
+
+.home-tagline {
+  font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 650;
   line-height: 1.2;
+  text-wrap: balance;
 }
 
-#screen-home .home-cta {
-  grid-area: cta;
-  width: 100%;
-}
-
-#screen-home .home-race {
-  height: 64px;
-  font-size: 28px;
-  font-weight: 850;
-}
-
-#screen-home .home-sub {
-  margin: 0 0 2px;
-  color: var(--ink-soft);
-}
-
-#screen-home .home-name {
+.home-name {
   flex-direction: row;
   align-items: center;
   gap: 10px;
+  font-size: 16px;
   font-weight: 650;
 }
 
-#screen-home .home-name input {
+.home-name span {
+  flex: none;
+}
+
+.home-name input {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-#screen-home .home-track {
-  grid-area: track;
+.home-race {
+  min-height: clamp(56px, 10dvh, 80px);
+  font-size: clamp(26px, 2.4vw, 32px);
+  font-weight: 850;
+}
+
+/* The track starts beside the button and runs off the page at the top, the bottom and the right. */
+.home-view {
+  position: relative;
+}
+
+.home-track {
+  position: absolute;
+  top: -12%;
+  left: 0;
+  height: 124%;
+}
+
+.home-track svg,
+.setup-track svg {
+  display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 1000 / 440;
-  background: var(--navy);
-  border-radius: var(--corner);
+  height: 100%;
 }
 
-#screen-home .home-lane {
-  fill: none;
-  stroke-width: 11;
+.track-number {
+  fill: #fff;
+  stroke: var(--navy);
+  stroke-width: 3px;
   stroke-linejoin: round;
-  stroke-opacity: 0.4;
+  paint-order: stroke;
+  text-anchor: middle;
+  font: 400 15px var(--font-sign);
 }
 
-#screen-home .home-lane-1 {
-  stroke: var(--lane-1);
+.track-number.is-dark {
+  fill: var(--navy);
+  stroke: #fff;
 }
 
-#screen-home .home-lane-2 {
-  stroke: var(--lane-2);
+.home-car {
+  overflow: visible;
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* its own layer: the browser moves it without painting the track again */
+  will-change: transform;
 }
 
-#screen-home .home-lane-3 {
-  stroke: var(--lane-3);
+.home-more {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 28px clamp(24px, 4vw, 56px);
+  padding: 22px var(--side-right) calc(14px + env(safe-area-inset-bottom)) var(--side-left);
+  background: var(--wall);
+  --ink-soft: var(--slate);
 }
 
-#screen-home .home-lane-pit {
-  stroke: var(--lane-pit);
-  stroke-width: 8;
-  stroke-dasharray: 10 8;
+.home-block,
+.home-season {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
 }
 
-#screen-home .home-box {
-  fill: none;
-  stroke: var(--lane-pit);
-  stroke-width: 2;
-  opacity: 0.7;
+.home-block h2,
+.home-block h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
-#screen-home .home-start {
-  stroke: var(--wall);
-  stroke-width: 4;
-  stroke-dasharray: 5 5;
+.home-block h3 {
+  margin-top: 8px;
+  font-size: 17px;
 }
 
-#screen-home .home-pitch,
-#screen-home .home-steps {
+/* its buttons side by side */
+.home-season {
+  flex-flow: row wrap;
+}
+
+.home-season > :is(h2, p) {
+  width: 100%;
+}
+
+.home-block .home-season + .home-season {
+  margin-top: 14px;
+}
+
+.home-sub {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.home-block .row {
+  width: 100%;
+  max-width: 340px;
+}
+
+.home-races,
+.home-races ul {
+  width: 100%;
+}
+
+.home-races ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.home-races button {
+  width: 100%;
+  padding: 6px 12px;
+  text-align: left;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.home-how {
+  grid-column: 1 / -1;
+}
+
+.home-steps {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-#screen-home .home-pitch {
-  grid-area: pitch;
-}
-
-#screen-home .home-pitch li {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-#screen-home .home-pitch svg {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  fill: none;
-  stroke: var(--navy);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-#screen-home .home-pitch strong {
-  display: block;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-#screen-home .home-steps {
-  grid-area: steps;
   counter-reset: step;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px clamp(24px, 4vw, 56px);
 }
 
-#screen-home .home-steps li {
+.home-steps li {
   counter-increment: step;
   display: flex;
   gap: 10px;
-  align-items: center;
 }
 
-#screen-home .home-steps li::before {
+.home-steps li::before {
   content: counter(step);
   flex: none;
   width: 28px;
@@ -1706,30 +1814,203 @@ body[data-screen='home'] #screen-home {
   font: 400 16px/28px var(--font-sign);
 }
 
-@media (min-width: 721px) {
-  #screen-home .version {
-    grid-column: 1 / -1;
+.home-more .version {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .home-more,
+  .home-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 720px) {
-  #screen-home .home {
+/* A phone held upright: the sign lies down, the track is a band under it, then the button. */
+@media (max-width: 560px) {
+  .home-more,
+  .home-steps {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'head'
-      'cta'
-      'track'
-      'pitch'
-      'steps';
-    gap: 16px;
   }
 
-  #screen-home .home-title {
-    font-size: 38px;
+  .home-hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
   }
 
-  #screen-home .home-tagline {
-    font-size: 18px;
+  .home-title {
+    flex-direction: row;
+    align-items: center;
+    gap: 2vw;
+    padding: calc(10px + env(safe-area-inset-top)) var(--side-right) 10px var(--side-left);
+  }
+
+  .home-plate {
+    flex: none;
+    width: 14vw;
+    height: 14vw;
+    font-size: 10.5vw;
+  }
+
+  .home-word {
+    margin-left: 1vw;
+    padding: 0;
+    font-size: 9vw;
+  }
+
+  .home-view {
+    order: 1;
+    height: clamp(130px, 27dvh, 240px);
+    overflow: hidden;
+  }
+
+  .home-track {
+    top: auto;
+    bottom: -14%;
+    left: -4%;
+    height: 190%;
+  }
+
+  .home-start {
+    order: 2;
+    align-self: stretch;
+    padding: 14px var(--side-right) 18px var(--side-left);
+  }
+}
+
+/* ---- Race setup (#348): the settings of a solo race on a white panel, the chosen track and Start race on the sky.
+   The online lobby is the same markup as one white card. ---- */
+#lobbyCard:not(.is-solo) .solo-only,
+#lobbyCard.is-solo .online-only {
+  display: none;
+}
+
+#lobbyCard:not(.is-solo) :is(.race-options, .option-group) {
+  display: contents;
+}
+
+#lobbyCard.is-solo {
+  --ink-soft: var(--navy);
+
+  width: min(1080px, 100%);
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  grid-template:
+    'title   title   title' auto
+    'options picture picture' auto
+    'options start   leave' auto
+    'options hint    hint' auto
+    'options season  season' auto
+    'options .       .' 1fr / minmax(284px, 0.85fr) minmax(0, 1fr) auto;
+  gap: 12px clamp(16px, 3vw, 32px);
+
+  & h1 {
+    grid-area: title;
+    font-size: clamp(26px, min(4vw, 9dvh), 40px);
+  }
+
+  & .setup-track {
+    grid-area: picture;
+  }
+
+  /* on a short phone screen Start race stays in view under it */
+  & .setup-track svg {
+    height: auto;
+    max-height: max(
+      110px,
+      calc(100dvh - 176px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    );
+  }
+
+  /* too small to read here */
+  & .track-number {
+    display: none;
+  }
+
+  & .race-options {
+    --ink-soft: var(--slate);
+
+    grid-area: options;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 16px 20px 20px;
+    border-top: 8px solid var(--red);
+    border-radius: 0 0 var(--corner) var(--corner);
+    background: var(--wall);
+  }
+
+  & .race-options > .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  & .option-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+
+  & .option-group h2 {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  & .option-group :is(select, input) {
+    width: 100%;
+  }
+
+  & .lobby-actions {
+    display: contents;
+  }
+
+  & #lobbyStartBtn {
+    grid-area: start;
+    min-height: 60px;
+    font-size: 24px;
+    font-weight: 850;
+  }
+
+  & #lobbyLeaveBtn {
+    grid-area: leave;
+    min-height: 60px;
+  }
+
+  & #lobbySeasonHint {
+    grid-area: hint;
+    text-wrap: pretty;
+    margin-top: 8px;
+  }
+
+  & #lobbySeasonBtn {
+    grid-area: season;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  #lobbyCard.is-solo {
+    grid-template:
+      'title   title' auto
+      'picture picture' auto
+      'options options' auto
+      'start   leave' auto
+      'hint    hint' auto
+      'season  season' auto / minmax(0, 1fr) auto;
+
+    & .race-options {
+      padding: 14px 16px 16px;
+      gap: 14px;
+    }
+
+    & .setup-track {
+      margin-inline: -8px;
+    }
   }
 }
 
@@ -2344,27 +2625,6 @@ body[data-screen='home'] #screen-home {
 
 .recap-detail b {
   font-weight: 800;
-}
-
-/* as wide as the column above it */
-.home-season,
-.home-races {
-  width: 100%;
-}
-
-.home-races ul {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-races button {
-  width: 100%;
-  margin: 3px 0;
-  padding: 6px 12px;
-  text-align: left;
-  font-weight: 600;
-  white-space: normal;
 }
 
 /* Board replay controls (#169): a bar over the bottom of the board, under the HUD panels' own dock. */

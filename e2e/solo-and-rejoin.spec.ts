@@ -102,7 +102,7 @@ test('solo: a finished race is shared to the public history unless the setting i
   await gotoHome(page);
   await page.getByTestId('home-quick').click();
   await expect(page.getByTestId('lobby-share')).toBeChecked();
-  // the setting is inside the Quick race card, not hanging off its side
+  // the setting is inside the race setup's panel, not hanging off its side
   const card = (await page.locator('#screen-lobby .card').boundingBox())!;
   const box = (await page.getByTestId('lobby-share').boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(card.x);

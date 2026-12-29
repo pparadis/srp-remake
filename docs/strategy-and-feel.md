@@ -64,9 +64,8 @@ menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
 
 ### Drafting on screen
 
-The rules are [`drafting`](features.md#drafting) and [`slingshot`](features.md#slingshot) (#83, #93, #98). The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; the compact
-phone bar shows a short chip instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`, 13px so the bar stays one
-line), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
+The rules are [`drafting`](features.md#drafting) and [`slingshot`](features.md#slingshot) (#83, #93, #98). The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; on a phone
+a short chip just under the top bar says it instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
 
 On the board:
 

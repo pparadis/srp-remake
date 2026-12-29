@@ -61,8 +61,8 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   `on conflict do nothing`, so duplicates are found by a select first). On Neon: `DATABASE_URL` is the pooled URL (the
   app's queries), `DATABASE_URL_UNPOOLED` the direct one (only the `create table`); `neon.ts` / `.neon` / `.env.local`
   are the Neon CLI's (`.neon` and `.env.local` stay out of git); work against the `dev` branch, not `production`.
-  The solo upload is on by default and can be turned off: the "Share my races anonymously" checkbox of the Quick race
-  card (`srp:share-solo`: only an explicit `0` means off; solo only) makes `main.ts` send each finished solo race with
+  The solo upload is on by default and can be turned off: the "Share my races anonymously" checkbox of the race
+  setup (`srp:share-solo`: only an explicit `0` means off; solo only) makes `main.ts` send each finished solo race with
   `backendClient.uploadRace` after the results are up (`results-shared` says how it went; a failure never touches the
   local recap; a sandbox race has no log, so nothing goes). Online races need no setting: the server stores them. The public history is browsed at `/history` (home button "Public race history",
   `src/ui/history_page.ts`, `backendClient.listRaces`); `/history/:id` and `/history/:id/board` are the same recap and
