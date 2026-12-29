@@ -144,15 +144,16 @@ export class RaceScene extends Phaser.Scene {
   private readonly activeHalos: Map<number, Phaser.GameObjects.Image> = new Map();
   private activeHaloTween: Phaser.Tweens.Tween | null = null;
   private dragOrigin: { x: number; y: number } | null = null;
-  // The pit stop being chosen in the menu: whose car and on which turn, so a later server state cannot act on another.
+  // The pit stop being chosen in the menu: whose car, so a later server state cannot act on another.
   private pendingPit: {
     carId: number;
-    turnIndex: number;
     cell: TrackCell;
     origin: { x: number; y: number };
   } | null = null;
   /** The server's turn counter, from its last state (0 solo). The session's own index is the place in the round. */
   private serverTurn = 0;
+  /** `serverTurn` when the setup menu opened: what it offers is for that turn only. */
+  private menuTurn = 0;
   private setupPanel!: SetupPanel;
   private showCarsAndMoves = true;
   private confetti: Confetti | null = null;
@@ -557,7 +558,7 @@ export class RaceScene extends Phaser.Scene {
     }
     if (!applied) return;
     this.serverTurn = lobby.raceState?.turnIndex ?? 0;
-    this.dropStalePit(lobby);
+    this.dropStaleMenu(lobby);
     if (this.carTokens.size !== this.cars.length) {
       this.clearCarVisuals();
       this.spawnCarTokens();
@@ -910,24 +911,16 @@ export class RaceScene extends Phaser.Scene {
       return;
     }
 
-    const canControlActive =
-      this.editing || (this.canLocalControlActiveCar() && !this.raceFinished);
-    const mine = this.session.localCar()?.carId;
+    const canControlActive = this.session.controlsActive();
     for (const [carId, token] of this.carTokens.entries()) {
       token.setVisible(true);
       const active = carId === this.activeCar.carId;
-      token.setScale(active && canControlActive ? 1.1 : 1);
+      // the car the player may drag is on top: a neighbour's grab area (36x20, not turned) reaches over it
+      token
+        .setScale(active && canControlActive ? 1.1 : 1)
+        .setDepth(active && canControlActive ? 51 : 50);
       this.input.setDraggable(token, this.editing || (active && canControlActive));
-      // Your turn: a filled, pulsing frame. Waiting: a thin one stays on your car, and a rival on turn has a dashed one.
-      const rivalOnTurn = active && !this.raceFinished;
-      const frame =
-        active && canControlActive
-          ? 'turn'
-          : carId === mine
-            ? 'mine'
-            : rivalOnTurn
-              ? 'other'
-              : null;
+      const frame = this.session.frameOf(carId);
       const halo = this.activeHalos.get(carId);
       halo
         ?.setVisible(frame !== null)
@@ -937,7 +930,7 @@ export class RaceScene extends Phaser.Scene {
     }
 
     const activeHalo = this.activeHalos.get(this.activeCar.carId);
-    if (activeHalo && canControlActive && !this.stillMotion()) {
+    if (activeHalo && this.session.framePulses(this.activeCar.carId, this.stillMotion())) {
       const scale = 1 / bakeFactor();
       this.activeHaloTween = this.tweens.add({
         targets: activeHalo,
@@ -1335,6 +1328,7 @@ export class RaceScene extends Phaser.Scene {
   private openSetupPanel(
     options: Pick<SetupPanelOptions, 'title' | 'note' | 'onConfirm' | 'onCancel'>
   ) {
+    this.menuTurn = this.serverTurn;
     this.setupPanel.open({
       ...options,
       setup: this.activeCar.setup,
@@ -1417,7 +1411,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   private openPitModal(cell: TrackCell, origin: { x: number; y: number }) {
-    this.pendingPit = { carId: this.activeCar.carId, turnIndex: this.serverTurn, cell, origin };
+    this.pendingPit = { carId: this.activeCar.carId, cell, origin };
     const token = this.getActiveToken();
     if (token) token.disableInteractive();
     this.openSetupPanel({
@@ -1450,15 +1444,18 @@ export class RaceScene extends Phaser.Scene {
   }
 
   // Online, the turn can end (timer, host skip) or the race finish under the open menu: what it offers is gone.
-  private dropStalePit(lobby: PublicLobby) {
-    if (!this.pendingPit) return;
+  private dropStaleMenu(lobby: PublicLobby) {
+    if (!this.modalActive()) return;
     const finished = lobby.status === 'FINISHED' || this.session.finished;
-    if (!finished && this.serverTurn === this.pendingPit.turnIndex) return;
-    this.closePitModal(true); // the refresh that follows moves it to where the server says
+    if (!finished && this.serverTurn === this.menuTurn) return;
+    const what = this.pendingPit ? 'pit menu' : 'setup menu';
+    // the refresh that follows moves a pit stop's car to where the server says
+    if (this.pendingPit) this.closePitModal(true);
+    else this.setupPanel.close();
     if (finished) return;
     window.dispatchEvent(
       new CustomEvent('srp:toast', {
-        detail: { text: 'Turn over: pit menu closed', kind: 'info' }
+        detail: { text: `Turn over: ${what} closed`, kind: 'info' }
       })
     );
   }

@@ -230,6 +230,13 @@ describe('RaceSession: the marker of a target', () => {
     expect(pit.get('PIT_00')).toEqual({ shape: 'pit', tow: false, risk: 'none' });
   });
 
+  it('gives no warning in the pit lane, which is driven for free, however low the car', () => {
+    const inPits = markers({ cellId: 'PIT_01', tire: 0, fuel: 1 }, { cellId: 'Z20_L1_00' });
+    const lane = [...inPits].filter(([id]) => id.startsWith('PIT_'));
+    expect(lane.length).toBeGreaterThan(0);
+    expect(new Set(lane.map(([, m]) => m.risk))).toEqual(new Set(['none']));
+  });
+
   it('warns when the move leaves tire or fuel under 20%, and more when it leaves none', () => {
     const far = { cellId: 'Z20_L1_00' };
     const at = { cellId: 'Z04_L1_00' };
@@ -238,6 +245,32 @@ describe('RaceSession: the marker of a target', () => {
     expect(risks({ tire: 100, fuel: 100 })).toEqual(new Set(['none']));
     expect(risks({ tire: 100, fuel: 19 })).toEqual(new Set(['low']));
     expect(risks({ tire: 0.1, fuel: 100 })).toEqual(new Set(['empty']));
+  });
+});
+
+describe('RaceSession: the frame round a car', () => {
+  it('fills and pulses on your turn only, and does not pulse with less motion', () => {
+    const session = solo({ botCars: 2 });
+    const [me, bot, other] = session.cars as [Car, Car, Car];
+    expect([me, bot, other].map((c) => session.frameOf(c.carId))).toEqual(['turn', null, null]);
+    expect(session.framePulses(me.carId, false)).toBe(true);
+    expect(session.framePulses(me.carId, true)).toBe(false);
+    expect(session.framePulses(bot.carId, false)).toBe(false);
+    // waiting (cars still gliding): your car keeps a thin frame
+    session.setCarsMoving(true);
+    expect(session.frameOf(me.carId)).toBe('mine');
+    expect(session.framePulses(me.carId, false)).toBe(false);
+  });
+
+  it('marks a rival on turn, next to your own car', () => {
+    const session = solo({ botCars: 1 });
+    const [me, bot] = session.cars as [Car, Car];
+    session.recomputeTargets();
+    const [target] = [...session.validTargets.keys()];
+    expect(session.applyLocal({ type: 'move', targetCellId: target! })).toBe(true);
+    expect(session.activeCar.carId).toBe(bot.carId);
+    session.setCarsMoving(true); // the bot is on turn while the board still plays your move
+    expect([me, bot].map((c) => session.frameOf(c.carId))).toEqual(['mine', 'other']);
   });
 });
 

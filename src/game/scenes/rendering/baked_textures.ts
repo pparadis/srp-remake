@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { renderScale } from '../../hidpi';
 import { must } from '../../must';
 import { PALETTE } from '../../palette';
+import type { CarFrame } from '../../race/race_session';
 import { carPaint } from '../../systems/spawn_system';
 import { SIGN_FONT } from '../../ui_font';
 
@@ -205,12 +206,7 @@ export function carBodyTexture(scene: Phaser.Scene, spriteKey: string): string {
   });
 }
 
-/**
- * The frame round a car: `turn` (it is yours to move now), `mine` (your car, while you wait) and `other` (a rival on
- * turn, dashed). Drawn pointing up, like the cars.
- */
-export type CarFrame = 'turn' | 'mine' | 'other';
-
+/** The frame round a car (`RaceSession.frameOf`; a rival's is dashed). Drawn pointing up, like the cars. */
 export function carFrameTexture(scene: Phaser.Scene, frame: CarFrame): string {
   const [w, h] = [CAR_WIDTH + 8, CAR_LENGTH + 10];
   const pad = 3;

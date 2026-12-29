@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, playMyTurn, quickRace, waitForRace } from './support/game';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -162,7 +162,58 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   await context.close();
 });
 
-// Online the turn can end, or the race finish, with the pit menu open. Needs a real browser: what is checked is where the
+// The server's lobby states, sent as the page events main.ts sends: car 1 is this page's, on turn `turnIndex`. `pit`:
+// car 1 is one move before its box.
+function serverLobby(page: Page, scenario: string, pit: boolean) {
+  // The server's lobby: car 1 is this page's, on turn `turnIndex`.
+  return (turnIndex: number, activeSeat: number, ended: boolean) =>
+    page.evaluate(
+      ({ turnIndex, activeSeat, ended, human, pit }) => {
+        const state = window.__srp!.state();
+        const cars = state.cars.map((car, seat) => ({
+          ...car,
+          cellId: pit && car.carId === 1 ? 'PIT_04' : car.cellId,
+          seatIndex: seat,
+          playerId: seat === 0 ? 'me' : human ? 'them' : null,
+          ownerId: seat === 0 ? 'me' : 'them',
+          isBot: seat === 1 && !human,
+          moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
+          setupLocked: pit, // the pit cases: no grid setup offered over the board
+          name: `Car ${car.carId}`
+        }));
+        window.dispatchEvent(
+          new CustomEvent('srp:backend-lobby-state', {
+            detail: {
+              localPlayerId: 'me',
+              lobby: {
+                lobbyId: 'l',
+                status: ended ? 'FINISHED' : 'IN_RACE',
+                settings: { totalCars: 2, humanCars: human ? 2 : 1, botCars: human ? 0 : 1 },
+                raceState: {
+                  trackId: 'oval16_3lanes',
+                  raceLaps: 3,
+                  turnIndex,
+                  activeSeatIndex: activeSeat,
+                  winnerCarId: ended ? 2 : null,
+                  seed: 0,
+                  cars
+                }
+              }
+            }
+          })
+        );
+      },
+      { turnIndex, activeSeat, ended, human: scenario === 'the turn passes to a human', pit }
+    );
+}
+
+async function endTurn(send: ReturnType<typeof serverLobby>, scenario: string) {
+  if (scenario === 'race ends') await send(1, 0, true);
+  else if (scenario === 'the turn comes round again') await send(3, 0, false);
+  else await send(2, 1, false);
+}
+
+// Online the turn can end, or the race finish, with the pit menu (or the grid setup menu) open. Needs a real browser: what is checked is where the
 // scene draws the car tokens. The server's states are sent as the page events main.ts sends, so no timer is waited out.
 for (const scenario of [
   'the turn passes to the bot',
@@ -170,6 +221,37 @@ for (const scenario of [
   'the turn comes round again', // a dropped connection: the states in between never arrived
   'race ends'
 ]) {
+  test(`a grid setup menu open when ${scenario}: it closes and the race screen works`, async ({
+    page
+  }) => {
+    const errors = collectErrors(page);
+    await quickRace(page, { bots: 1, laps: 3 });
+    const send = serverLobby(page, scenario, false);
+    const panel = page.getByTestId('setup-panel');
+    await send(1, 0, false);
+    await page.getByTestId('hud-setup').click();
+    await expect(panel).toBeVisible();
+
+    await send(1, 0, false); // the same turn again: the menu stays
+    await expect(panel).toBeVisible();
+    await endTurn(send, scenario);
+    await expect(panel).toBeHidden();
+    await expect(page.locator('#screen-race')).not.toHaveAttribute('inert');
+    if (scenario !== 'race ends') {
+      await expect(page.getByTestId('hud-toast')).toHaveText('Turn over: setup menu closed');
+      // back on turn before the first move: the car can be dragged, and the menu opens again and stays
+      await send(5, 0, false);
+      const probe = () => page.evaluate(() => window.__srp!.pointerProbe().draggableCarIds);
+      expect(await probe()).toEqual([1]);
+      await page.getByTestId('hud-setup').click();
+      await send(5, 0, false);
+      await expect(panel).toBeVisible();
+      await page.getByTestId('setup-cancel').click();
+      await expect(panel).toBeHidden();
+    }
+    expect(errors).toEqual([]);
+  });
+
   test(`a pit menu open when ${scenario}: it closes and every car is where the server says`, async ({
     page
   }) => {
@@ -185,46 +267,7 @@ for (const scenario of [
     await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
     await waitForRace(page);
 
-    // The server's lobby: car 1 is this page's, on turn `turnIndex`.
-    const send = (turnIndex: number, activeSeat: number, ended: boolean) =>
-      page.evaluate(
-        ({ turnIndex, activeSeat, ended, human }) => {
-          const state = window.__srp!.state();
-          const cars = state.cars.map((car, seat) => ({
-            ...car,
-            cellId: car.carId === 1 ? 'PIT_04' : car.cellId,
-            seatIndex: seat,
-            playerId: seat === 0 ? 'me' : human ? 'them' : null,
-            ownerId: seat === 0 ? 'me' : 'them',
-            isBot: seat === 1 && !human,
-            moveCycle: { index: 0, spent: [0, 0, 0, 0, 0] },
-            setupLocked: true, // no grid setup offered over the board
-            name: `Car ${car.carId}`
-          }));
-          window.dispatchEvent(
-            new CustomEvent('srp:backend-lobby-state', {
-              detail: {
-                localPlayerId: 'me',
-                lobby: {
-                  lobbyId: 'l',
-                  status: ended ? 'FINISHED' : 'IN_RACE',
-                  settings: { totalCars: 2, humanCars: human ? 2 : 1, botCars: human ? 0 : 1 },
-                  raceState: {
-                    trackId: 'oval16_3lanes',
-                    raceLaps: 3,
-                    turnIndex,
-                    activeSeatIndex: activeSeat,
-                    winnerCarId: ended ? 2 : null,
-                    seed: 0,
-                    cars
-                  }
-                }
-              }
-            })
-          );
-        },
-        { turnIndex, activeSeat, ended, human: scenario === 'the turn passes to a human' }
-      );
+    const send = serverLobby(page, scenario, true);
     await send(1, 0, false);
     const panel = page.getByTestId('setup-panel');
     const box = await page.evaluate(() => window.__srp!.cellScreenPos('BOX_01')!);
@@ -234,9 +277,7 @@ for (const scenario of [
 
     await send(1, 0, false); // the same turn again (a chat, a reconnect): the menu stays
     await expect(panel).toBeVisible();
-    if (scenario === 'race ends') await send(1, 0, true);
-    else if (scenario === 'the turn comes round again') await send(3, 0, false);
-    else await send(2, 1, false);
+    await endTurn(send, scenario);
     await expect(panel).toBeHidden();
     const toast = page.getByTestId('hud-toast');
     if (scenario !== 'race ends') await expect(toast).toHaveText('Turn over: pit menu closed');
