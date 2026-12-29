@@ -104,7 +104,7 @@ describe('main (solo flow)', () => {
 
   it('draws the home track with its cars at startup', async () => {
     await import('./main');
-    expect(document.querySelectorAll('#homeTrack .home-car')).toHaveLength(7);
+    expect(document.querySelectorAll('#homeTrack img.home-car')).toHaveLength(7);
     expect(document.querySelector('#homeTrack svg path')).not.toBeNull();
   });
 

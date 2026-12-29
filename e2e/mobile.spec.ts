@@ -590,6 +590,15 @@ test('phone held upright: the lobby settings and buttons wrap inside the card, n
   await page.goto('/solo');
   await check([...settings, 'lobby-bot-level', 'lobby-season']);
   await check(['lobby-start', 'lobby-leave'], 60); // the race setup's main button, and the one beside it
+  // Start race without a scroll, on short phones too (#348)
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [390, 664]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(tid(page, 'lobby-start')).toBeInViewport({ ratio: 1 });
+  }
   await createLobby(page);
   const online = ['lobby-humans', 'lobby-turn-timer', 'lobby-name', 'chat-input', 'chat-send'];
   await check([...settings, ...online, 'lobby-invite-link', 'lobby-copy', 'lobby-start']);

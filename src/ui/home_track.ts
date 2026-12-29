@@ -21,12 +21,12 @@ const CAR = { w: 20, h: 36.9 };
 /** The cars, spread out so that the part of the track on the page is never empty: the one of the pit lane drives through it every other lap. `at`: how far round its path it starts. */
 const FIELD = [
   { sprite: 0, lane: PIT_LANE, at: 0.93, seconds: 34 },
-  { sprite: 1, lane: MIDDLE_MAIN_LANE, at: 0.4, seconds: 18.5 },
-  { sprite: 3, lane: MIDDLE_MAIN_LANE, at: 0.73, seconds: 18.5 },
-  { sprite: 8, lane: MIDDLE_MAIN_LANE, at: 0.06, seconds: 18.5 },
-  { sprite: 2, lane: OUTER_MAIN_LANE, at: 0.22, seconds: 20 },
-  { sprite: 5, lane: OUTER_MAIN_LANE, at: 0.55, seconds: 20 },
-  { sprite: 7, lane: OUTER_MAIN_LANE, at: 0.88, seconds: 20 }
+  { sprite: 1, lane: MIDDLE_MAIN_LANE, at: 0.79, seconds: 18.5 },
+  { sprite: 3, lane: MIDDLE_MAIN_LANE, at: 0.12, seconds: 18.5 },
+  { sprite: 8, lane: MIDDLE_MAIN_LANE, at: 0.45, seconds: 18.5 },
+  { sprite: 2, lane: OUTER_MAIN_LANE, at: 0.61, seconds: 20 },
+  { sprite: 5, lane: OUTER_MAIN_LANE, at: 0.94, seconds: 20 },
+  { sprite: 7, lane: OUTER_MAIN_LANE, at: 0.27, seconds: 20 }
 ] as const;
 
 /** From the lane-1 line to the middle of the pit lane. */

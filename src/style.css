@@ -1668,9 +1668,9 @@ body[data-screen='home'] #screen-home {
 
 .home-track {
   position: absolute;
-  top: -12%;
+  top: -6%;
   left: 0;
-  height: 124%;
+  height: 112%;
 }
 
 .home-track svg,
@@ -2059,8 +2059,8 @@ body[data-screen='home'] #screen-home {
     grid-template:
       'title   title' auto
       'picture picture' auto
-      'options options' auto
       'start   leave' auto
+      'options options' auto
       'hint    hint' auto
       'season  season' auto / minmax(0, 1fr) auto;
 

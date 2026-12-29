@@ -85,6 +85,7 @@ const app = el('app');
 showUncaughtErrors(el('crashReport'));
 const statusLine = el('statusLine');
 const homeNotice = el('homeNotice');
+const homeStart = must(homeNotice.parentElement, 'the top of the home page');
 const homeName = el<HTMLInputElement>('homeName');
 const homeJoinCode = el<HTMLInputElement>('homeJoinCode');
 const homeButtons = ['homeQuickBtn', 'homeCreateBtn', 'homeJoinBtn'].map((id) =>
@@ -118,6 +119,8 @@ const lobbySeasonToggle = el<HTMLInputElement>('lobbySeason');
 const lobbySeasonBlock = el('lobbySeasonBlock');
 const lobbySeasonStatus = el('lobbySeasonStatus');
 const homeOnlineSeason = el('homeOnlineSeason');
+const homeCreateBtn = el('homeCreateBtn');
+const homeJoinRow = must(el('homeJoinBtn').parentElement, 'the lobby code row');
 const lobbyTurnTimer = el<HTMLSelectElement>('lobbyTurnTimer');
 const lobbyTurnTimerField = el('lobbyTurnTimerField');
 const connectionBanner = el('connectionBanner');
@@ -316,9 +319,13 @@ function setStatus(text: string, routine = false) {
   statusLine.hidden = routine;
 }
 
-function showNotice(text: string | null) {
+/** Says it right after `near`, the part of the page the player used, else at the top; in view either way. */
+function showNotice(text: string | null, near?: Element) {
+  if (near) near.after(homeNotice);
+  else homeStart.prepend(homeNotice);
   homeNotice.textContent = text ?? '';
   homeNotice.hidden = text === null;
+  if (text !== null) homeNotice.scrollIntoView?.({ block: 'nearest' }); // jsdom has none
 }
 
 function renderConnectionBanner() {
@@ -1472,7 +1479,7 @@ async function hostLobby() {
   if (backendBusy) return;
   showNotice(null);
   if (!webglSupported()) {
-    showNotice(NO_WEBGL_MESSAGE);
+    showNotice(NO_WEBGL_MESSAGE, homeCreateBtn);
     return;
   }
   setBackendBusy(true);
@@ -1487,7 +1494,8 @@ async function hostLobby() {
     navigate({ name: 'lobby', id: created.lobby.lobbyId });
     logMultiplayerClient('lobby.host.success');
   } catch (error) {
-    showNotice(`Could not create the lobby (${toErrorText(error)}).`);
+    setStatus('', true); // "creating lobby..."
+    showNotice(`Could not create the lobby (${toErrorText(error)}).`, homeCreateBtn);
     logMultiplayerClient('lobby.host.failed', { error: toErrorText(error) });
   } finally {
     setBackendBusy(false);
@@ -1501,7 +1509,7 @@ async function resumeOnlineSeason() {
   if (backendBusy || !ref) return;
   showNotice(null);
   if (!webglSupported()) {
-    showNotice(NO_WEBGL_MESSAGE);
+    showNotice(NO_WEBGL_MESSAGE, homeOnlineSeason);
     return;
   }
   setBackendBusy(true);
@@ -1518,6 +1526,7 @@ async function resumeOnlineSeason() {
     openSession(created, 'host');
     navigate({ name: 'lobby', id: created.lobby.lobbyId });
   } catch (error) {
+    setStatus('', true); // "resuming championship..."
     const status = error instanceof BackendApiError ? error.status : 0;
     if (status === 404 || status === 409) {
       // Only a lobby that is still open is a reason to keep the card: the others (gone, finished) will not change
@@ -1530,11 +1539,12 @@ async function resumeOnlineSeason() {
           ? 'That championship is no longer stored on the server.'
           : busy
             ? 'That championship is already running in an open lobby.'
-            : 'That championship cannot be resumed: it is finished.'
+            : 'That championship cannot be resumed: it is finished.',
+        homeOnlineSeason
       );
       renderHome();
     } else {
-      showNotice(`Could not resume the championship (${toErrorText(error)}).`);
+      showNotice(`Could not resume the championship (${toErrorText(error)}).`, homeOnlineSeason);
     }
   } finally {
     setBackendBusy(false);
@@ -1785,11 +1795,11 @@ el('homeQuickBtn').addEventListener('click', () => {
   showNotice(null);
   navigate({ name: 'solo' });
 });
-el('homeCreateBtn').addEventListener('click', () => void hostLobby());
+homeCreateBtn.addEventListener('click', () => void hostLobby());
 el('homeJoinBtn').addEventListener('click', () => {
   const id = extractLobbyId(homeJoinCode.value);
   if (id.length === 0) {
-    showNotice('Enter a lobby code first.');
+    showNotice('Enter a lobby code first.', homeJoinRow);
     return;
   }
   showNotice(null);
