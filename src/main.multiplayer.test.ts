@@ -262,6 +262,33 @@ describe('main multiplayer screens', () => {
     expect(byId('lobbyPlayers').querySelectorAll('[data-testid="host-badge"]')).toHaveLength(1);
     expect(byId<HTMLButtonElement>('lobbyStartBtn').disabled).toBe(false);
     expect(byId<HTMLSelectElement>('lobbyBots').disabled).toBe(false);
+    // the lobby's look and words, not the race setup's
+    expect(byId('lobbyCard').classList.contains('is-solo')).toBe(false);
+    expect(byId('lobbyLeaveBtn').textContent).toBe('Leave');
+  });
+
+  it('says what went wrong right by the button, and no longer that it is busy (#348)', async () => {
+    window.localStorage.setItem(
+      'srp:online-season',
+      JSON.stringify({ id: 'season-1', label: 'Race 2 of 4' })
+    );
+    createLobbyMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await import('./main');
+    const seen = vi.fn();
+    byId('homeNotice').scrollIntoView = seen;
+    for (const [button, before, words] of [
+      ['homeCreateBtn', byId('homeCreateBtn'), 'Could not create'],
+      ['homeJoinBtn', byId('homeJoinBtn').parentElement, 'Enter a lobby code'],
+      ['homeOnlineSeasonBtn', byId('homeOnlineSeason'), 'Could not resume']
+    ] as const) {
+      seen.mockClear();
+      byId(button).click();
+      await vi.waitFor(() => expect(byId('homeNotice').textContent).toContain(words));
+      expect(byId('homeNotice').previousElementSibling).toBe(before);
+      expect(seen).toHaveBeenCalled();
+      expect(byId('statusLine').textContent).not.toMatch(/creating|resuming/);
+      await vi.waitFor(() => expect(byId<HTMLButtonElement>('homeCreateBtn').disabled).toBe(false));
+    }
   });
 
   it('without WebGL, hosting says so and joining goes home, and neither asks the server', async () => {
