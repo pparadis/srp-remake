@@ -161,6 +161,19 @@ export class BackendApiError extends Error {
   }
 }
 
+/**
+ * No answer at all (#356): an ad blocker, a VPN, a lost connection and a restarting server look the same to a page, so the
+ * message names no cause for sure.
+ */
+export class ServerUnreachableError extends Error {
+  constructor(options?: ErrorOptions) {
+    super(
+      "Can't reach the server. An ad blocker, a VPN or your connection may be blocking it. Solo races still work.",
+      options
+    );
+  }
+}
+
 function isTurnRejection(payload: unknown): payload is SubmitTurnResponse {
   return (
     typeof payload === 'object' &&
@@ -183,6 +196,9 @@ const DEVICE_KEY = 'srp:device';
 
 // A sleeping free-plan server needs about a minute for its first response.
 const REQUEST_TIMEOUT_MS = 90_000;
+// A restarting server comes back within seconds. Under main.ts's WAKE_NOTICE_DELAY_MS, so a blocked server is never
+// announced as one that is waking up.
+const HEALTH_RETRY_MS = 2500;
 
 export class BackendApiClient {
   private readonly baseUrl: string;
@@ -212,6 +228,13 @@ export class BackendApiClient {
     try {
       res = await fetch(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
       text = await res.text();
+    } catch (error) {
+      // our own abort is a server that is slow, not one out of reach
+      if (controller.signal.aborted) {
+        // the browser's own words ("signal is aborted without reason") are no use to a player
+        throw new DOMException('The server took too long to answer', 'AbortError');
+      }
+      throw new ServerUnreachableError({ cause: error });
     } finally {
       clearTimeout(timer);
     }
@@ -394,9 +417,20 @@ export class BackendApiClient {
   }
 
   // Cheap request that wakes a sleeping server; `sha` is the commit it runs and `rulesId` the rules it plays (both
-  // absent on an older server).
-  health(): Promise<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }> {
-    return this.request('GET', '/health');
+  // absent on an older server). A server out of reach is asked once more: it may only be restarting (#356).
+  async health(): Promise<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }> {
+    const ask = () =>
+      this.request<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }>(
+        'GET',
+        '/health'
+      );
+    try {
+      return await ask();
+    } catch (error) {
+      if (!(error instanceof ServerUnreachableError)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, HEALTH_RETRY_MS));
+      return ask();
+    }
   }
 
   // A refused turn is a 409 whose body says why; hand that back instead of throwing.

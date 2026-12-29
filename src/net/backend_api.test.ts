@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OTHER_RULES_MESSAGE, RULES_ID } from '../game/rules/rules_id';
-import { BackendApiClient, BackendApiError, resolveBackendWsBaseUrl } from './backend_api';
+import {
+  BackendApiClient,
+  BackendApiError,
+  ServerUnreachableError,
+  resolveBackendWsBaseUrl
+} from './backend_api';
 
 function stubFetch(status: number, body: string) {
   const fetchMock = vi.fn(async () => new Response(body, { status }));
@@ -237,9 +242,45 @@ describe('BackendApiClient timeouts and new routes', () => {
     );
     const client = new BackendApiClient('http://api.test', 1000);
     const pending = client.health();
-    const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    // slow is not unreachable, and it is asked once only
+    const assertion = expect(pending).rejects.toMatchObject({
+      name: 'AbortError',
+      message: 'The server took too long to answer'
+    });
     await vi.advanceTimersByTimeAsync(1001);
     await assertion;
+  });
+
+  it('says the server cannot be reached when a request gets no answer, not when it gets one (#356)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    const client = new BackendApiClient('http://api.test');
+    await expect(client.listRaces()).rejects.toThrow(ServerUnreachableError);
+    await expect(client.listRaces()).rejects.toThrow("Can't reach the server.");
+
+    stubFetch(500, '{"error":"boom"}');
+    await expect(client.listRaces()).rejects.toThrow(BackendApiError);
+  });
+
+  it('asks /health once more before giving up, so a restarting server is not reported', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new BackendApiClient('http://api.test');
+    const back = client.health();
+    await vi.advanceTimersByTimeAsync(2500);
+    await expect(back).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockClear();
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    const gone = expect(client.health()).rejects.toThrow(ServerUnreachableError);
+    await vi.advanceTimersByTimeAsync(2500);
+    await gone;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('calls force-skip with the revision and the health route', async () => {

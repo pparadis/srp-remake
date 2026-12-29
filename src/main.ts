@@ -57,6 +57,7 @@ import { DEFAULT_TRACK_ID, TRACK_CHOICES, isTrackId, trackLaps } from './game/tr
 import {
   BackendApiClient,
   BackendApiError,
+  ServerUnreachableError,
   resolveBackendBaseUrl,
   resolveBackendWsBaseUrl,
   type PublicLobby,
@@ -451,6 +452,12 @@ function toErrorText(error: unknown): string {
   return 'unknown_error';
 }
 
+/** `what` failed, and why. A server out of reach says it all by itself (#356). */
+function failureText(what: string, error: unknown, end = ''): string {
+  if (error instanceof ServerUnreachableError) return error.message;
+  return `${what} (${toErrorText(error)})${end}`;
+}
+
 // ---- chat (online only) ---------------------------------------------------------------------
 // One panel element: the lobby card holds it on the lobby screen, the collapsible HUD panel during the race.
 
@@ -814,7 +821,7 @@ async function openHistory() {
     historyPage.showError(
       down
         ? 'The race history is not available right now.'
-        : `Could not load the history (${toErrorText(error)}).`
+        : failureText('Could not load the history', error, '.')
     );
   }
 }
@@ -833,7 +840,7 @@ async function loadRace(id: string, remote: boolean): Promise<SavedRace | null> 
     kickToHome(
       missing
         ? 'That race is not in the history.'
-        : `Could not load the race (${toErrorText(error)}).`
+        : failureText('Could not load the race', error, '.')
     );
     return null;
   }
@@ -1264,7 +1271,7 @@ async function rehydrateLobbyState(reason: string) {
     applyLobbyState(read.lobby, `rehydrate(${reason})`);
     logMultiplayerClient('lobby.rehydrate.success', { reason });
   } catch (error) {
-    setStatus(`rehydrate failed (${toErrorText(error)})`);
+    setStatus(failureText('rehydrate failed', error));
     logMultiplayerClient('lobby.rehydrate.failed', { reason, error: toErrorText(error) });
   }
 }
@@ -1495,7 +1502,7 @@ async function hostLobby() {
     logMultiplayerClient('lobby.host.success');
   } catch (error) {
     setStatus('', true); // "creating lobby..."
-    showNotice(`Could not create the lobby (${toErrorText(error)}).`, homeCreateBtn);
+    showNotice(failureText('Could not create the lobby', error, '.'), homeCreateBtn);
     logMultiplayerClient('lobby.host.failed', { error: toErrorText(error) });
   } finally {
     setBackendBusy(false);
@@ -1544,7 +1551,7 @@ async function resumeOnlineSeason() {
       );
       renderHome();
     } else {
-      showNotice(`Could not resume the championship (${toErrorText(error)}).`, homeOnlineSeason);
+      showNotice(failureText('Could not resume the championship', error, '.'), homeOnlineSeason);
     }
   } finally {
     setBackendBusy(false);
@@ -1577,7 +1584,7 @@ async function joinLobbyById(lobbyId: string) {
       clearStoredSession(lobbyId);
     }
     logMultiplayerClient('lobby.join.failed', { error: toErrorText(error) });
-    kickToHome(`Could not join the lobby (${toErrorText(error)}).`);
+    kickToHome(failureText('Could not join the lobby', error, '.'));
   } finally {
     joining = false;
     setBackendBusy(false);
@@ -1621,7 +1628,7 @@ async function startRace() {
     applyLobbyState(started.lobby, 'start');
     logMultiplayerClient('race.start.accepted');
   } catch (error) {
-    setStatus(`start failed (${toErrorText(error)})`);
+    setStatus(failureText('start failed', error));
     logMultiplayerClient('race.start.failed', { error: toErrorText(error) });
   } finally {
     setBackendBusy(false);
@@ -1640,7 +1647,7 @@ async function playAgain() {
     );
     applyLobbyState(reset.lobby, 'reset');
   } catch (error) {
-    setStatus(`play again failed (${toErrorText(error)})`);
+    setStatus(failureText('play again failed', error));
     logMultiplayerClient('lobby.reset.failed', { error: toErrorText(error) });
   } finally {
     setBackendBusy(false);
@@ -1679,7 +1686,7 @@ async function changeSettings() {
     );
     applyLobbyState(updated.lobby, 'settings');
   } catch (error) {
-    setStatus(`settings rejected (${toErrorText(error)})`);
+    setStatus(failureText('settings rejected', error));
     renderLobby();
   }
 }
@@ -1696,7 +1703,7 @@ async function forceSkip() {
     logMultiplayerClient('turn.force_skip.accepted');
   } catch (error) {
     // 409: the player moved just before the click; nothing to do.
-    setStatus(`skip failed (${toErrorText(error)})`);
+    setStatus(failureText('skip failed', error));
     logMultiplayerClient('turn.force_skip.failed', { error: toErrorText(error) });
   } finally {
     hudForceSkip.disabled = false;
@@ -1775,7 +1782,7 @@ async function submitTurnAction(action: BackendTurnAction) {
       void rehydrateLobbyState('turn-rejected');
       return;
     } catch (error) {
-      setStatus(`turn submit failed (${toErrorText(error)})`);
+      setStatus(failureText('turn submit failed', error));
       logMultiplayerClient('turn.submit.failed', {
         clientCommandId,
         error: toErrorText(error)
@@ -1842,7 +1849,7 @@ async function renameSelf() {
     );
     applyLobbyState(renamed.lobby, 'rename');
   } catch (error) {
-    setStatus(`name rejected (${toErrorText(error)})`);
+    setStatus(failureText('name rejected', error));
     restoreName();
   }
 }
@@ -1988,18 +1995,22 @@ try {
 // Wake a sleeping server in the background; its answer says which commit it runs.
 const webVersion = { sha: __GIT_SHA__, date: __BUILD_DATE__, pr: __PREVIEW_PR__ };
 let serverVersion: ServerVersion = null;
+let offlineLine = 'The server does not answer: solo races work, online ones do not.';
 const versionEl = document.getElementById('version') as HTMLButtonElement;
 mountVersion(versionEl, webVersion, () => serverVersion);
 void backendClient
   .health()
   .then((health) => (serverVersion = { sha: health.sha ?? 'unknown' }))
-  .catch((): ServerVersion => 'offline')
+  .catch((error: unknown): ServerVersion => {
+    if (error instanceof ServerUnreachableError) offlineLine = error.message;
+    return 'offline';
+  })
   .then((version) => {
     serverVersion = version;
     renderVersion(versionEl, webVersion, serverVersion);
     // unless something more precise is already being said
     if (version === 'offline' && statusLine.hidden) {
-      setStatus('The server does not answer: solo races work, online ones do not.');
+      setStatus(offlineLine);
       statusLine.title = backendApiBaseUrl;
     }
   });

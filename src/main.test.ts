@@ -97,12 +97,45 @@ describe('main (solo flow)', () => {
     loadBody();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+      vi.fn(async () => new Response('{"error":"boom"}', { status: 500 }))
     );
     await import('./main');
     await vi.waitFor(() => expect(byId('statusLine').hidden).toBe(false));
     expect(byId('statusLine').textContent).toContain('The server does not answer');
     expect(byId('version').textContent).toContain('server offline');
+  });
+
+  it('with the server out of reach, opening, creating and joining say so, and solo still starts (#356)', async () => {
+    vi.useFakeTimers();
+    const message =
+      "Can't reach the server. An ad blocker, a VPN or your connection may be blocking it. Solo races still work.";
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    startGame.mockReturnValue({ destroy: vi.fn() });
+    await import('./main');
+
+    // not yet: it may only be restarting
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(byId('statusLine').hidden).toBe(true);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(byId('statusLine').textContent).toBe(message);
+
+    byId('homeCreateBtn').click();
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(byId('homeNotice').textContent).toBe(message);
+    expect(byId('connectionBanner').hidden).toBe(true); // never "Waking the server"
+
+    byId<HTMLInputElement>('homeJoinCode').value = 'abc';
+    byId('homeNotice').textContent = '';
+    byId('homeJoinBtn').click();
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(byId('homeNotice').textContent).toBe(message);
+    expect(document.body.dataset.screen).toBe('home');
+
+    vi.useRealTimers();
+    await startSoloRace();
   });
 
   it('draws the home track with its cars at startup', async () => {
