@@ -166,7 +166,7 @@ export function towTexture(scene: Phaser.Scene): string {
   });
 }
 
-/** The move leaves tire or fuel under 20%: a red "!" at the marker's upper right. */
+/** The move leaves the tire under 10% or the fuel under 20%: a red "!" at the marker's upper right. */
 export function warningTexture(scene: Phaser.Scene): string {
   return bakeCentred(scene, 'marker-warning', (ctx) => {
     ctx.translate(9, -9);

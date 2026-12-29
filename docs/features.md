@@ -1079,7 +1079,7 @@ same car wore its tires at another rate on another track. #297, #148
 
 **In the code.** `FUEL_PER_CELL` and `COMPOUND_TABLE` (`constants.ts`), `wearRates` and `roundWear`
 (`resource_system.ts`), multiplied in `computeCosts` (`movement_system.ts`). Everyone reads the rates through
-`resourcesOf`, never from a constant. Bots: `projectShortfall` and `stopIsDue` (`bot_plan.ts`). HUD: `stintEstimate`
+`resourcesOf`, never from a constant. Bots: `turnsLeft` and `stopIsDue` (`bot_plan.ts`). HUD: `stintEstimate`
 (`strategy.ts`) and "Pit this lap".
 
 **Tests.** `resource_system.test.ts` (the same rates on both ovals and at every length), `feature_reach.test.ts` (bots

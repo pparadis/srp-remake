@@ -170,7 +170,7 @@ describe('feel events for pit-lane crossings', () => {
     raceLaps: 3,
     finished,
     canControl: false,
-    cars: [{ carId: 1, lapCount, cellId, tire: 90, fuel: 90 }]
+    cars: [{ carId: 1, lapCount, cellId, tire: 90, fuel: 90, setup: SETUP }]
   });
 
   it('toasts a pit-lane crossing like a track crossing', () => {

@@ -15,7 +15,7 @@ import {
   wearPerCell,
   type BotPlanContext
 } from '../systems/bot_plan';
-import { isHeavy, resourcesOf } from '../systems/resource_system';
+import { isHeavy, loweredTireCap, resourcesOf, roundWear } from '../systems/resource_system';
 import { rankPosition } from '../systems/track_index';
 import { pitAdvice, stintEstimate, type PitStints } from '../systems/strategy';
 import { createFeelMemory, detectFeel, type FeelEvent } from '../systems/feel_events';
@@ -752,6 +752,7 @@ export class RaceSession {
         cellId: car.cellId,
         tire: car.tire,
         fuel: car.fuel,
+        setup: car.setup,
         slingshots: car.slingshots ?? 0,
         draftTurns: car.draftTurns ?? 0
       }))
@@ -775,10 +776,11 @@ export class RaceSession {
     return info.moveSpend ?? computeMoveSpend(info.distance, fromLaneIndex, targetLaneIndex);
   }
 
+  /** What the move leaves, rounded as the engine does: a tenth decides on which side of a mark it is. */
   resourcesAfter(info: TargetInfo) {
     return {
-      tire: Math.max(0, this.activeCar.tire - info.tireCost),
-      fuel: Math.max(0, this.activeCar.fuel - info.fuelCost)
+      tire: Math.max(0, roundWear(this.activeCar.tire - info.tireCost)),
+      fuel: Math.max(0, roundWear(this.activeCar.fuel - info.fuelCost))
     };
   }
 
@@ -885,6 +887,8 @@ export class RaceSession {
     if (!pos) return null;
     // Pit cells are free, so out of the pits the fuel per cell driven says nothing about the track.
     const fromPits = this.cellMap.get(this.activeCar.cellId)?.laneIndex === PIT_LANE;
+    const { tire, setup } = this.activeCar;
+    const wornCap = loweredTireCap(tire, { ...this.resourcesAfter(target), setup });
     return {
       ...pos,
       distance: target.distance,
@@ -899,7 +903,8 @@ export class RaceSession {
       ...(target.slingshotOnly ? { slingshotOnly: true } : {}),
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
-      tireBefore: this.activeCar.tire,
+      ...(wornCap !== null ? { wornCap } : {}),
+      tireBefore: tire,
       fuelBefore: this.activeCar.fuel,
       ...(target.distance > 0 && !fromPits
         ? { fuelPerCell: target.fuelCost / target.distance }

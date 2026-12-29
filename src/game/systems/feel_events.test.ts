@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { CarSetup } from '../types/car';
 import { createFeelMemory, detectFeel, type FeelView } from './feel_events';
 
+const setup: CarSetup = {
+  compound: 'soft',
+  psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
+  wing: 'medium'
+};
 const view = (
   over: Partial<FeelView> = {},
   mine: Partial<FeelView['cars'][number]> = {}
@@ -10,8 +16,8 @@ const view = (
   finished: false,
   canControl: false,
   cars: [
-    { carId: 1, lapCount: 0, cellId: 'a', tire: 90, fuel: 90, ...mine },
-    { carId: 2, lapCount: 0, cellId: 'b', tire: 90, fuel: 90 }
+    { carId: 1, lapCount: 0, cellId: 'a', tire: 90, fuel: 90, setup, ...mine },
+    { carId: 2, lapCount: 0, cellId: 'b', tire: 90, fuel: 90, setup }
   ],
   ...over
 });
@@ -110,6 +116,12 @@ describe('detectFeel', () => {
     expect(detectFeel(mem, view({}, { tire: 18 }))).toEqual([]);
     expect(detectFeel(mem, view({}, { tire: 9 }))).toEqual([{ type: 'worn', cap: 5 }]); // two marks, one message
     expect(detectFeel(mem, view({}, { tire: 0 }))).toEqual([{ type: 'worn', cap: 4 }]);
+    // with an empty tank the car is at 4 already: the mark changes nothing
+    detectFeel(mem, view({}, { tire: 26 }));
+    expect(detectFeel(mem, view({}, { tire: 24, fuel: 0 }))).toEqual([
+      { type: 'low', resource: 'fuel' }
+    ]);
+    expect(detectFeel(mem, view({}, { tire: 16, fuel: 0 }))).toEqual([]);
     detectFeel(mem, view({}, { tire: 100 }));
     expect(detectFeel(mem, view({}, { tire: 20 }))).toEqual([{ type: 'worn', cap: 7 }]);
   });

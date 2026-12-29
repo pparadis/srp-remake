@@ -3,7 +3,14 @@ import type { RaceScale } from '../rules/resource_rules';
 import type { Car, CarSetup } from '../types/car';
 import bigOval from '../../../public/tracks/oval32_3lanes.json';
 import { parseTrack } from '../../validation/track_schema';
-import { isHeavy, moveFactor, recommendedFuel, resourcesOf, roundWear } from './resource_system';
+import {
+  isHeavy,
+  loweredTireCap,
+  moveFactor,
+  recommendedFuel,
+  resourcesOf,
+  roundWear
+} from './resource_system';
 import { resources as rules } from './test_resources';
 import { buildTrackIndex } from './track_index';
 
@@ -105,6 +112,18 @@ describe('the rules of a race', () => {
         rules.moveCap(soft({ tire, fuel: 60 }, 'low'))
       );
     }
+  });
+
+  it('[worn-tires] tells the new limit only when the tires are what lowered it', () => {
+    expect(loweredTireCap(26, car({ tire: 25 }))).toBeNull();
+    expect(loweredTireCap(26, car({ tire: 24.9 }))).toBe(7);
+    expect(loweredTireCap(26, car({ tire: 9 }))).toBe(5);
+    expect(loweredTireCap(24, car({ tire: 18 }))).toBeNull(); // below that mark already
+    expect(loweredTireCap(5, car({ tire: 0 }))).toBe(4);
+    expect(loweredTireCap(9, car({ tire: 100 }))).toBeNull(); // a stop
+    // an empty tank holds the car at 4 whatever the tires do
+    expect(loweredTireCap(26, car({ tire: 24, fuel: 0 }))).toBeNull();
+    expect(loweredTireCap(26, car({ tire: 0, fuel: 0 }))).toBeNull();
   });
 
   it('keeps the budget under cap x 5', () => {

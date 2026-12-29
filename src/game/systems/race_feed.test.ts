@@ -120,6 +120,16 @@ describe('feedLines', () => {
     expect(texts(later, empty)).toEqual(['Car 2: tire 5%', 'Car 2: out of fuel']);
   });
 
+  it('[worn-tires] says the tires at their last mark, 10%, and not at the marks before it', () => {
+    const { before, after } = states();
+    before.cars[1]!.tire = 26;
+    after.cars[1]!.tire = 10;
+    expect(texts(before, after)).toEqual([]);
+    const below = structuredClone(after);
+    below.cars[1]!.tire = 9.9;
+    expect(texts(after, below)).toEqual(['Car 2: tire 10%']);
+  });
+
   it('says a skip only when the turn passed', () => {
     const { before, after } = states();
     expect(texts(before, after)).toEqual([]); // a grid setup is not a turn

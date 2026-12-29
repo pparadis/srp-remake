@@ -179,8 +179,8 @@ value = min(cellsToFlag(rivals)) - cellsToFlag(me)      // the lead over the bes
 ```
 
 A win is worth +1e6, a rival's win -1e6. How it adapts: the field terms rank candidates that pass a car with a lane
-change and avoid ending right behind one; the stop is valued through the turns it saves (also in the pit lane, before and after the service); the replies show a block it would run into. Cost: about 1.1 ms per decision with 4 cars, 2.3 ms
-with 8. The server plays Hard bots with a `setImmediate` yield between turns.
+change and avoid ending right behind one; the stop is valued through the turns it saves (also in the pit lane, before and after the service); the replies show a block it would run into. Cost: about 3 ms per decision with 4 cars and 7 to 9 ms
+with 11 (1.9 and 5 before #283). The server plays Hard bots with a `setImmediate` yield between turns.
 
 What was tried and rejected (all measured on 1 120 races, 4 cars, laps 3-20, 20 seeds, Hard minus Normal in avg finish):
 a "mobility" term (best forward gain at the next turn; it double counts the cycle budget and made Hard worse than
