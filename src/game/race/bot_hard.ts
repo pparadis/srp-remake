@@ -3,20 +3,14 @@
 // every other car answer with the Normal policy until it is this car's turn again, and scores the
 // position it finds itself in. No runtime import of raceEngine (it passes its functions in), so
 // the two modules do not form an import cycle.
-import { PIT_LANE } from '../constants';
 import { must } from '../must';
 import { resourcesOf } from '../systems/resource_system';
 import {
   buildPlanContext,
-  cellsToFeeder,
-  crawlCost,
+  cellsToFlag,
   forwardGain,
-  isFinalLap,
   pitSetupFor,
-  PIT_LANE_CELLS,
   progressOf,
-  projectShortfall,
-  servicedCar,
   type BotPlanContext
 } from '../systems/bot_plan';
 import type { BotDecisionTrace } from '../systems/bot_system';
@@ -36,8 +30,6 @@ export const HARD_CANDIDATES = 8;
 // Value weights of a simulated position, in cells of progress.
 const VALUE = {
   win: 1e6,
-  // how much each cell of a rival's progress counts against us (blocking shows up here)
-  rival: 0.1,
   // weight of the Normal score's non-progress part (its points are a tenth of a cell)
   normalExtra: 0.1
 } as const;
@@ -85,34 +77,12 @@ function valueOf(ctx: RaceContext, sim: RaceState, meId: number, plan: BotPlanCo
   if (sim.winnerCarId === meId) return VALUE.win + mine;
   if (sim.winnerCarId !== null) return -VALUE.win + mine;
 
-  let rivalSum = 0;
-  let rivals = 0;
-  for (const car of sim.cars) {
-    if (car.carId === meId) continue;
-    rivalSum += progressOf(car, must(ctx.cellMap.get(car.cellId), 'cell of a rival'), plan);
-    rivals += 1;
-  }
-  const rivalTerm = rivals > 0 ? (rivalSum / rivals) * VALUE.rival : 0;
-  let crawl = crawlCost(me, myCell, plan);
-  const inPitLane = myCell.laneIndex === PIT_LANE;
-  // A stop still to come counts too, or Hard saves tires and fuel that the stop replaces (#289).
-  const canStop = inPitLane || !isFinalLap(me, plan);
-  if (canStop && !me.pitServiced) {
-    // Count the fresh tires and tank the stop gives, less the pit moves left.
-    const fresh = {
-      ...me,
-      ...servicedCar(me, pitSetupFor(me, ctx.cellMap, plan), plan.resources)
-    };
-    // Cells crawled on empty before the pit entry comes round.
-    const late = inPitLane
-      ? 0
-      : Math.max(
-          0,
-          (cellsToFeeder(myCell, plan) ?? Infinity) - projectShortfall(me, myCell, plan).untilEmpty
-        );
-    crawl = Math.min(crawl, crawlCost(fresh, myCell, plan) + PIT_LANE_CELLS + late);
-  }
-  return mine - rivalTerm - crawl;
+  // The lead over the best rival in what is left to drive, the worn tires (#283) and a stop still to come counted (or Hard
+  // saves what the stop replaces, #289). Blocking shows up here too.
+  const rivals = sim.cars
+    .filter((car) => car.carId !== meId)
+    .map((car) => cellsToFlag(car, must(ctx.cellMap.get(car.cellId), 'cell of a rival'), plan));
+  return (rivals.length > 0 ? Math.min(...rivals) : 0) - cellsToFlag(me, myCell, plan);
 }
 
 function simulateRound(

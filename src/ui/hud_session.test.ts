@@ -66,7 +66,7 @@ describe('race session -> HUD', () => {
     expect(tid('hud-advice').hidden).toBe(true);
     expect(tid('hud-warning').hidden).toBe(true);
     expect(tid('hud-stint').textContent).toMatch(
-      /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)$/
+      /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)(, worn after \d\.\d)?$/
     );
 
     playMyTurn(session);
@@ -152,7 +152,7 @@ describe('race session -> HUD', () => {
     it('the stint line gives the pair, inside and outside', () => {
       render(solo());
       expect(tid('hud-stint').textContent).toMatch(
-        /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)$/
+        /^≈ \d\.\d laps inside, \d\.\d outside \(~\d+ moves\)(, worn after \d\.\d)?$/
       );
     });
   });

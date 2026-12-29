@@ -3,10 +3,12 @@ import {
   DRAFT_SLINGSHOT_TURNS,
   MOVE_BUDGET,
   SQUEEZE_TIRE_PER_CAR,
+  WORN_TIRES,
   type Compound,
   type WingLevel
 } from '../game/constants';
 import { must } from '../game/must';
+import { wornTireCap } from '../game/systems/resource_system';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
 import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
@@ -47,7 +49,7 @@ export interface HudCar {
   drafting: boolean;
   draftTurns: number;
   /** Racing left on the current tire and fuel at this car's setup (see strategy.ts). */
-  stint: Pick<StintEstimate, 'moves' | 'lapsInside' | 'lapsOutside'>;
+  stint: Omit<StintEstimate, 'cells'>;
   advice: PitAdvice;
   /** The most move points one move may spend now, whether the tank is heavy (-1 pace), and the move size the car can
    * keep to the flag. */
@@ -168,7 +170,9 @@ const TEMPLATE = `
     <div class="hud-lap-hint" data-testid="hud-lap-hint" hidden>Cross the start line to begin lap 1</div>
     <div class="hud-pos" data-testid="hud-position"></div>
     <div class="hud-meter"><span data-testid="hud-tire"></span><span class="hud-compound" data-testid="hud-compound"></span><span class="hud-wing" data-testid="hud-wing"></span>
-      <div class="hud-bar"><i data-testid="hud-tire-bar"></i></div></div>
+      <div class="hud-bar"><i data-testid="hud-tire-bar"></i>${WORN_TIRES.map(
+        ({ below }) => `<span class="hud-notch" style="left: ${below}%"></span>`
+      ).join('')}</div></div>
     <div class="hud-meter"><span data-testid="hud-fuel"></span>
       <div class="hud-bar"><i data-testid="hud-fuel-bar"></i></div></div>
     <div class="hud-stint" data-testid="hud-stint"></div>
@@ -297,10 +301,11 @@ function tbodyOf(table: HTMLElement): HTMLElement {
   return must(table.querySelector('tbody'), 'table body');
 }
 
-/** ok / warn / crit, same 20% threshold the old canvas HUD used. */
-export function resourceLevel(percent: number): 'ok' | 'warn' | 'crit' {
-  if (percent < 20) return 'crit';
-  if (percent < 40) return 'warn';
+/** How much is left. The tires change at the first and the last mark where they slow the car (#283), the fuel at 40 and 20%. */
+export function resourceLevel(resource: 'tire' | 'fuel', percent: number): 'ok' | 'warn' | 'crit' {
+  const [crit, warn] = resource === 'tire' ? [WORN_TIRES[0].below, WORN_TIRES[2].below] : [20, 40];
+  if (percent < crit) return 'crit';
+  if (percent < warn) return 'warn';
   return 'ok';
 }
 
@@ -312,21 +317,20 @@ export function formatCountdown(ms: number): string {
 
 /**
  * "≈ 4.8 laps inside, 5.1 outside (~18 moves)": racing left until tire or fuel is empty, the stint all in the inside
- * lane and all in the outside one (#268).
+ * lane and all in the outside one (#268). ", worn after 3.4" when the tires start to slow the car before that (#283).
  */
-export function formatStint(
-  stint: Pick<StintEstimate, 'moves' | 'lapsInside' | 'lapsOutside'>
-): string {
+export function formatStint(stint: Omit<StintEstimate, 'cells'>): string {
   if (stint.moves < 0.5) return 'Empty: no stint left';
   const laps = (n: number) => (n < 0.1 ? '<0.1' : n.toFixed(1));
   const moves = `(~${Math.round(stint.moves)} moves)`;
-  return `≈ ${laps(stint.lapsInside)} laps inside, ${laps(stint.lapsOutside)} outside ${moves}`;
+  const worn = stint.lapsToWorn > 0 ? `, worn after ${laps(stint.lapsToWorn)}` : '';
+  return `≈ ${laps(stint.lapsInside)} laps inside, ${laps(stint.lapsOutside)} outside ${moves}${worn}`;
 }
 
-/** "Max 8 a move - HEAVY - pace to the flag 7". */
-export function paceText(car: Pick<HudCar, 'cap' | 'heavy' | 'pace'>): string {
+/** "Max 8 a move - HEAVY - pace to the flag 7", or "Max 7 a move (worn tires)". */
+export function paceText(car: Pick<HudCar, 'cap' | 'heavy' | 'pace' | 'tire'>): string {
   return [
-    `Max ${car.cap} a move`,
+    `Max ${car.cap} a move${car.cap === wornTireCap(car.tire) ? ' (worn tires)' : ''}`,
     car.heavy ? 'HEAVY (-1 pace)' : null,
     `pace to the flag: ${car.pace}`
   ]
@@ -348,13 +352,13 @@ export function resourceWarning(car: Pick<HudCar, 'tire' | 'fuel'>): string | nu
 
 /** Tooltip content for a hovered target: the move and what tire and fuel are left after it. */
 function renderTooltip(tip: HTMLElement, h: HudHover) {
-  const part = (label: string, before: number, cost: number) => {
+  const part = (label: 'tire' | 'fuel', before: number, cost: number) => {
     const after = Math.max(0, before - cost);
     const span = document.createElement('span');
-    span.className = `hud-${resourceLevel(after)}`;
+    span.className = `hud-${resourceLevel(label, after)}`;
     span.append(...withValues(`${label} ${Math.round(before)}% → ${Math.round(after)}%`));
     span.lastElementChild?.classList.add('is-result');
-    return { span, empty: after <= 0 };
+    return { span, after, empty: after <= 0 };
   };
   const squeeze = h.squeezePassed
     ? `Push past ${h.squeezePassed} car${h.squeezePassed > 1 ? 's' : ''} (-${h.squeezePassed * SQUEEZE_TIRE_PER_CAR}% tire) - Move ${h.moveSpend} - `
@@ -403,6 +407,11 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
       warn.className = 'hud-crit hud-tooltip-warn';
       warn.textContent = `Empties your ${empties.join(' and ')}: max ${MOVE_BUDGET.zeroResourceMax} moves next`;
       nodes.push(warn);
+    } else if (wornTireCap(tire.after) !== wornTireCap(h.tireBefore)) {
+      const worn = document.createElement('div');
+      worn.className = 'hud-warn hud-tooltip-warn';
+      worn.append(...withValues(`Wears your tires: max ${wornTireCap(tire.after)} a move next`));
+      nodes.push(worn);
     }
   }
   tip.replaceChildren(...nodes);
@@ -473,7 +482,7 @@ export function renderFps(root: Element, on: boolean, text: string) {
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-export type ToastKind = 'lap' | 'final' | 'slingshot' | 'draft' | 'info';
+export type ToastKind = 'lap' | 'final' | 'slingshot' | 'draft' | 'worn' | 'info';
 
 /** A short banner in the middle of the race screen ("Lap 2 / 5", "Final lap", "Slingshot!"). */
 export function showToast(root: Element, text: string, kind: ToastKind = 'lap', ms = 2500) {
@@ -527,11 +536,17 @@ export function bannerText(s: HudSnapshot): string {
   return `${who} - you play ${ahead === 1 ? 'next' : `in ${ahead}`}`;
 }
 
-function setMeter(valueEl: HTMLElement, barEl: HTMLElement, label: string, percent: number) {
+function setMeter(
+  valueEl: HTMLElement,
+  barEl: HTMLElement,
+  resource: 'tire' | 'fuel',
+  percent: number
+) {
   const pct = Math.max(0, Math.min(100, percent));
+  const label = resource === 'tire' ? 'Tire' : 'Fuel';
   valueEl.replaceChildren(...withValues(`${label} ${Math.round(pct)}%`));
   barEl.style.width = `${pct}%`;
-  const level = resourceLevel(pct);
+  const level = resourceLevel(resource, pct);
   valueEl.className = `hud-${level}`;
   barEl.className = `hud-${level}`;
 }
@@ -595,8 +610,8 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     q(root, 'hud-lap').textContent = lapText(me, s.raceLaps);
     q(root, 'hud-lap-hint').hidden = me.lap > 0 || me.finished;
     q(root, 'hud-position').textContent = `P${s.cars.indexOf(me) + 1} / ${s.cars.length}`;
-    setMeter(q(root, 'hud-tire'), q(root, 'hud-tire-bar'), 'Tire', me.tire);
-    setMeter(q(root, 'hud-fuel'), q(root, 'hud-fuel-bar'), 'Fuel', me.fuel);
+    setMeter(q(root, 'hud-tire'), q(root, 'hud-tire-bar'), 'tire', me.tire);
+    setMeter(q(root, 'hud-fuel'), q(root, 'hud-fuel-bar'), 'fuel', me.fuel);
     const compound = q(root, 'hud-compound');
     compound.textContent = me.compound === 'medium' ? 'MED' : me.compound.toUpperCase();
     compound.title = `${me.compound} tires`;

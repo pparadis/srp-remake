@@ -9,8 +9,8 @@ import {
   cellsToFeeder,
   cellsUntilEmpty,
   isFinalLap,
-  projectShortfall,
-  stopIsDue
+  stopIsDue,
+  turnsLeft
 } from './bot_plan';
 
 /** The estimate for each compound, as the setup menu lists them. */
@@ -24,6 +24,8 @@ export interface StintEstimate {
   /** The laps of progress (lane-1 cells) a stint lasts all of it in the inside lane and all in the outside one (#268). */
   lapsInside: number;
   lapsOutside: number;
+  /** Laps until the tires are worn enough to slow the car (#283); 0 when they are, or when the tank is empty first. */
+  lapsToWorn: number;
 }
 
 export type PitAdvice = 'ok' | 'pit-soon' | 'pit-now' | 'no-need';
@@ -35,12 +37,19 @@ export function stintEstimate(
   spineLen: number,
   resources: ResourceRules
 ): StintEstimate {
-  const cells = cellsUntilEmpty(car.tire, car.fuel, car.setup, resources, 1);
+  const cells = cellsUntilEmpty(car, resources);
+  const toWorn = cellsUntilEmpty(
+    car,
+    resources,
+    undefined,
+    Math.max(...resources.wornTires.map((m) => m.below))
+  );
   return {
     cells,
     moves: cells / (resources.cycleBudget(car) / MOVE_CYCLE.moves),
-    lapsInside: cellsUntilEmpty(car.tire, car.fuel, car.setup, resources, 1, 'inner') / spineLen,
-    lapsOutside: cellsUntilEmpty(car.tire, car.fuel, car.setup, resources, 1, 'outer') / spineLen
+    lapsInside: cellsUntilEmpty(car, resources, 'inner') / spineLen,
+    lapsOutside: cellsUntilEmpty(car, resources, 'outer') / spineLen,
+    lapsToWorn: toWorn < cells ? toWorn / spineLen : 0
   };
 }
 
@@ -58,7 +67,8 @@ export function pitAdvice(car: Car, cell: TrackCell, plan: BotPlanContext): PitA
   if (car.pitServiced || isFinalLap(car, plan)) return 'no-need';
   const toEntry = cellsToPitEntry(cell, plan);
   if (toEntry === null) return 'no-need';
-  if (projectShortfall(car, cell, plan).shortfall === 0) return 'no-need';
+  const { now, later, never } = turnsLeft(car, cell, plan);
+  if (never <= Math.min(now, later)) return 'no-need';
   if (!stopIsDue(car, cell, plan)) return 'ok';
   const fullCap = plan.resources.moveCap({ tire: 100, fuel: 100, setup: car.setup });
   return toEntry < fullCap ? 'pit-now' : 'pit-soon';

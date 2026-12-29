@@ -105,7 +105,7 @@ describe('feedLines', () => {
     expect(texts(grid, structuredClone(grid))).toEqual([]);
   });
 
-  it('warns once when a resource crosses 20% and once when it runs out', () => {
+  it('warns once when the fuel crosses 20% (the tires 10%) and once when it runs out', () => {
     const { before, after } = states();
     before.cars[1]!.fuel = 25;
     after.cars[1]!.fuel = 15;

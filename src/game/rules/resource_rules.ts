@@ -21,8 +21,10 @@ export interface WearRates {
 export interface ResourceRules {
   /** The setup a grid `setup` action or a pit stop may ask for. */
   isValidSetup(setup: CarSetup): boolean;
-  /** The most move points one move may spend: the car's cap, lower when a tire or the tank is empty. */
+  /** The most move points one move may spend: the car's cap, lower on worn tires and when a tire or the tank is empty. */
   moveCap(car: Wearing): number;
+  /** The tire marks below which `moveCap` drops, the most worn first (#283). */
+  wornTires: ReadonlyArray<{ below: number; cap: number }>;
   /** The move points a move cycle holds for this car now. */
   cycleBudget(car: Wearing): number;
   /** Wear of a cell on a straight before the setup, move size, bend and tow factors. */

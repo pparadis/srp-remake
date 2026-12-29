@@ -683,6 +683,14 @@ export class RaceScene extends Phaser.Scene {
         );
         play('ready');
         break;
+      case 'worn':
+        window.dispatchEvent(
+          new CustomEvent('srp:toast', {
+            detail: { text: `Worn tires: max ${event.cap} a move`, kind: 'worn' }
+          })
+        );
+        play('low');
+        break;
       case 'finish':
         if (!this.animationsFrozen) this.confetti = new Confetti(this);
         play('finish');

@@ -38,7 +38,7 @@ const car = (carId: number, over: Partial<HudCar> = {}): HudCar => ({
   budget: 40,
   wing: 'medium',
   pitServiced: false,
-  stint: { moves: 17.2, lapsInside: 2.04, lapsOutside: 2.32 },
+  stint: { moves: 17.2, lapsInside: 2.04, lapsOutside: 2.32, lapsToWorn: 1.44 },
   cap: 9,
   heavy: false,
   pace: 8,
@@ -112,8 +112,49 @@ describe('hud', () => {
     expect(root.querySelector('[data-testid="hud-tire"]')!.className).toBe('hud-ok');
     expect(text(root, 'hud-compound')).toBe('HARD');
     expect(text(root, 'hud-state')).toBe('PITTING 2 turns');
-    expect(resourceLevel(19.9)).toBe('crit');
-    expect(resourceLevel(30)).toBe('warn');
+    expect(resourceLevel('fuel', 19.9)).toBe('crit');
+    expect(resourceLevel('fuel', 30)).toBe('warn');
+  });
+
+  it('[worn-tires] the tire bar has a notch at each mark, its color follows them, and the card says the cap', () => {
+    renderHud(root, snap({ cars: [car(2, { tire: 24, cap: 7, pace: 7 })] }));
+    const notches = [...root.querySelectorAll<HTMLElement>('.hud-notch')].map((n) => n.style.left);
+    expect(notches).toEqual(['10%', '17%', '25%']);
+    expect(root.querySelector('[data-testid="hud-tire"]')!.className).toBe('hud-warn');
+    expect(text(root, 'hud-pace')).toBe('Max 7 a move (worn tires) · pace to the flag: 7');
+    expect([25, 24.9, 10, 9.9].map((tire) => resourceLevel('tire', tire))).toEqual([
+      'ok',
+      'warn',
+      'warn',
+      'crit'
+    ]);
+    // an empty tank is not the tires' doing
+    renderHud(root, snap({ cars: [car(2, { tire: 24, fuel: 0, cap: 4, pace: 4 })] }));
+    expect(text(root, 'hud-pace')).toBe('Max 4 a move · pace to the flag: 4');
+  });
+
+  it('[worn-tires] the card of a move says so when it crosses a mark, also for a push past, and only then', () => {
+    const base = { x: 1, y: 2, distance: 8, moveSpend: 7, fuelCost: 4, isPit: false };
+    const tip = (tireBefore: number, tireCost: number, squeezePassed?: number) => {
+      renderHud(
+        root,
+        snap({
+          hover: {
+            ...base,
+            tireBefore,
+            tireCost,
+            fuelBefore: 80,
+            ...(squeezePassed ? { squeezePassed } : {})
+          }
+        })
+      );
+      return text(root, 'hud-tooltip');
+    };
+    expect(tip(27, 5)).toContain('Wears your tires: max 7 a move next');
+    expect(tip(27, 11, 1)).toContain('Wears your tires: max 6 a move next');
+    expect(tip(40, 5)).not.toContain('Wears');
+    expect(tip(24, 5)).not.toContain('Wears'); // already below that mark
+    expect(tip(4, 5)).not.toContain('Wears'); // empty has its own line
   });
 
   it('picks the banner for each turn situation', () => {
@@ -246,13 +287,17 @@ describe('hud', () => {
 
   it('shows the stint estimate under the bars and hides the chips when nothing is due', () => {
     renderHud(root, snap());
-    expect(text(root, 'hud-stint')).toBe('≈ 2.0 laps inside, 2.3 outside (~17 moves)');
+    expect(text(root, 'hud-stint')).toBe(
+      '≈ 2.0 laps inside, 2.3 outside (~17 moves), worn after 1.4'
+    );
     expect(root.querySelector('[data-testid="hud-advice"]')).toHaveProperty('hidden', true);
     expect(root.querySelector('[data-testid="hud-warning"]')).toHaveProperty('hidden', true);
-    expect(formatStint({ moves: 0.8, lapsInside: 0.04, lapsOutside: 0.04 })).toBe(
+    expect(formatStint({ moves: 0.8, lapsInside: 0.04, lapsOutside: 0.04, lapsToWorn: 0 })).toBe(
       '≈ <0.1 laps inside, <0.1 outside (~1 moves)'
     );
-    expect(formatStint({ moves: 0, lapsInside: 0, lapsOutside: 0 })).toBe('Empty: no stint left');
+    expect(formatStint({ moves: 0, lapsInside: 0, lapsOutside: 0, lapsToWorn: 0 })).toBe(
+      'Empty: no stint left'
+    );
   });
 
   it('shows the pit chips, and the zero-resource cap when a resource is gone', () => {
@@ -369,7 +414,7 @@ describe('hud', () => {
     };
     renderHud(root, snap({ hover: { ...hover, fuelPerCell: 0.4, bendTire: 0.8 } }));
     expect(text(root, 'hud-tooltip')).toContain('uses 2.0 tire (0.8 from the bend), 2.0 fuel');
-    expect(formatStint({ moves: 18.4, lapsInside: 4.5, lapsOutside: 5.1 })).toBe(
+    expect(formatStint({ moves: 18.4, lapsInside: 4.5, lapsOutside: 5.1, lapsToWorn: 0 })).toBe(
       '≈ 4.5 laps inside, 5.1 outside (~18 moves)'
     );
   });

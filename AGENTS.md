@@ -122,9 +122,12 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   reads `rulesId` from `GET /api/v1/server` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
   preview with other rules is played solo only. The stored field and column are still called
   `rulesVersion` / `rules_version`, so the old rows can be read.
-- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, fuel load, wear by move
+- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, worn tires, fuel load, wear by move
   size), never from a constant. The rule diagrams in `tools/diagrams/` put car 1 on soft tires, cap 9
   (`positionOf`); `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
+- Worn tires (#283): below 25 / 17 / 10% tire a move costs at most 7 / 6 / 5 points on every compound (`WORN_TIRES`, `moveCap`; empty is
+  4), the points for five turns stay, and fuel slows a car only when it is empty. The bots plan with it in one place, `driveOn` in
+  `bot_plan.ts` (pace, stops, setup, pushes, Hard's `cellsToFlag`).
 - Play order (#138): re-sorted by the standings every round, leader first (`nextTurn` in `race_engine.ts`); the server
   sends `turnOrder`.
 - Wear (#297) is the same on every track and at every race length, and no constant may be fitted to either: fuel 0.4% a cell

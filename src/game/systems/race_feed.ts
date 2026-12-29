@@ -2,6 +2,7 @@
 // it after each action and online after each server state, so both say the same things. It reads the difference
 // between the states, so a state that carries several turns is said once, as one change.
 import { computeTargets, type RaceContext, type RaceState } from '../race/race_engine';
+import { WORN_TIRES } from '../constants';
 import { must } from '../must';
 import type { Car } from '../types/car';
 import { lapInProgress } from './lap_progress';
@@ -28,8 +29,8 @@ export interface FeedLine {
   carId?: number;
 }
 
-/** Below this a tire or the fuel is "low" (the HUD's crit level). */
-const LOW_PERCENT = 20;
+/** Below this the tires or the fuel are "low" (the HUD's crit level). */
+const LOW_PERCENT = { tire: WORN_TIRES[0].below, fuel: 20 } as const;
 
 /** The cars whose cell differs, in the order they moved in: turn order, starting with the car on turn in `before`. */
 export function carsMovedInOrder(before: RaceState, after: RaceState): Car[] {
@@ -145,7 +146,7 @@ export function feedLines(
     for (const resource of ['tire', 'fuel'] as const) {
       if (prev[resource] > 0 && car[resource] <= 0) {
         say('warn', car, `${name(car)}: out of ${resource}`);
-      } else if (prev[resource] >= LOW_PERCENT && car[resource] < LOW_PERCENT) {
+      } else if (prev[resource] >= LOW_PERCENT[resource] && car[resource] < LOW_PERCENT[resource]) {
         say('warn', car, `${name(car)}: ${resource} ${Math.round(car[resource])}%`);
       }
     }

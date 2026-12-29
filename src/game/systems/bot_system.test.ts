@@ -410,8 +410,9 @@ describe('normal policy scoring', () => {
       ['A', { ...t(9), tireCost: 6, fuelCost: 6 }],
       ['B', { ...t(7), tireCost: 4, fuelCost: 4 }]
     ]);
-    // a fresh soft car keeps a 7 over 4 laps, not a 9
+    // a soft car with 45% fuel keeps an 8 over 4 laps, not a 9
     const soft = makeCar({
+      fuel: 45,
       setup: { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' }
     });
     const plan = (style = PERSONALITIES.balanced) => ({
@@ -470,7 +471,8 @@ describe('normal policy scoring', () => {
         score({ [kind]: 2 }, who) - score({ [kind]: 3 }, who);
       expect(pointsAPercent(stopDue, 'tireCost')).toBeCloseTo(1, 5);
       expect(pointsAPercent(stopDue, 'fuelCost')).toBeCloseTo(1, 5);
-      expect(pointsAPercent(noStop, 'fuelCost')).toBeGreaterThan(5);
+      // with the tires for the way, every percent of fuel is cells crawled at the end
+      expect(pointsAPercent({ ...noStop, tire: 100 }, 'fuelCost')).toBeGreaterThan(5);
     });
 
     it('a stop that is due is worth a cell to move in a lane', () => {

@@ -7,7 +7,8 @@
   the car's cycle budget (`cycleBudget`).
   The wear math is `wearPerCell` in `bot_plan.ts`, which uses `setupFactors` from `movement_system.ts`: there is
   one copy of it, shared by the engine costs, the bots, the HUD and the setup menu.
-  The estimate also returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
+  The estimate also returns `lapsToWorn`, the laps until the first mark of the worn tires (#283; 0 when they are past it, or
+  when the tank is empty first), shown as ", worn after 3.4". It returns (#268) `lapsInside` and `lapsOutside`: the stint all in lane 1 and all in lane 3,
   per lap of progress, each limited by the tire or the fuel it runs out of first (the outside burns more fuel by its
   length). `formatStint` shows the pair, "≈ 4.7 laps inside, 4.7 outside (~17 moves)", in the car card, the setup menu
   and the setup panel. It is an average over the lap: the bends (#297) take most of the tire. The target tooltip says how
@@ -21,9 +22,13 @@
 
 ## Race HUD additions
 
-- Car card: "stint" line under the bars, the pit chip, and "Out of fuel: max 4 moves" when a resource is 0.
+- Car card: "stint" line under the bars, the pit chip, and "Out of fuel: max 4 moves" when a resource is 0. The tire bar has a
+  notch at 25, 17 and 10%, where [worn tires](features.md#worn-tires) slow the car, and the line below says "Max 7 a move
+  (worn tires)". The tires are yellow below 25% and red below 10%, the fuel yellow below 40% and red below 20%
+  (`resourceLevel`).
 - Hover tooltip: `Move 7 - tire 63% → 58% - fuel ...`, each part coloured by the level it lands on; a move
-  that empties tire or fuel adds a warning. On the board, targets that leave tire or fuel under
+  that empties tire or fuel adds a warning, and one that takes the tires past a mark says "Wears your tires: max 7 a move
+  next", a push past a car too. On the board, targets that leave the tires under 10% or the fuel under
   20% have a red "!", and a thick red rim too when one would be empty.
 - Setup menu (grid and pit stop): stint of a fresh set of each compound at the setup being edited, live. On the grid the
   "Setup" button next to Skip opens it, until the car's first move. Online, a pit menu still open when the turn ends or
@@ -31,9 +36,10 @@
 
 ## Feel
 
-- `feel_events.ts` diffs successive race snapshots into move, lap, low-resource, your-turn and finish events.
+- `feel_events.ts` diffs successive race snapshots into move, lap, low-fuel, worn-tire, your-turn and finish events.
   The first snapshot only seeds it (also the first server state when joining or rejoining online), so a
-  reload never fires a toast or a sound. Lap toasts, low-resource beeps and the your-turn ping are for the
+  reload never fires a toast or a sound. When the tires pass a mark a toast says "Worn tires: max 7 a move", once a mark and
+  stint. Lap toasts, low-resource beeps and the your-turn ping are for the
   local player's car only; the finish (confetti and fanfare) is for everyone.
 - The lap toast names the lap you just started ("Lap 2 / 5"), "Final lap" when the last lap starts. The first
   crossing of a car that started behind the line begins lap 1 silently; crossing after the last lap is the finish.

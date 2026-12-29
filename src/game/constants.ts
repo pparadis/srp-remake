@@ -56,6 +56,16 @@ export const MOVE_BUDGET = {
   baseMax: 9,
   zeroResourceMax: 4
 } as const;
+/**
+ * Worn tires (#283): below each tire percentage a move spends at most `cap` points, on every compound; empty tires are
+ * `zeroResourceMax`. The most worn mark first. The five-turn budget stays as it is: a car that crosses a mark late in a
+ * cycle must keep points for a move.
+ */
+export const WORN_TIRES = [
+  { below: 10, cap: 5 },
+  { below: 17, cap: 6 },
+  { below: 25, cap: 7 }
+] as const;
 /** Pit-stop setup limits enforced by `resource_system.ts`. */
 export const SETUP_LIMITS = {
   psi: { min: 15, max: 35 }

@@ -55,7 +55,13 @@ import {
   type BotDecisionLogEntry
 } from '../scenes/debug/bot_decision_debug';
 import { buildGameDebugSnapshot } from '../scenes/debug/game_debug_snapshot';
-import type { HudCar, HudHover, HudMove, HudSnapshot } from '../../ui/hud';
+import {
+  resourceLevel,
+  type HudCar,
+  type HudHover,
+  type HudMove,
+  type HudSnapshot
+} from '../../ui/hud';
 import type { SandboxSnapshot } from '../../ui/sandbox_panel';
 import type { AppliedTurnSummary, PublicLobby, TurnSource } from '../../net/backend_api';
 import { toEngineRace } from '../../net/race_sync';
@@ -790,12 +796,19 @@ export class RaceSession {
       return { shape: 'pit', tow: false, risk: 'none' };
     }
     const left = this.resourcesAfter(info);
-    const least = Math.min(left.tire, left.fuel);
+    const low = (['tire', 'fuel'] as const).some((r) => resourceLevel(r, left[r]) === 'crit');
     return {
       shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
       tow: this.endsTucked(cell.id),
       // the pit lane is driven for free and ends at a stop: nothing to warn about there
-      risk: cell.laneIndex === PIT_LANE || least >= 20 ? 'none' : least <= 0 ? 'empty' : 'low'
+      risk:
+        cell.laneIndex === PIT_LANE
+          ? 'none'
+          : left.tire <= 0 || left.fuel <= 0
+            ? 'empty'
+            : low
+              ? 'low'
+              : 'none'
     };
   }
 
@@ -842,7 +855,7 @@ export class RaceSession {
   suggestedSetup(): Car['setup'] {
     const plan = this.plan();
     // on the grid, exactly what createRace gave the car: the same from every row
-    if (this.canSetup()) return bestSetup(this.raceLaps * plan.spineLen, this.resources());
+    if (this.canSetup()) return bestSetup(this.raceLaps * plan.spineLen, plan);
     return pitSetupFor(this.activeCar, this.cellMap, plan);
   }
 

@@ -1,10 +1,20 @@
-// Race-level planning shared by the Normal and Hard bots: wear projection and pit-stop timing.
-import { FUEL_LOAD_MIN, FUEL_LOAD_STEP, INNER_MAIN_LANE, MOVE_CYCLE, PIT_LANE } from '../constants';
+// Race-level planning shared by the Normal and Hard bots and the HUD's advice: wear, the turns to the flag, the pit stop.
+import {
+  FUEL_LOAD_MIN,
+  FUEL_LOAD_STEP,
+  HEAVY_FUEL,
+  INNER_MAIN_LANE,
+  MOVE_BUDGET,
+  MOVE_CYCLE,
+  NORMAL_MOVE_POINTS,
+  PIT_LANE
+} from '../constants';
 import { must } from '../must';
 import type { ResourceRules } from '../rules/resource_rules';
 import type { Car, CarSetup } from '../types/car';
 import type { TrackCell } from '../types/track';
 import { setupFactors } from './movement_system';
+import { isHeavy } from './resource_system';
 import type { LaneTable } from './bend_wear';
 import type { Personality } from './bot_style';
 import { trackFwd, type TrackIndex } from './track_index';
@@ -25,14 +35,19 @@ const SETUP_CHOICES: readonly CarSetup[] = (['medium', 'hard', 'soft'] as const)
     )
 );
 
-// A pit stop costs about this many cells of racing (#332): on the small oval 7 turns, the lost one included, cover 24
-// cells of the lap instead of about 55; on the big one 6 turns cover 20 instead of about 47. The lap is not lost: the
-// start line crosses the pit lane, so a lap crossed there counts.
-export const PIT_LANE_CELLS = 40;
-// With an empty tire or tank a car moves 4 instead of ~8 per turn, so every cell it still has to
-// cover that way costs a whole cell of lost time.
-const EMPTY_SLOWDOWN = 1;
-const SAFETY = 0.95;
+// What a stop costs in turns, next to the part of the lap the pit lane covers. Dearer than it is (a lone car loses about
+// 4), so the bots stop later and less often than the fastest car would: #39.
+const PIT_STOP_MOVES = 8;
+// What each rival costs a car that waits for the last good pass of the entry, in turns: one car a round goes in. More for
+// a rival that is ahead of it on this half of the lap.
+const QUEUE_TURNS = { any: 0.25, ahead: 0.5 } as const;
+// Kept in hand by every projection: a tank that only just fits has the car crawl for a detour. Worn tires only slow it.
+const FUEL_MARGIN = 1.1;
+const TIRE_MARGIN = 1.04;
+// Part of a lap of fuel a setup needs on top to reach a stop: the entry can be taken.
+const SPARE_LAP = 0.5;
+// Nothing below a 7 wears less per cell, so no car gains by slowing down more.
+const SLOWEST_SIZE = 7;
 
 export interface BotPlanContext {
   raceLaps: number;
@@ -127,35 +142,20 @@ export function progressOf(car: Car, cell: TrackCell, plan: BotPlanContext): num
   return (car.lapCount ?? 0) * plan.spineLen + trackFwd(cell, plan.lane1FwdByZone);
 }
 
-// A cell's place on `tireLap`: the tire wear of the lap up to there, in average cells.
-function tireAt(cell: TrackCell, plan: BotPlanContext): number {
-  return plan.tireLap[trackFwd(cell, plan.lane1FwdByZone)] ?? 0;
+// The tire wear of the lap up to a place on it, in average cells.
+function tireAt(fwd: number, plan: BotPlanContext): number {
+  return plan.tireLap[fwd] ?? 0;
 }
 
-/** The tire wear of driving from `from` on to `to` (less than a lap) on the average lane, in average cells (#297). */
-export function tireStretch(from: TrackCell, to: TrackCell, plan: BotPlanContext): number {
+function tireBetween(from: number, to: number, plan: BotPlanContext): number {
   const stretch = tireAt(to, plan) - tireAt(from, plan);
   return stretch < 0 ? stretch + plan.spineLen : stretch;
 }
 
-// What is left to the flag, in cells and in the average cells the tires count.
-function distanceLeft(car: Car, cell: TrackCell, plan: BotPlanContext) {
-  const laps = (plan.raceLaps - (car.lapCount ?? 0)) * plan.spineLen;
-  return {
-    cells: laps - trackFwd(cell, plan.lane1FwdByZone),
-    tireCells: laps - tireAt(cell, plan)
-  };
-}
-
-// How many cells from `cell` on tires last that are good for `worn` average cells: fewer with a bend right ahead.
-function tireReach(worn: number, cell: TrackCell, plan: BotPlanContext): number {
-  const { tireLap, spineLen } = plan;
-  const fwd = trackFwd(cell, plan.lane1FwdByZone);
-  const at = (i: number) => Math.floor(i / spineLen) * spineLen + (tireLap[i % spineLen] ?? 0);
-  const end = at(fwd) + worn;
-  let i = fwd + Math.floor(worn / spineLen) * spineLen;
-  while (at(i + 1) <= end) i += 1;
-  return i - fwd + (end - at(i)) / (at(i + 1) - at(i));
+/** The tire wear of driving from `from` on to `to` (less than a lap) on the average lane, in average cells (#297). */
+export function tireStretch(from: TrackCell, to: TrackCell, plan: BotPlanContext): number {
+  const fwd = (cell: TrackCell) => trackFwd(cell, plan.lane1FwdByZone);
+  return tireBetween(fwd(from), fwd(to), plan);
 }
 
 export function isFinalLap(car: Car, plan: BotPlanContext): boolean {
@@ -171,179 +171,222 @@ export function cycleSizes(budget: number): number[] {
   return Array.from({ length: MOVE_CYCLE.moves }, (_item, i) => base + (i < larger ? 1 : 0));
 }
 
-// The mean size factor of a cycle, kept per rules object and budget: every projection of every bot decision asks for it.
-const cycleFactors = new WeakMap<ResourceRules, Map<number, { tire: number; fuel: number }>>();
-function cycleFactor(budget: number, resources: ResourceRules): { tire: number; fuel: number } {
-  let known = cycleFactors.get(resources);
-  if (!known) cycleFactors.set(resources, (known = new Map()));
-  let factor = known.get(budget);
-  if (!factor) {
-    const sizes = cycleSizes(budget);
-    const mean = (kind: 'tire' | 'fuel') =>
-      sizes.reduce((sum, size) => sum + resources.sizeFactor(size)[kind], 0) / sizes.length;
-    known.set(budget, (factor = { tire: mean('tire'), fuel: mean('fuel') }));
+// The moves of a cycle on average, none larger than `most`: their size and size factors.
+interface CyclePace {
+  size: number;
+  tire: number;
+  fuel: number;
+}
+
+// Kept per rules object, budget and largest move: every projection of every bot decision asks for it.
+const cyclePaces = new WeakMap<ResourceRules, Map<number, CyclePace>>();
+function cyclePace(
+  budget: number,
+  resources: ResourceRules,
+  most: number = MOVE_BUDGET.baseMax
+): CyclePace {
+  let known = cyclePaces.get(resources);
+  if (!known) cyclePaces.set(resources, (known = new Map()));
+  const key = budget * 100 + most;
+  let pace = known.get(key);
+  if (!pace) {
+    const sizes = cycleSizes(budget).map((size) => Math.min(size, most));
+    const mean = (of: (size: number) => number) =>
+      sizes.reduce((sum, size) => sum + of(size), 0) / sizes.length;
+    pace = {
+      size: mean((size) => size),
+      tire: mean((size) => resources.sizeFactor(size).tire),
+      fuel: mean((size) => resources.sizeFactor(size).fuel)
+    };
+    known.set(key, pace);
   }
-  return factor;
+  return pace;
 }
-
-// Per-cell wear averaged over the moves of a cycle at this car's budget: the pace it mostly runs at.
-export function expectedWearPerCell(
-  car: Wearing,
-  resources: ResourceRules,
-  lane?: keyof LaneTable
-): { tire: number; fuel: number } {
-  const base = wearPerCell(car.setup, resources, lane);
-  const factor = cycleFactor(resources.cycleBudget(car), resources);
-  return { tire: base.tire * factor.tire, fuel: base.fuel * factor.fuel };
-}
-
-// Cells of racing left before tire or fuel hits 0; `safety` shaves the projection for planning.
-export function cellsUntilEmpty(
-  tire: number,
-  fuel: number,
-  setup: CarSetup,
-  resources: ResourceRules,
-  safety = SAFETY,
-  lane?: keyof LaneTable
-): number {
-  const wear = expectedWearPerCell({ tire, fuel, setup }, resources, lane);
-  return Math.min(tire / wear.tire, fuel / wear.fuel) * safety;
-}
-
-// Wear of the 8 -> 7 steps of a lap is not modelled; the pace plan keeps this much in hand.
-const PACE_MARGIN = 1.02;
-// Nothing below a 7 wears less per cell, so a car that cannot finish at 7 cannot finish by slowing down more.
-const SLOWEST_SIZE = 7;
 
 /**
- * The largest move size at which the car still reaches the flag (`cells` away) on the tire and fuel it has, or null
- * when even the conservative 7 falls short and the car has to stop. `reserve` is the share of the distance the driver
- * keeps in hand (negative: it counts on running low), `tireCells` the same distance as the tires count it.
+ * Cells of racing until the tire is down to `tireTo` or the tank is empty, at the average wear of the car's cycle and
+ * without a margin. `lane` as in `wearPerCell`.
  */
-export function sustainableSize(
+export function cellsUntilEmpty(
+  { tire, fuel, setup }: Wearing,
+  resources: ResourceRules,
+  lane?: keyof LaneTable,
+  tireTo = 0
+): number {
+  const wear = wearPerCell(setup, resources, lane);
+  const pace = cyclePace(resources.cycleBudget({ tire, fuel, setup }), resources);
+  return Math.min(
+    Math.max(0, tire - tireTo) / (wear.tire * pace.tire),
+    fuel / (wear.fuel * pace.fuel)
+  );
+}
+
+/**
+ * The turns `cells` take a car on the tire and fuel it has, without a stop and with no move above `most`. It slows down at every mark of the worn tires (#283) and crawls once a tire or the tank is empty. `reserve`
+ * is the share of the distance the driver keeps in hand (negative: it counts on running low), `tireCells` the same
+ * distance as the tires count it.
+ */
+export function driveOn(
   car: Wearing,
   cells: number,
   resources: ResourceRules,
-  reserve = 0,
-  tireCells = cells
-): number | null {
-  const base = wearPerCell(car.setup, resources);
-  const inHand = PACE_MARGIN * (1 + reserve);
-  const tire = tireCells * inHand * base.tire;
-  const fuel = cells * inHand * base.fuel;
-  for (let size = resources.moveCap(car); size >= SLOWEST_SIZE; size -= 1) {
-    const factor = resources.sizeFactor(size);
-    if (tire * factor.tire <= car.tire && fuel * factor.fuel <= car.fuel) {
-      return size;
-    }
+  most: number = MOVE_BUDGET.baseMax,
+  tireCells = cells,
+  reserve = 0
+): number {
+  const { setup } = car;
+  const perCell = wearPerCell(setup, resources);
+  const tirePerCell = (perCell.tire * TIRE_MARGIN * (1 + reserve) * tireCells) / Math.max(1, cells);
+  const fuelPerCell = perCell.fuel * FUEL_MARGIN * (1 + reserve);
+  let { tire, fuel } = car;
+  let left = cells;
+  let turns = 0;
+  // One stretch at a time, up to the next change of pace: a mark, a tank that is no longer heavy, an empty one.
+  while (left > 1e-9) {
+    const now = { tire, fuel, setup };
+    const cap = Math.min(most, resources.moveCap(now));
+    const pace = cyclePace(resources.cycleBudget(now), resources, cap);
+    let tireMark = 0;
+    for (const { below } of resources.wornTires) if (below < tire) tireMark = below;
+    const fuelMark = isHeavy(now) ? HEAVY_FUEL : 0;
+    const tireRate = tirePerCell * pace.tire;
+    const fuelRate = fuelPerCell * pace.fuel;
+    const run = Math.min(
+      left,
+      tire > 0 ? (tire - tireMark) / tireRate : Infinity,
+      fuel > 0 ? (fuel - fuelMark) / fuelRate : Infinity
+    );
+    turns += run / pace.size;
+    left -= run;
+    tire -= run * tireRate;
+    fuel -= run * fuelRate;
+    // A mark that ended the stretch is passed, whatever the rounding says.
+    if (tire - tireMark < 1e-6) tire = Math.max(0, tireMark - 1e-6);
+    if (fuel - fuelMark < 1e-6) fuel = fuelMark;
   }
-  return null;
+  return turns;
 }
 
-// What a stop costs a car in turns, measured on the setup sweep (`npx tsx tools/bot_bench.ts --setups`): the lost
-// turn, the slow pit lane and the laps' worth of rhythm. PIT_LANE_CELLS (about 5 turns of racing) is what
-// the stop timing is weighed with; this is what a whole race on a setup is projected with.
-const PIT_STOP_MOVES = 8;
+/** The largest move size that brings a car over `cells` in the fewest turns without a stop, and those turns (`driveOn`). */
+export function fastestPace(
+  car: Wearing,
+  cells: number,
+  resources: ResourceRules,
+  tireCells = cells,
+  reserve = 0
+): { size: number; turns: number } {
+  const cap = resources.moveCap(car);
+  let best = { size: cap, turns: Infinity };
+  for (let size: number = MOVE_BUDGET.baseMax; size >= SLOWEST_SIZE; size -= 1) {
+    const turns = driveOn(car, cells, resources, size, tireCells, reserve);
+    if (turns < best.turns - 1e-9) best = { size: Math.min(size, cap), turns };
+  }
+  return best;
+}
+
+// Cells of the lap the pit lane covers.
+function pitLaneSpan({ feederFwd, exitFwd, spineLen }: BotPlanContext): number {
+  return feederFwd === null ? 0 : (exitFwd - feederFwd + spineLen) % spineLen;
+}
+
+// The turns a stop takes, from the entry to the exit.
+function stopTurns(plan: BotPlanContext): number {
+  return PIT_STOP_MOVES + pitLaneSpan(plan) / NORMAL_MOVE_POINTS;
+}
+
+// The turns to the flag, `cells` away, for a car that drives flat out to the pit entry `toEntry` cells on, stops there and
+// takes the best setup for the rest. Infinity when that is on the final lap, or when it cannot beat `limit`.
+function turnsWithStop(
+  car: Wearing,
+  toEntry: number,
+  cells: number,
+  plan: BotPlanContext,
+  tireToEntry = toEntry,
+  limit = Infinity
+): number {
+  if (cells - toEntry <= plan.spineLen) return Infinity;
+  const most = MOVE_BUDGET.baseMax;
+  const turns = driveOn(car, toEntry, plan.resources, most, tireToEntry) + stopTurns(plan);
+  const left = cells - toEntry - pitLaneSpan(plan);
+  if (turns + left / most >= limit) return Infinity;
+  // The fuel still in the tank at the stop is not counted: every amount of it would be a search of its own.
+  return turns + bestPlan(left, plan).turns;
+}
 
 /**
- * The moves a car takes to cover `cells` by playing the pace plan, cycle by cycle. Each move is the largest size the
- * cycle budget, the cap and sustainableSize allow; a car that cannot reach the flag runs flat out and stops once its next
- * move would empty it (PIT_STOP_MOVES, then the tires are fresh and the tank is topped up to the load).
+ * The turns a car set up with `setup` takes to the flag, `cells` away: without a stop or with one at the best pass of the
+ * pit entry (and more after it), whichever is fewer. The flag is on the start line, so `cells` says where on the lap it is.
  */
 export function projectedMoves(
   setup: CarSetup,
   cells: number,
-  resources: ResourceRules,
+  plan: BotPlanContext,
   carFuel = 0
 ): number {
+  const { resources, spineLen, feederFwd } = plan;
   const car = servicedCar({ tire: 0, fuel: carFuel, setup }, setup, resources);
-  // With the SAFETY the stop plan keeps: a tank or a set that only just fits would have the car stop for nothing.
-  const wear = wearPerCell(setup, resources);
-  const base = { tire: wear.tire / SAFETY, fuel: wear.fuel / SAFETY };
-  let left = cells;
-  let moves = 0;
-  let spent = 0;
-  let inCycle = 0;
-  while (left > 0 && moves < 2000) {
-    const budgetLeft = Math.max(0, resources.cycleBudget(car) - spent);
-    const cap = resources.moveCap(car);
-    const sustain = sustainableSize(car, left, resources);
-    const size = Math.max(1, Math.min(cap, budgetLeft, sustain ?? cap));
-    const stopDue =
-      sustain === null &&
-      left > STOP_MIN_CELLS &&
-      cellsUntilEmpty(car.tire, car.fuel, setup, resources, 1) < size;
-    if (stopDue) {
-      Object.assign(car, servicedCar(car, setup, resources));
-      moves += PIT_STOP_MOVES;
-      spent = 0;
-      inCycle = 0;
-      continue;
-    }
-    const walked = Math.min(size, left);
-    const factor = resources.sizeFactor(size);
-    car.tire = Math.max(0, car.tire - walked * base.tire * factor.tire);
-    car.fuel = Math.max(0, car.fuel - walked * base.fuel * factor.fuel);
-    left -= walked;
-    moves += walked / size; // the last move counts for the part it needs, or a slower setup ties with a faster one
-    spent += size;
-    inCycle += 1;
-    if (inCycle === MOVE_CYCLE.moves) {
-      inCycle = 0;
-      spent = 0;
-    }
+  let fewest = fastestPace(car, cells, resources).turns;
+  if (feederFwd === null) return fewest;
+  const spare = SPARE_LAP * spineLen * wearPerCell(setup, resources).fuel;
+  const toStop = { ...car, fuel: Math.max(0, car.fuel - spare) };
+  const reach = cellsUntilEmpty(toStop, resources);
+  for (let pass = (cells + feederFwd) % spineLen; pass < cells; pass += spineLen) {
+    fewest = Math.min(fewest, turnsWithStop(toStop, pass, cells, plan, pass, fewest));
+    // A pass after this one is only reached crawling.
+    if (pass > reach) break;
   }
-  return moves;
+  return fewest;
 }
 
-// Too close to the flag for a stop to pay: the bots' pit lane costs more than a few cells of crawling.
-const STOP_MIN_CELLS = 14;
-
-// The compound and wing level that finish `cells` of racing soonest from fresh tires and a full tank.
-// Short races want soft and Low wing, a stint that just fits wants High wing to skip a stop.
-// The search plays a race per choice (117 of them) and the Hard bot asks it for every rival of every candidate: answers
-// are kept per rules object (one per race length), per whole cell and per step of fuel.
-const bestSetups = new WeakMap<ResourceRules, Map<string, CarSetup>>();
-
-// `carFuel` is what the tank holds when the setup is fitted (a stop only tops up to the fuel load, never empties).
-export function bestSetup(cells: number, resources: ResourceRules, carFuel = 0): CarSetup {
-  let known = bestSetups.get(resources);
-  if (!known) bestSetups.set(resources, (known = new Map()));
-  const fuel = Math.round(carFuel / FUEL_LOAD_STEP) * FUEL_LOAD_STEP;
-  const key = `${Math.round(cells)}|${fuel}`;
-  const kept = known.get(key);
-  if (kept) return structuredClone(kept);
-  const found = searchBestSetup(Math.round(cells), resources, fuel);
-  known.set(key, found);
-  return structuredClone(found);
+interface SetupPlan {
+  setup: CarSetup;
+  turns: number;
 }
 
-function searchBestSetup(cells: number, resources: ResourceRules, carFuel: number): CarSetup {
-  let best = must(SETUP_CHOICES[0], 'setup choice');
-  let bestMoves = projectedMoves(best, cells, resources, carFuel);
-  for (const choice of SETUP_CHOICES.slice(1)) {
-    const moves = projectedMoves(choice, cells, resources, carFuel);
-    if (moves < bestMoves - 1e-9) {
-      best = choice;
-      bestMoves = moves;
+// The setup that finishes `cells` of racing soonest from fresh tires and its fuel load, and the turns it takes. Every
+// choice is projected (117 of them) and the Hard bot asks for every rival of every candidate: answers are kept per rules
+// object (one per track), per whole cell and per step of fuel.
+const bestPlans = new WeakMap<ResourceRules, Map<number, SetupPlan>>();
+function bestPlan(cells: number, plan: BotPlanContext, carFuel = 0): SetupPlan {
+  let known = bestPlans.get(plan.resources);
+  if (!known) bestPlans.set(plan.resources, (known = new Map()));
+  const whole = Math.max(0, Math.round(cells));
+  // Every load fills the tank to the lightest one at least, so less than that in it changes nothing.
+  const fuel = carFuel <= FUEL_LOAD_MIN ? 0 : Math.round(carFuel / FUEL_LOAD_STEP) * FUEL_LOAD_STEP;
+  const key = whole * 1000 + fuel;
+  let best = known.get(key);
+  if (!best) {
+    for (const setup of SETUP_CHOICES) {
+      const turns = projectedMoves(setup, whole, plan, fuel);
+      if (!best || turns < best.turns - 1e-9) best = { setup, turns };
     }
+    known.set(key, (best = must(best, 'setup choice')));
   }
-  return structuredClone(best);
+  return best;
 }
 
-// The setup a stop should service with: the best one from the pit exit to the flag, as the pit lane wears nothing. Counted
-// from where the car stands, never from its box: that can be past the start line, which its lap count has not seen yet. So
-// every box gives the same answer.
+/** The best setup for `cells` of racing; `carFuel` is what the tank holds when it is fitted (a stop never empties it). */
+export function bestSetup(cells: number, plan: BotPlanContext, carFuel = 0): CarSetup {
+  return structuredClone(bestPlan(cells, plan, carFuel).setup);
+}
+
+// The cells from the pit exit to the flag for a car in the pit lane or on its way in. Counted from where the car stands,
+// never from its box: that can be past the start line, which its lap count has not seen yet. So every box gives the same
+// answer.
+function fromPitExit(car: Car, cell: TrackCell, plan: BotPlanContext): number {
+  const { raceLaps, spineLen, exitFwd } = plan;
+  const toExit = (exitFwd - trackFwd(cell, plan.lane1FwdByZone) + spineLen) % spineLen;
+  return Math.max(0, raceLaps * spineLen - progressOf(car, cell, plan) - toExit);
+}
+
+// The setup a stop should service with: the best one from the pit exit to the flag, as the pit lane wears nothing.
 export function pitSetupFor(
   car: Car,
   cellMap: Map<string, TrackCell>,
   plan: BotPlanContext
 ): CarSetup {
   const cell = must(cellMap.get(car.cellId), 'cell of the car');
-  const { raceLaps, spineLen, exitFwd } = plan;
-  const toExit = (exitFwd - trackFwd(cell, plan.lane1FwdByZone) + spineLen) % spineLen;
-  const left = raceLaps * spineLen - progressOf(car, cell, plan) - toExit;
-  return bestSetup(Math.max(0, left), plan.resources, car.fuel);
+  return bestSetup(fromPitExit(car, cell, plan), plan, car.fuel);
 }
 
 /**
@@ -356,62 +399,80 @@ export function servicedCar(car: Wearing, setup: CarSetup, resources: ResourceRu
   return serviced;
 }
 
-// Cells the car must still cover and, at the current wear, how many of them it will crawl through
-// with an empty tire or tank.
-export function projectShortfall(car: Car, cell: TrackCell, plan: BotPlanContext) {
-  const { cells: remaining } = distanceLeft(car, cell, plan);
-  const wear = expectedWearPerCell(car, plan.resources);
-  const untilEmpty = Math.min(
-    tireReach((car.tire / wear.tire) * SAFETY, cell, plan),
-    (car.fuel / wear.fuel) * SAFETY
-  );
-  return { remaining, untilEmpty, shortfall: Math.max(0, remaining - untilEmpty) };
-}
-
-// Cost in full-speed cells of the empty-tire crawl, the Hard bot's resource term.
-export function crawlCost(car: Car, cell: TrackCell, plan: BotPlanContext): number {
-  return projectShortfall(car, cell, plan).shortfall * EMPTY_SLOWDOWN;
-}
-
 // Cells from the car to the pit-entry feeder cell on lane 1, or null when it cannot enter.
 export function cellsToFeeder(cell: TrackCell, plan: BotPlanContext): number | null {
   if (plan.feederFwd === null) return null;
   return (plan.feederFwd - cell.forwardIndex + plan.spineLen) % plan.spineLen;
 }
 
-// True when this is the last pass at the pit entry that still beats crawling to the flag:
-// stopping costs the pit moves (PIT_LANE_CELLS), so only races long enough to need fresh tires pay for it.
-// `early` asks about the pass before that one: in time if a stop there is no slower than a stop a lap later.
-export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext, early = false): boolean {
-  if (isFinalLap(car, plan) || car.pitServiced) return false;
-  const toFeeder = cellsToFeeder(cell, plan);
-  if (toFeeder === null) return false;
-  const { remaining, untilEmpty, shortfall } = projectShortfall(car, cell, plan);
-  if (shortfall === 0) return false;
-  // Pit as late as possible, but before the next pass would find the car already empty. Asked before the setup search,
-  // which costs far more.
-  const lap = early ? plan.spineLen : 0;
-  const window = plan.spineLen + 10 + (plan.style?.pitWindow ?? 0) + lap;
-  if (untilEmpty - toFeeder >= window) return false;
-  const stopSetup = bestSetup(remaining - toFeeder, plan.resources, car.fuel);
-  if (early) {
-    const { resources } = plan;
-    const atFeeder = remaining - toFeeder;
-    const fuelLater = Math.max(0, car.fuel - lap * expectedWearPerCell(car, resources).fuel);
-    const later = bestSetup(atFeeder - lap, resources, fuelLater);
-    const now = projectedMoves(stopSetup, atFeeder, resources, car.fuel);
-    const lapMoves = (lap * MOVE_CYCLE.moves) / resources.cycleBudget(car);
-    const then = lapMoves + projectedMoves(later, atFeeder - lap, resources, fuelLater);
-    // One car a round goes in: who waits for the last pass finds half the field in front of the entry.
-    const queue = (plan.rivals?.length ?? 0) / 2;
-    if (now > then + queue) return false;
+/** The turns to the flag of a car on the track, on the tire and fuel it has. */
+interface TurnsLeft {
+  /** With a stop at the next pass of the pit entry (Infinity when it can take none there). */
+  now: number;
+  /** With a stop at the best pass after that one. */
+  later: number;
+  /** Without a stop. */
+  never: number;
+}
+
+export function turnsLeft(car: Car, cell: TrackCell, plan: BotPlanContext): TurnsLeft {
+  const { spineLen, feederFwd } = plan;
+  const fwd = trackFwd(cell, plan.lane1FwdByZone);
+  const laps = (plan.raceLaps - (car.lapCount ?? 0)) * spineLen;
+  const cells = laps - fwd;
+  const never = fastestPace(car, cells, plan.resources, laps - tireAt(fwd, plan)).turns;
+  const left = { now: Infinity, later: Infinity, never };
+  if (feederFwd === null || car.pitServiced || isFinalLap(car, plan)) return left;
+  const toEntry = (feederFwd - fwd + spineLen) % spineLen;
+  const tireToEntry = tireBetween(fwd, feederFwd, plan);
+  left.now = turnsWithStop(car, toEntry, cells, plan, tireToEntry);
+  for (let more = spineLen; toEntry + more < cells; more += spineLen) {
+    const turns = turnsWithStop(car, toEntry + more, cells, plan, tireToEntry + more, left.later);
+    left.later = Math.min(left.later, turns);
   }
-  const serviced = servicedCar(car, stopSetup, plan.resources);
-  const fresh = cellsUntilEmpty(serviced.tire, serviced.fuel, stopSetup, plan.resources);
-  const afterStop = Math.max(0, remaining - toFeeder - fresh);
-  const gain =
-    (shortfall - afterStop) * EMPTY_SLOWDOWN - PIT_LANE_CELLS + (plan.style?.pitGain ?? 0);
-  return gain > 0;
+  return left;
+}
+
+/**
+ * The racing left to the flag in cells of 8 a turn, with what worn tires, an empty tank and the best stop cost: what a
+ * position is worth to the bots. In the pit lane too, before and after the service.
+ */
+export function cellsToFlag(car: Car, cell: TrackCell, plan: BotPlanContext): number {
+  let turns: number;
+  if (cell.laneIndex === PIT_LANE) {
+    const cells = fromPitExit(car, cell, plan);
+    const lane = pitLaneSpan(plan);
+    const toExit =
+      (plan.exitFwd - trackFwd(cell, plan.lane1FwdByZone) + plan.spineLen) % plan.spineLen;
+    const rest = car.pitServiced
+      ? projectedMoves(car.setup, cells, plan, car.fuel)
+      : bestPlan(cells, plan, car.fuel).turns;
+    turns = rest + (lane > 0 ? (stopTurns(plan) * Math.min(lane, toExit)) / lane : 0);
+  } else {
+    const { now, later, never } = turnsLeft(car, cell, plan);
+    turns = Math.min(now, later, never);
+  }
+  return turns * NORMAL_MOVE_POINTS;
+}
+
+// True when a stop at the pit entry the car comes to next brings it to the flag no later than a stop at any pass after it,
+// the queue there counted, and sooner than none. `early` counts the whole field in that queue: good for a car that lands
+// on the entry anyway, not a reason to steer for it.
+export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext, early = false): boolean {
+  const { now, later, never } = turnsLeft(car, cell, plan);
+  if (now === Infinity) return false;
+  const { style, rivals = [], spineLen } = plan;
+  // The personality counts in cells.
+  if (now >= never + (style?.pitGain ?? 0) / NORMAL_MOVE_POINTS) return false;
+  // On the way to the line from the rows behind it nobody needs a stop yet.
+  if ((car.lapCount ?? 0) < 0) return now <= later;
+  const fwd = trackFwd(cell, plan.lane1FwdByZone);
+  const ahead = rivals.filter((r) => {
+    const gap = (r.fwd - fwd + spineLen) % spineLen;
+    return gap > 0 && gap < spineLen / 2;
+  }).length;
+  const queue = QUEUE_TURNS.ahead * ahead + (early ? QUEUE_TURNS.any * rivals.length : 0);
+  return now <= later + queue + (style?.pitWindow ?? 0) / NORMAL_MOVE_POINTS;
 }
 
 // Progress a move makes along the track. Outer lanes have cells that share a forwardIndex, so
@@ -428,31 +489,34 @@ export function forwardGain(
   return (to.forwardIndex - from.forwardIndex + plan.spineLen) % plan.spineLen;
 }
 
-// Points of score one unit of tire or fuel is worth: 1 normally, but a resource that will run out
-// before the flag is worth the crawl it saves (half a cell per cell of range, ten points a cell).
+// Points of score one unit of tire or fuel is worth: 1 normally, but one that costs the car cells before the flag or its
+// stop (a worn tire, #283, or the crawl on an empty one) is worth those cells, ten points each.
 export function resourceWeights(
   car: Car,
   cell: TrackCell,
   plan: BotPlanContext
 ): { tire: number; fuel: number } {
-  const wear = expectedWearPerCell(car, plan.resources);
-  const { cells, tireCells } = distanceLeft(car, cell, plan);
-  const worth = (units: number, perCell: number, left: number) =>
-    (units / perCell) * SAFETY < left ? Math.max(1, (10 * EMPTY_SLOWDOWN) / perCell) : 1;
-  return { tire: worth(car.tire, wear.tire, tireCells), fuel: worth(car.fuel, wear.fuel, cells) };
+  const all = cellsToFlag(car, cell, plan);
+  const worth = (without: Partial<Car>) =>
+    Math.max(1, 10 * (cellsToFlag({ ...car, ...without }, cell, plan) - all));
+  return {
+    tire: worth({ tire: Math.max(0, car.tire - 1) }),
+    fuel: worth({ fuel: Math.max(0, car.fuel - 1) })
+  };
 }
 
 /**
- * The largest move size this car should play now: the one it can keep up to the flag. A car that cannot finish even at 7
- * and can still stop runs flat out to the stop; one that cannot stop saves what it has.
+ * The largest move size this car should play now: the one that brings it to the flag soonest. A car that gains by a stop
+ * and can still take one runs flat out to it.
  */
 export function sustainablePace(car: Car, cell: TrackCell, plan: BotPlanContext): number {
-  const { resources } = plan;
-  const cap = resources.moveCap(car);
-  const { cells, tireCells } = distanceLeft(car, cell, plan);
-  if (cells <= 0) return cap;
-  const size = sustainableSize(car, cells, resources, plan.style?.paceReserve ?? 0, tireCells);
-  if (size !== null) return size;
-  const canStop = !car.pitServiced && !isFinalLap(car, plan) && plan.feederFwd !== null;
-  return canStop ? cap : Math.min(cap, SLOWEST_SIZE);
+  const cap = plan.resources.moveCap(car);
+  const fwd = trackFwd(cell, plan.lane1FwdByZone);
+  const laps = (plan.raceLaps - (car.lapCount ?? 0)) * plan.spineLen;
+  if (laps - fwd <= 0) return cap;
+  const { now, later, never } = turnsLeft(car, cell, plan);
+  if (Math.min(now, later) < never) return cap;
+  const reserve = plan.style?.paceReserve ?? 0;
+  const tireCells = laps - tireAt(fwd, plan);
+  return fastestPace(car, laps - fwd, plan.resources, tireCells, reserve).size;
 }

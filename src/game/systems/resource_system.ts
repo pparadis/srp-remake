@@ -13,7 +13,8 @@ import {
   NORMAL_MOVE_POINTS,
   SETUP_LIMITS,
   WING_EFFECTS,
-  WING_LEVELS
+  WING_LEVELS,
+  WORN_TIRES
 } from '../constants';
 import type { RaceScale, ResourceRules } from '../rules/resource_rules';
 import type { CarSetup } from '../types/car';
@@ -47,6 +48,12 @@ export function isHeavy(car: { fuel: number }): boolean {
   return car.fuel > HEAVY_FUEL;
 }
 
+/** The most a move may spend on tires this worn (#283), or null at 25% and more. */
+export function wornTireCap(tire: number): number | null {
+  if (tire <= 0) return MOVE_BUDGET.zeroResourceMax;
+  return WORN_TIRES.find((mark) => tire < mark.below)?.cap ?? null;
+}
+
 function isValidFuelLoad(fuelLoad: number | undefined): boolean {
   return (
     fuelLoad === undefined ||
@@ -57,17 +64,13 @@ function isValidFuelLoad(fuelLoad: number | undefined): boolean {
   );
 }
 
-// One rules object per track and race length, so a caller can key a cache on it (the bots' setup search does).
-const rulesByTrack = new WeakMap<TrackIndex, Map<number, ResourceRules>>();
+// One rules object per track, so a caller can key a cache on it (the bots' setup search does).
+const rulesByTrack = new WeakMap<TrackIndex, ResourceRules>();
 
 /** The tire, fuel and move-size rules of a race. They are the same at any length (#297). */
-export function resourcesOf(state: { raceLaps: number }, trackIndex: TrackIndex): ResourceRules {
-  let byLaps = rulesByTrack.get(trackIndex);
-  if (!byLaps) rulesByTrack.set(trackIndex, (byLaps = new Map()));
-  let rules = byLaps.get(state.raceLaps);
-  if (!rules) {
-    byLaps.set(state.raceLaps, (rules = makeRules(laneWearPerProgress(trackIndex))));
-  }
+export function resourcesOf(_state: { raceLaps: number }, trackIndex: TrackIndex): ResourceRules {
+  let rules = rulesByTrack.get(trackIndex);
+  if (!rules) rulesByTrack.set(trackIndex, (rules = makeRules(laneWearPerProgress(trackIndex))));
   return rules;
 }
 
@@ -86,10 +89,10 @@ function makeRules(laneWear: LaneWear): ResourceRules {
       );
     },
     moveCap(car) {
-      return car.tire === 0 || car.fuel === 0
-        ? MOVE_BUDGET.zeroResourceMax
-        : COMPOUND_TABLE[car.setup.compound].cap;
+      if (car.fuel === 0) return MOVE_BUDGET.zeroResourceMax;
+      return Math.min(COMPOUND_TABLE[car.setup.compound].cap, wornTireCap(car.tire) ?? Infinity);
     },
+    wornTires: WORN_TIRES,
     cycleBudget(car) {
       const { cap, budget } = COMPOUND_TABLE[car.setup.compound];
       const pace = budget + WING_EFFECTS[car.setup.wing].pace - (isHeavy(car) ? 1 : 0);
