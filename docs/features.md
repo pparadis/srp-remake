@@ -49,6 +49,7 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`wear-per-cell`](#wear-per-cell)               | A cell costs the same tires and fuel on every track, at every race length.                |
 | [`wear-by-move-size`](#wear-by-move-size)       | Small moves wear less per cell, big ones more.                                            |
 | [`bend-wear`](#bend-wear)                       | Bends wear the tires, the tighter the more.                                               |
+| [`worn-tires`](#worn-tires)                     | Below 25, 17 and 10% tire a move costs at most 7, 6 and 5 points.                         |
 | [`worn-out`](#worn-out)                         | With no tires or no fuel left you move at most 4 points.                                  |
 
 ## How to read an entry
@@ -507,14 +508,14 @@ a stop should cost turns, the same for everyone. Before, a turn there was one ce
 
 **In the code.** `computePitLaneTargets` (`movement_system.ts`), `PIT_SPEED` (`constants.ts`), the cell tags `PIT_ENTRY`,
 `PIT_LINE`, `PIT_BOX` and `PIT_EXIT` in the track file. Bots: `pitLaneDrive` (`bot_system.ts`) always goes as far as it
-may, and `PIT_LANE_CELLS` and `PIT_STOP_MOVES` (`bot_plan.ts`) are what a stop costs them.
+may, and `PIT_STOP_MOVES` (`bot_plan.ts`) is what a stop costs them.
 
 **Tests.** `pit_lane.test.ts`: the limit, no price. `movement_system.test.ts`: out by the exit, along lane 1 only.
 
 **Gaps and plans.** No speeding penalty: the limit cannot be broken.
 
 **When you change it.** The limit decides how long a stop is, and the length of the lane has to fit it
-([`equal-pit-stop`](#equal-pit-stop)). Measure the bots' two numbers again. Look at the `pit-lane` and `laps` diagrams.
+([`equal-pit-stop`](#equal-pit-stop)). Measure the bots' number again. Look at the `pit-lane` and `laps` diagrams.
 
 ### `pit-lane-blocked`
 
@@ -1084,7 +1085,7 @@ same car wore its tires at another rate on another track. #297, #148
 **Tests.** `resource_system.test.ts` (the same rates on both ovals and at every length), `feature_reach.test.ts` (bots
 reach the flag of a 5-lap race with little left, and stop in 12 laps but not in 5 or 6).
 
-**Gaps and plans.** None known. #283 would make worn tires slower before they are empty.
+**Gaps and plans.** None known.
 
 **When you change it.** Read the lines "fuel at the flag" and "stops" that `feature_reach.test.ts` prints, for 5, 6 and 12
 laps.
@@ -1166,6 +1167,47 @@ Defender bot alone on the track should work its way inside.
 `feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing
 once the gap closes. That is good news: make it a normal test.
 
+### `worn-tires`
+
+**You see.** Three notches on the tire bar. "Max 7 a move (worn tires)" on the car card, and a short message when your tires
+pass a notch. The card of a move says it first: "Wears your tires: max 7 a move next".
+
+**The rule.**
+
+| Tire left                    | A move costs at most              |
+| ---------------------------- | --------------------------------- |
+| 25% or more                  | your [compound's](#compounds) cap |
+| below 25%                    | 7                                 |
+| below 17%                    | 6                                 |
+| below 10%                    | 5                                 |
+| 0% ([`worn-out`](#worn-out)) | 4                                 |
+
+- The same on every compound, track and race length. A soft car goes from 9 to 7, a medium or hard one from 8 to 7.
+- The tires you start the move on count, not those you end it on.
+- The points for five turns do not change. Wing and a heavy tank change those points, never the cap.
+- The lowest limit counts: with an empty tank it is 4 on any tires. Fuel that is only low does not slow the car.
+
+**Why.** An empty tire was a single step: soft tires driven flat out were empty for the last turns only and won 80% of the
+5-lap races on the small oval. Now a tire is slow before it is empty, a little at a time, as a real one. #283
+
+**Works with.** [`compounds`](#compounds), [`squeeze`](#squeeze) (a push costs tire, so it can take you past a mark),
+[`pit-stop`](#pit-stop), [`move-budget`](#move-budget) (a car that slows down keeps points it cannot spend).
+
+**In the code.** `WORN_TIRES` (`constants.ts`), `wornTireCap` and `moveCap` (`resource_system.ts`). Bots: `driveOn`
+(`bot_plan.ts`) counts the turns mark by mark, for the pace, the stops, the setup and the pushes. HUD: `resourceLevel` (the
+tire bar turns yellow at the first mark and red at the last), `paceText` and `formatStint` (`hud.ts`), the `worn` event
+(`feel_events.ts`), the red "!" on a target that leaves less than 10%.
+
+**Tests.** `resource_system.test.ts`: every mark on every compound, and with the wing, a heavy tank and an empty one.
+`bot_plan.test.ts`: the turns of a stint. `bot_personalities.test.ts`: soft tires driven flat out win no more than an even
+share. `feature_reach.test.ts`: how often cars drive on worn tires.
+
+**Gaps and plans.** The bots count a stop as 8 turns and stop later than the fastest car would, so at 8 laps on the small
+oval, and at 5, 8 and 12 on the big one, a driver on soft tires with a stop beats the setup they suggest: #39.
+
+**When you change it.** The marks are for every compound: do not fit them to a track or a race length. Run the setup sweep and
+the bot benchmark; the bots read the marks from the rules (`ResourceRules.wornTires`).
+
 ### `worn-out`
 
 **You see.** "Out of tire: max 4 moves" or "Out of fuel: max 4 moves". The warning also shows on a target that would
@@ -1174,22 +1216,23 @@ empty one of them.
 **The rule.**
 
 - With tire **or** fuel at 0, a move costs at most 4 points, on any compound. Both empty is no worse.
-- Only 0 counts: at 0.1 the car still has its full cap. The budget does not change.
+- For fuel only 0 counts: at 0.1 the car still has its full cap. Tires slow it earlier: [`worn-tires`](#worn-tires). The
+  budget does not change.
 - The car is never out of the race. A [stop](#pit-stop) repairs it at once.
 
 **Why.** Running dry must hurt, but the car must still reach the pits. Older than the issue list.
 
-**Works with.** [`wear-per-cell`](#wear-per-cell), [`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (a push can empty the tire,
-and on an empty tire it costs nothing more).
+**Works with.** [`worn-tires`](#worn-tires) (the steps before it), [`wear-per-cell`](#wear-per-cell),
+[`pit-stop`](#pit-stop), [`squeeze`](#squeeze) (a push can empty the tire, and on an empty tire it costs nothing more).
 
-**In the code.** `moveCap` (`resource_system.ts`), `MOVE_BUDGET.zeroResourceMax` (`constants.ts`). Bots: `crawlCost` and
-`resourceWeights` (`bot_plan.ts`) weigh the slow cells against a stop. HUD: `resourceWarning` (`hud.ts`), a sound at 20%
+**In the code.** `moveCap` (`resource_system.ts`), `MOVE_BUDGET.zeroResourceMax` (`constants.ts`). Bots: `driveOn` and
+`turnsLeft` (`bot_plan.ts`) weigh the slow cells against a stop. HUD: `resourceWarning` (`hud.ts`), a sound at 20% fuel
 and at 0, feed lines.
 
 **Tests.** `resource_system.test.ts`: the cap of 4 for each compound. `feature_reach.test.ts`: some cars run dry in
 long races, but at most a quarter of a Normal field, and most Easy cars get home over 5 laps.
 
-**Gaps and plans.** #283 plans a smaller cap below 40% and 15% tire, instead of one step at 0.
+**Gaps and plans.** None known.
 
 **When you change it.** Below 2, a boxed-in empty car would have no push and could only skip.
 
@@ -1198,6 +1241,8 @@ long races, but at most a quarter of a Normal field, and most Easy cars get home
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-29b: `worn-tires` is new: a car slows down below 25, 17 and 10% tire, no longer only when the tires are empty. The setup a
+  car starts on follows from it. #283
 - 2026-12-29: `wear-per-cell` and `bend-wear`: tires and fuel cost the same a cell on every track and at every race length, and
   bends wear the tires. They replace wear sized to the race (`race-sized-wear`) and the tire factor of each lane
   (`lane-trade-off`). `route-search` prefers the route with less wear at the same price, and with `grid-setup` a player

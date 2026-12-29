@@ -366,7 +366,7 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
       hostCar?.pitServiced,
       hostCar?.pitTurnsRemaining
     ],
-    [100, 65, 'ACTIVE', false, 0]
+    [100, 70, 'ACTIVE', false, 0]
   );
   assert.equal(hostCar?.cellId, 'Z01_L1_00');
   assert.deepEqual(hostCar?.moveCycle, { index: 0, spent: [0, 0, 0, 0, 0] });

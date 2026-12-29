@@ -192,7 +192,8 @@ export function createRace(
   });
   // Everyone, player or bot, starts on the setup suggested for the race distance (#297); a player can change it.
   const resources = resourcesOf({ raceLaps }, ctx.trackIndex);
-  const suggested = bestSetup(raceLaps * ctx.trackIndex.spineLen, resources);
+  const plan = buildPlanContext(ctx.trackIndex, raceLaps, resources);
+  const suggested = bestSetup(raceLaps * plan.spineLen, plan);
   for (const car of cars) resources.gridSetup(car, suggested);
   return {
     cars,

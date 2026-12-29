@@ -1,11 +1,14 @@
 // Turns successive race snapshots into the moments worth a toast or a sound. Phaser-free.
 import { resourceLevel } from '../../ui/hud';
 import { DRAFT_SLINGSHOT_TURNS } from '../constants';
+import { wornTireCap } from './resource_system';
 
 export type FeelEvent =
   | { type: 'move' }
   | { type: 'lap'; lap: number; laps: number; final: boolean }
-  | { type: 'low'; resource: 'tire' | 'fuel' }
+  | { type: 'low'; resource: 'fuel' }
+  /** The local car's tires passed a mark: from now on a move spends at most `cap` points (#283). */
+  | { type: 'worn'; cap: number }
   | { type: 'slingshot' }
   /** The local car's move ended tucked in behind a car: its next move is in the tow. */
   | { type: 'draft' }
@@ -38,7 +41,8 @@ interface FeelMemory {
   slingshots: number;
   draftTurns: number;
   // 0 fine, 1 below 20%, 2 empty
-  low: { tire: number; fuel: number };
+  lowFuel: number;
+  tireCap: number;
   canControl: boolean;
   finished: boolean;
 }
@@ -50,14 +54,15 @@ export function createFeelMemory(): FeelMemory {
     laps: 0,
     slingshots: 0,
     draftTurns: 0,
-    low: { tire: 0, fuel: 0 },
+    lowFuel: 0,
+    tireCap: Infinity,
     canControl: false,
     finished: false
   };
 }
 
-function lowLevel(percent: number): number {
-  return percent <= 0 ? 2 : resourceLevel(percent) === 'crit' ? 1 : 0;
+function lowFuelLevel(percent: number): number {
+  return percent <= 0 ? 2 : resourceLevel('fuel', percent) === 'crit' ? 1 : 0;
 }
 
 /**
@@ -67,7 +72,8 @@ function lowLevel(percent: number): number {
 export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
   const events: FeelEvent[] = [];
   const mine = view.cars.find((car) => car.carId === view.myCarId);
-  const low = { tire: lowLevel(mine?.tire ?? 100), fuel: lowLevel(mine?.fuel ?? 100) };
+  const lowFuel = lowFuelLevel(mine?.fuel ?? 100);
+  const tireCap = wornTireCap(mine?.tire ?? 100) ?? Infinity;
   const laps = mine?.lapCount ?? 0;
   const slingshots = mine?.slingshots ?? 0;
   const draftTurns = mine?.draftTurns ?? 0;
@@ -92,9 +98,8 @@ export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
     if (mine && draftTurns >= DRAFT_SLINGSHOT_TURNS && mem.draftTurns < DRAFT_SLINGSHOT_TURNS) {
       events.push({ type: 'slingshotReady' });
     }
-    for (const resource of ['tire', 'fuel'] as const) {
-      if (low[resource] > mem.low[resource]) events.push({ type: 'low', resource });
-    }
+    if (tireCap < mem.tireCap) events.push({ type: 'worn', cap: tireCap });
+    if (lowFuel > mem.lowFuel) events.push({ type: 'low', resource: 'fuel' });
     if (view.canControl && !mem.canControl) events.push({ type: 'turn' });
     if (view.finished && !mem.finished) events.push({ type: 'finish' });
   }
@@ -104,7 +109,8 @@ export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
   mem.laps = laps;
   mem.slingshots = slingshots;
   mem.draftTurns = draftTurns;
-  mem.low = low;
+  mem.lowFuel = lowFuel;
+  mem.tireCap = tireCap;
   mem.canControl = view.canControl;
   mem.finished = view.finished;
   return events;

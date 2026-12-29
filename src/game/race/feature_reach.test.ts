@@ -293,6 +293,9 @@ interface ResourceReach {
   conservative: number;
   softMoves: number;
   softNines: number;
+  /** moves made on worn tires, below 25% but not empty (#283), and the cars that made one */
+  worn: number;
+  wornCars: number;
   /** cars that made at least one move on an empty tire or tank */
   crawled: number;
   pitStops: number;
@@ -308,6 +311,8 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
     conservative: 0,
     softMoves: 0,
     softNines: 0,
+    worn: 0,
+    wornCars: 0,
     crawled: 0,
     pitStops: 0,
     races: seeds.length
@@ -321,6 +326,7 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
     );
     reach.cars += state.cars.length;
     const crawlers = new Set<number>();
+    const onWorn = new Set<number>();
     for (let turn = 0; turn < laps * 600 && state.cars.length > 0; turn += 1) {
       const car = getActiveCar(state);
       const action = decideBotAction(ctx, state).action;
@@ -329,11 +335,16 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
           ? computeTargets(ctx, state, car).get(action.targetCellId)
           : undefined;
       const empty = car.tire === 0 || car.fuel === 0;
+      const worn = car.tire > 0 && car.tire < 25;
       const compound = car.setup.compound;
       if (!applyAction(ctx, state, action).ok) throw new Error('bot action refused');
       if (action.type === 'pit') reach.pitStops += 1;
       if (info) {
         const points = info.moveSpend ?? info.distance;
+        if (worn) {
+          reach.worn += 1;
+          onWorn.add(car.carId);
+        }
         if (empty) {
           crawlers.add(car.carId);
         } else {
@@ -361,6 +372,7 @@ function playResources(laps: number, seeds: number[]): ResourceReach {
       }
     }
     reach.crawled += crawlers.size;
+    reach.wornCars += onWorn.size;
   }
   return reach;
 }
@@ -379,6 +391,7 @@ describe('tire and fuel matter in play (#148)', () => {
     const line = (laps: number, r: ResourceReach) =>
       `${laps} laps: fuel at the flag ${median(r.finishFuel)}, tire ${median(r.finishTire)}, ` +
       `moves of 7 or less ${pct(r.conservative, r.moves).toFixed(0)}%, soft 9s ${pct(r.softNines, r.softMoves).toFixed(0)}% of ${r.softMoves}, ` +
+      `on worn tires ${pct(r.worn, r.moves).toFixed(0)}% of moves, ${r.wornCars}/${r.cars} cars, ` +
       `cars that crawled ${r.crawled}/${r.cars}, stops ${(r.pitStops / r.races).toFixed(1)}/race`;
     console.log([line(3, three), line(5, five), line(6, six), line(12, twelve)].join('\n'));
     expect(five.cars).toBe(32);
@@ -392,6 +405,16 @@ describe('tire and fuel matter in play (#148)', () => {
   it('the size of a move is a decision: some are 7 or less, and soft cars play 9s [wear-by-move-size]', () => {
     expect(pct(five.conservative, five.moves), 'moves of 7 or less, %').toBeGreaterThanOrEqual(15);
     expect(pct(three.softNines, three.softMoves), 'soft 9s, %').toBeGreaterThanOrEqual(25);
+  });
+
+  it('[worn-tires] most cars drive on worn tires near the end, and most of a race is not that (#283)', () => {
+    for (const reach of [three, five, twelve]) {
+      expect(pct(reach.worn, reach.moves), 'moves on worn tires, %').toBeLessThanOrEqual(50);
+    }
+    expect(pct(five.wornCars, five.cars), 'cars on worn tires, 5 laps, %').toBeGreaterThanOrEqual(
+      30
+    );
+    expect(pct(twelve.wornCars, twelve.cars), 'cars, 12 laps, %').toBeGreaterThanOrEqual(30);
   });
 
   // Easy plans no stop, but it saves: without that nearly every Easy car ran dry here (#297). Over 12 laps it still does;
@@ -514,7 +537,11 @@ describe.each([
         `${name}: ${laps} laps, ${cars} Normal cars: ${missed.toFixed(2)} passes missed a car, ${dry.toFixed(1)}% ran dry`
       );
       expect(missed, 'due passes missed per car').toBeLessThanOrEqual(0.33);
-      expect(dry, 'cars that ran dry, %').toBeGreaterThan(0);
+      // Since #283 no car of the 96 runs dry over 16 laps of the big oval: the bots plan their stops around the worn tires
+      // and come in earlier. The owner accepted that with those bots (PR #363, 2026-12-29); the small oval still asks for one.
+      if (name !== 'the big oval' || laps !== 16) {
+        expect(dry, 'cars that ran dry, %').toBeGreaterThan(0);
+      }
       expect(dry, 'cars that ran dry, %').toBeLessThanOrEqual(25);
     },
     60_000

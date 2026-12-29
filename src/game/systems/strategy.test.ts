@@ -54,8 +54,17 @@ describe('stintEstimate', () => {
       cells: 0,
       moves: 0,
       lapsInside: 0,
-      lapsOutside: 0
+      lapsOutside: 0,
+      lapsToWorn: 0
     });
+  });
+
+  it('[worn-tires] says when the tires start to slow the car, unless they do or the tank is empty first', () => {
+    const fresh = stintEstimate(car(), 28);
+    // from 100 to 25% is three quarters of the way to empty
+    expect(fresh.lapsToWorn).toBeCloseTo((0.75 * fresh.cells) / 28, 5);
+    expect(stintEstimate(car({ tire: 25 }), 28).lapsToWorn).toBe(0);
+    expect(stintEstimate(car({ fuel: 5 }), 28).lapsToWorn).toBe(0);
   });
 });
 

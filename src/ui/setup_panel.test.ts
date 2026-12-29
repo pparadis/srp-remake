@@ -20,9 +20,9 @@ function open(panel: SetupPanel, extra: Partial<SetupPanelOptions> = {}) {
     title: 'Grid setup',
     setup: SETUP,
     stints: () => ({
-      hard: { cells: 100, moves: 25, lapsInside: 5.7, lapsOutside: 6.4 },
-      medium: { cells: 80, moves: 18, lapsInside: 4.5, lapsOutside: 5.1 },
-      soft: { cells: 70, moves: 15, lapsInside: 4, lapsOutside: 4.6 }
+      hard: { cells: 100, moves: 25, lapsInside: 5.7, lapsOutside: 6.4, lapsToWorn: 4.1 },
+      medium: { cells: 80, moves: 18, lapsInside: 4.5, lapsOutside: 5.1, lapsToWorn: 0 },
+      soft: { cells: 70, moves: 15, lapsInside: 4, lapsOutside: 4.6, lapsToWorn: 0 }
     }),
     pace: (s) => (s.wing === 'low' ? 41 : 38),
     fuelNote: (s) => `load ${s.fuelLoad}`,

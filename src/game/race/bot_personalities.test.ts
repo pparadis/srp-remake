@@ -91,24 +91,31 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
     expect(avgPlace).toBeLessThan(3.0); // measured 1.92
   });
 
-  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP (#283): soft tires driven flat out do not win most 5-lap races', () => {
-    const soft: CarSetup = {
-      compound: 'soft',
-      psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
-      wing: 'high',
-      fuelLoad: 85
-    };
-    const wins = seeds.filter((seed) => {
-      const lineup = ['greedy', 'normal', 'normal', 'normal'] as const;
-      const { finishers } = playBenchRace(ctx, [...lineup], 5, seed, undefined, [soft]);
-      return finishers[0]!.slot === 0;
-    });
-    // 204 of 240: the tires are empty for the last turns, and an empty tire costs too little to lose the lead
-    expect(wins.length / seeds.length).toBeLessThan(0.5);
-  });
+  // #283: before the worn tires these won 80, 60 and 82 % of 240 races, on tires that were empty for the last turns.
+  it.each([
+    { fuelLoad: 85, driver: 'greedy' },
+    { fuelLoad: 55, driver: 'greedy' },
+    { fuelLoad: 55, driver: 'polite' } // never pushes past, so it saves the tire of that
+  ] as const)(
+    '[worn-tires] soft tires driven flat out win no more than an even share over 5 laps: $fuelLoad% fuel, $driver',
+    ({ fuelLoad, driver }) => {
+      const soft: CarSetup = {
+        compound: 'soft',
+        psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
+        wing: 'high',
+        fuelLoad
+      };
+      const wins = seeds.filter((seed) => {
+        const lineup = [driver, 'normal', 'normal', 'normal'] as const;
+        const { finishers } = playBenchRace(ctx, [...lineup], 5, seed, undefined, [soft]);
+        return finishers[0]!.slot === 0;
+      });
+      expect(wins.length / seeds.length).toBeLessThanOrEqual(0.25); // 0 of 240
+    }
+  );
 
-  it.fails('KNOWN GAP (#39):from last on the grid it never finishes second over 3 laps', () => {
+  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
+  it.fails('KNOWN GAP (#39): from last on the grid it never finishes second over 3 laps', () => {
     const last = races(3).filter((f) => f.grid === 3);
     expect(last.every((f) => f.place >= 3)).toBe(true); // second in 74 of 227; 149 of 227 before #297
   });

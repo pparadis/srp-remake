@@ -102,6 +102,18 @@ describe('detectFeel', () => {
     expect(detectFeel(mem, view({}, { fuel: 19 }))).toEqual([{ type: 'low', resource: 'fuel' }]);
   });
 
+  it('[worn-tires] says it once per mark the tires pass, and again after a stop (#283)', () => {
+    const mem = createFeelMemory();
+    detectFeel(mem, view());
+    expect(detectFeel(mem, view({}, { tire: 25 }))).toEqual([]);
+    expect(detectFeel(mem, view({}, { tire: 24 }))).toEqual([{ type: 'worn', cap: 7 }]);
+    expect(detectFeel(mem, view({}, { tire: 18 }))).toEqual([]);
+    expect(detectFeel(mem, view({}, { tire: 9 }))).toEqual([{ type: 'worn', cap: 5 }]); // two marks, one message
+    expect(detectFeel(mem, view({}, { tire: 0 }))).toEqual([{ type: 'worn', cap: 4 }]);
+    detectFeel(mem, view({}, { tire: 100 }));
+    expect(detectFeel(mem, view({}, { tire: 20 }))).toEqual([{ type: 'worn', cap: 7 }]);
+  });
+
   it('pings when the turn becomes mine, not while it stays mine', () => {
     const mem = createFeelMemory();
     detectFeel(mem, view());

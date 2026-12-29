@@ -59,6 +59,16 @@ to a race length (#297): a tank is 250 cells everywhere.
   | Small oval | 2.0 | 1.9 | 2.0 | 2.2 | 2.6 | 2.5 | 4.0 |
   | Big oval   | 2.1 | 2.1 | 2.6 | 4.0 | 4.0 | 4.0 | 4.0 |
 
+### Worn tires (#283)
+
+The rule and its table are in [`worn-tires`](features.md#worn-tires). `moveCap` takes the smallest of the compound's cap, the
+mark the tires are below and, with an empty tank, 4. It reads the tires before the move, so `computeTargets` offers a car on
+24% tire at most 7 points, and the move that takes it there is played at full pace.
+
+- It is a cap on the move, not on the cycle budget: a mark crossed late in a cycle would leave a car with no points for its
+  last moves.
+- One table for every compound: a softer tire gets there sooner, which is its price already.
+
 ### Bends and tires (#297)
 
 The rule and the table are in [`bend-wear`](features.md#bend-wear). `bendFactors` reads the angle between the way into a

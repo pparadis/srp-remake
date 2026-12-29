@@ -358,7 +358,7 @@ describe('decideBotAction', () => {
     // the compound, wing and fuel load are the best for what is left of the 5 laps after the pit exit
     expect(decision.action).toMatchObject({
       type: 'pit',
-      setup: { compound: 'soft', wing: 'high', fuelLoad: 50 }
+      setup: { compound: 'medium', wing: 'high', fuelLoad: 50 }
     });
     expect(applyAction(ctx, state, decision.action).ok).toBe(true);
     expect(car).toMatchObject({ tire: 100, fuel: 50, state: 'PITTING', pitServiced: true });
@@ -453,10 +453,14 @@ describe('decideBotAction', () => {
     });
 
     it('drifts to lane 1 towards the entry when a stop is due, and never overshoots it', () => {
-      // Z20_L2 is 7 cells before the entry; with 5 % tire left a long move would wear the tires out, so it
-      // takes a shorter one in lane 1.
+      // Z20_L2 is just past the entry; with 5 % tire left it can move 5 (#283) and the longest move would wear the tires
+      // out, so it takes a shorter one in lane 1.
       const cell = targetCell(setup(12, 4, 'Z20_L2_00'));
-      expect(cell.id).toBe('Z25_L1_00');
+      expect(cell.id).toBe('Z23_L1_00');
+      // from 6 cells before it the car lands in lane 1, on the feeder cell (forwardIndex 19) or short of it
+      const near = targetCell(setup(12, 4, 'Z14_L2_00', 12));
+      expect(near.laneIndex).toBe(1);
+      expect(near.forwardIndex).toBeLessThanOrEqual(19);
     });
   });
 

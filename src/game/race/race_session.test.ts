@@ -78,9 +78,9 @@ describe('RaceSession: grid setup', () => {
     expect(hud(session)).toMatchObject({ canSetup: true, canSkip: false });
     expect(hud(session).cars.find((c) => c.carId === 1)).toMatchObject({
       compound: 'soft', // the setup suggested for a 2-lap race
-      wing: 'low',
-      budget: 43,
-      remaining: 43
+      wing: 'medium',
+      budget: 42,
+      remaining: 42
     });
 
     expect(session.applyLocal({ type: 'setup', setup: lowSoft })).toBe(true);
@@ -244,6 +244,9 @@ describe('RaceSession: the marker of a target', () => {
       new Set([...markers({ ...at, ...me }, far).values()].map((m) => m.risk));
     expect(risks({ tire: 100, fuel: 100 })).toEqual(new Set(['none']));
     expect(risks({ tire: 100, fuel: 19 })).toEqual(new Set(['low']));
+    // the tires' own marks (#283): red below 10%
+    expect(risks({ tire: 19, fuel: 100 })).toEqual(new Set(['none']));
+    expect(risks({ tire: 10, fuel: 100 })).toEqual(new Set(['low']));
     expect(risks({ tire: 0.1, fuel: 100 })).toEqual(new Set(['empty']));
   });
 });

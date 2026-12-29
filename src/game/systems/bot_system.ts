@@ -1,17 +1,18 @@
-import { OUTER_MAIN_LANE, PIT_LANE, SQUEEZE_TIRE_PER_CAR } from '../constants';
+import { NORMAL_MOVE_POINTS, OUTER_MAIN_LANE, PIT_LANE, SQUEEZE_TIRE_PER_CAR } from '../constants';
 import { must } from '../must';
 import type { ResourceRules } from '../rules/resource_rules';
 import type { BotLevel, Car } from '../types/car';
 import type { TrackCell } from '../types/track';
 import {
   cellsToFeeder,
+  cellsToFlag,
   forwardGain,
   isFinalLap,
-  projectShortfall,
   resourceWeights,
   stopIsDue,
   sustainablePace,
   tireStretch,
+  turnsLeft,
   wearPerCell,
   type BotPlanContext
 } from './bot_plan';
@@ -321,10 +322,10 @@ export function evaluateNormalTargets(
   // (#289).
   if (stopDue) weights.tire = weights.fuel = 1;
   let overshootPenalty: number = NORMAL.overshootFeederPenalty;
-  if (stopDue && plan && from && toFeeder !== null) {
-    // A miss also costs the cells crawled on empty before the entry comes round again, ten points each.
-    const { untilEmpty } = projectShortfall(car, from, plan);
-    overshootPenalty += Math.max(0, toFeeder + plan.spineLen - untilEmpty) * 10;
+  if (stopDue && plan && from) {
+    // A miss also costs what the next best plan is slower, ten points a cell.
+    const { now, later, never } = turnsLeft(car, from, plan);
+    overshootPenalty += Math.max(0, Math.min(later, never) - now) * NORMAL_MOVE_POINTS * 10;
   }
   const wear = wearPerCell(car.setup, resources);
   const style = plan?.style ?? PERSONALITIES.balanced;
@@ -348,14 +349,11 @@ export function evaluateNormalTargets(
     score -=
       (weights.tire - 1) * (info.tireCost - hit - tireCells * wear.tire) +
       (weights.fuel - 1) * (info.fuelCost - gain * wear.fuel);
-    // The tire a squeeze costs is worth the cells it makes the car crawl later (up to a stop that is due, else to the
-    // flag), ten points each, plus a cell per car: without that margin a fifth more cars ran dry (#331).
+    // The tire a squeeze costs is worth the cells it loses the car later, on tires that are worn sooner (#283) or to its
+    // stop, ten points each, plus a cell per car: without that margin a fifth more cars ran dry (#331).
     if (hit > 0 && plan && from && !inPitLane) {
-      const crawled = (tire: number) => {
-        const { untilEmpty, shortfall } = projectShortfall({ ...car, tire }, from, plan);
-        return stopDue && toFeeder !== null ? Math.max(0, toFeeder - untilEmpty) : shortfall;
-      };
-      const extra = crawled(Math.max(0, car.tire - hit)) - crawled(car.tire);
+      const pushed = { ...car, tire: Math.max(0, car.tire - hit) };
+      const extra = cellsToFlag(pushed, from, plan) - cellsToFlag(car, from, plan);
       score -= (extra + (info.squeezePassed ?? 0)) * 10;
     }
 

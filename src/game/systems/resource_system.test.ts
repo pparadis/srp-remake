@@ -80,6 +80,33 @@ describe('the rules of a race', () => {
     expect(rules.moveCap(car({ fuel: 0 }))).toBe(4);
   });
 
+  it('[worn-tires] caps a move at 7, 6 and 5 below 25, 17 and 10% tire, the same on every compound', () => {
+    const caps = (compound: 'hard' | 'medium' | 'soft') =>
+      [25, 24.9, 17, 16.9, 10, 9.9, 0.1, 0].map((tire) =>
+        rules.moveCap(car({ tire, setup: setup({ compound }) }))
+      );
+    expect(caps('soft')).toEqual([9, 7, 7, 6, 6, 5, 5, 4]);
+    expect(caps('medium')).toEqual([8, 7, 7, 6, 6, 5, 5, 4]);
+    expect(caps('hard')).toEqual([8, 7, 7, 6, 6, 5, 5, 4]);
+  });
+
+  it('[worn-tires] the lowest limit counts, and the points for five turns stay', () => {
+    const soft = (over: Partial<Car>, wing: 'low' | 'high' = 'high') =>
+      car({ ...over, setup: setup({ compound: 'soft', wing }) });
+    // an empty tank stops at 4 however good the tires are; fuel that is only low does not slow the car
+    expect(rules.moveCap(soft({ tire: 20, fuel: 0 }))).toBe(4);
+    expect(rules.moveCap(soft({ tire: 20, fuel: 1 }))).toBe(7);
+    // the wing and a heavy tank change the points for five turns, never the cap; worn tires the other way round
+    for (const tire of [100, 20, 5]) {
+      expect(rules.cycleBudget(soft({ tire, fuel: 60 }))).toBe(41);
+      expect(rules.cycleBudget(soft({ tire, fuel: 60 }, 'low'))).toBe(43);
+      expect(rules.cycleBudget(soft({ tire, fuel: 80 }))).toBe(40);
+      expect(rules.moveCap(soft({ tire, fuel: 80 }))).toBe(
+        rules.moveCap(soft({ tire, fuel: 60 }, 'low'))
+      );
+    }
+  });
+
   it('keeps the budget under cap x 5', () => {
     // soft at Low wing and light: 42 + 1 = 43, under 45; the clamp only bites on a table change
     expect(rules.cycleBudget(car({ setup: setup({ compound: 'soft', wing: 'low' }) }))).toBe(43);

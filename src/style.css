@@ -689,6 +689,7 @@ body[data-screen='race'] #statusLine {
   background: var(--groove);
   border-radius: 3px;
   overflow: hidden;
+  position: relative;
 }
 
 .hud-bar i {
@@ -696,7 +697,16 @@ body[data-screen='race'] #statusLine {
   height: 100%;
 }
 
-/* How much is left: plain, amber under 40%, red with a mark under 20%, so the color is not the only signal. */
+/* where worn tires slow the car (#283): a cut through the bar, whatever its color, and through the empty groove */
+.hud-notch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--steel);
+}
+
+/* How much is left: plain, then amber, then red with a mark, so the color is not the only signal (`resourceLevel`). */
 .hud-ok {
   color: var(--ink);
 }
@@ -2182,9 +2192,18 @@ body[data-screen='home'] #screen-home {
     width: 40px;
   }
 
+  /* wider, the three run together on so short a bar */
+  #hud .hud-notch {
+    width: 1px;
+  }
+
   @container topbar (max-width: 660px) {
     #hud .hud-bar {
       width: 24px;
+    }
+
+    #hud .hud-notch {
+      display: none;
     }
   }
 

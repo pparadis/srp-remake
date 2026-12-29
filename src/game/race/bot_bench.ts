@@ -28,8 +28,8 @@ import {
 } from './race_engine';
 
 // Scripted drivers standing in for a human who found a fixed strategy: always the inner lane,
-// and either the even spend 9-8-8-8-7 or the biggest move it can make ("greedy").
-type ScriptedPolicy = 'scripted' | 'greedy';
+// and either the even spend 9-8-8-8-7 or the biggest move it can make ("greedy", "polite" when it never pushes past).
+type ScriptedPolicy = 'scripted' | 'greedy' | 'polite';
 export type BenchPolicy = BotPolicy | ScriptedPolicy;
 const SCRIPT = [9, 8, 8, 8, 7];
 
@@ -86,29 +86,31 @@ interface PolicyStats extends Stat {
 
 function scriptedAction(ctx: RaceContext, state: RaceState, policy: ScriptedPolicy): RaceAction {
   const car = getActiveCar(state);
-  const want =
-    policy === 'greedy'
-      ? 99
-      : Math.min(
-          SCRIPT[car.moveCycle.index] ?? 7,
-          getRemainingBudget(car.moveCycle, resourcesOf(state, ctx.trackIndex).cycleBudget(car))
-        );
+  const flatOut = policy !== 'scripted';
+  const want = flatOut
+    ? 99
+    : Math.min(
+        SCRIPT[car.moveCycle.index] ?? 7,
+        getRemainingBudget(car.moveCycle, resourcesOf(state, ctx.trackIndex).cycleBudget(car))
+      );
   let best: { id: string; score: number } | null = null;
   for (const [id, info] of computeTargets(ctx, state, car)) {
     if (info.isPitTrigger) continue;
+    // no move but a push: turn it down, the engine lets it skip then
+    if (policy === 'polite' && info.squeezePassed) continue;
     const spend = info.moveSpend ?? info.distance;
     // inwards is better: 50 for lane 1, 25 for lane 2 (so it works its way in from the outer lane)
     const inner = Math.max(0, 4 - must(ctx.cellMap.get(id), 'target cell').laneIndex) * 25 - 25;
     const score =
-      (policy === 'greedy' ? spend * 10 : -Math.abs(Math.min(want, 9) - spend) * 10) +
+      (flatOut ? spend * 10 : -Math.abs(Math.min(want, 9) - spend) * 10) +
       inner +
       info.distance * 0.1;
     if (!best || score > best.score) best = { id, score };
   }
   if (best) return { type: 'move', targetCellId: best.id };
   // Only pit boxes reachable (it never plans a stop, but a skip would be rejected): take the box.
-  const [id] = computeTargets(ctx, state, car).keys();
-  return id
+  const [id, info] = [...computeTargets(ctx, state, car)][0] ?? [];
+  return id && !info?.squeezePassed
     ? {
         type: 'pit',
         targetCellId: id,
@@ -129,7 +131,7 @@ export function playBenchRace(
   // Forces a car's setup after the grid setup the bots made (by slot), to sweep compounds and wings.
   setups?: Array<CarSetup | undefined>
 ): BenchRaceResult {
-  const isScripted = (p: BenchPolicy) => p === 'scripted' || p === 'greedy';
+  const isScripted = (p: BenchPolicy) => p === 'scripted' || p === 'greedy' || p === 'polite';
   const state = createRace(
     ctx,
     policies.map((policy, i) => ({
