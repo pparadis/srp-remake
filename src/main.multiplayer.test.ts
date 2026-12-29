@@ -95,6 +95,7 @@ vi.mock('./net/backend_api', () => ({
     }
   },
   BackendApiError: MockBackendApiError,
+  ServerUnreachableError: class extends Error {},
   resolveBackendBaseUrl: () => 'http://localhost:3001',
   resolveBackendWsBaseUrl: () => 'ws://localhost:3001'
 }));

@@ -32,6 +32,9 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   so they stay free of browser code; the `localStorage` side is `src/ui/season_store.ts`. Tests:
   `backend/test/season.contract.test.ts`, the season cases of `realtime.test.ts`, `lobby_store.test.ts` and
   `race_store.test.ts`, and the championship cases of `src/main.multiplayer.test.ts`.
+- Server out of reach (#356): a `fetch` with no answer throws `ServerUnreachableError` from `request()` in
+  `backend_api.ts` (our own timeout does not); `main.ts` shows its message alone, through `failureText`. `health()` asks
+  twice, 2.5 s apart, which covers page open, create, join and resume.
 - Rename (#78): every player has a "Racing as" field in the lobby card (`lobby-name`); `PATCH /lobbies/:id/player`
   `{ name }` (same 1-32 name rule, 60 a minute, 401 bad token, 409 once the race has started: names are
   copied into the race) broadcasts `lobby.state`. The name goes to `srp:name` and the home field, so a reload rejoins

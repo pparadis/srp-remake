@@ -433,9 +433,6 @@ input[type='checkbox'] {
   font-size: 14px;
   pointer-events: none;
   max-width: 60vw;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Build version (web and server commit), the last line of the home page; a click copies it for a bug report. */
