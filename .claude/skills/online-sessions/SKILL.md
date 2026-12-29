@@ -35,6 +35,10 @@ description: Online play and backend guide: turn timer, lobby settings (every si
 - Server out of reach (#356): a `fetch` with no answer throws `ServerUnreachableError` from `request()` in
   `backend_api.ts` (our own timeout does not); `main.ts` shows its message alone, through `failureText`. `health()` asks
   twice, 2.5 s apart, which covers page open, create, join and resume.
+- `GET /health` and `GET /api/v1/server` are one handler on two paths, not to be merged (#356): Render's health check and
+  our scripts use `/health`, which EasyPrivacy blocks in browsers (`||onrender.com/health`), so the page asks
+  `/api/v1/server` and falls back to `/health` on a 404. Check a new path the page calls against EasyList, EasyPrivacy
+  and uBlock Origin's lists.
 - Rename (#78): every player has a "Racing as" field in the lobby card (`lobby-name`); `PATCH /lobbies/:id/player`
   `{ name }` (same 1-32 name rule, 60 a minute, 401 bad token, 409 once the race has started: names are
   copied into the race) broadcasts `lobby.state`. The name goes to `srp:name` and the home field, so a reload rejoins

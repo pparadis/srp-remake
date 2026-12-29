@@ -22,7 +22,7 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
   `npx tsx tools/position_link.ts --base <preview url> --cars Z27_L1_00,Z28_L1_00 --budget 3` (car 1 is the player). Plan and decisions: issue #38.
 - The build version is the last line of the home page and on no other screen (#348), since a home-screen app can run an older copy than the browser (`src/ui/version.ts`): `web <sha> · <build day> ·
 server <sha>`, amber when the server runs another commit (a deploy is pending); a click copies the full commits.
-  The web side is `__GIT_SHA__` / `__BUILD_DATE__` (vite `define`), the server side is `/health`'s `sha`.
+  The web side is `__GIT_SHA__` / `__BUILD_DATE__` (vite `define`), the server side is `/api/v1/server`'s `sha` (also `/health`).
 - Frame-rate readout (issue #79): press `P` during a race (or add `?fps` to the URL, or use the `FPS` button in the
   race menu) for a line at the bottom left, out of the layout flow so it never
   moves the track it measures: `fps 58 · worst frame 34 ms`. `fps` is the frames the game rendered in the

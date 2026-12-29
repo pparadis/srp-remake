@@ -119,7 +119,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   have no recap or replay (`replayBlock`), and nothing stored is rewritten. A running championship carries on under the
   new rules with its points. A page and a server with different ids do not play together: the server answers 426 to create,
   join and upload (`requirePageRules` in `backend/src/server.ts`; a browser that names no id is an old page), and the page
-  reads `rulesId` from `GET /health` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
+  reads `rulesId` from `GET /api/v1/server` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
   preview with other rules is played solo only. The stored field and column are still called
   `rulesVersion` / `rules_version`, so the old rows can be read.
 - A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, fuel load, wear by move

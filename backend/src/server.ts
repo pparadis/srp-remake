@@ -430,12 +430,17 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     return season;
   }
 
-  app.get('/health', async () => ({
+  const serverInfo = async () => ({
     ok: true,
     lobbies: lobbyStore.count(),
     sha: config.GIT_SHA ?? 'unknown',
     rulesId: RULES_ID
-  }));
+  });
+  // Two paths on purpose (#356), do not merge them: `/health` is for Render's health check, scripts and pages loaded
+  // before the second one, but EasyPrivacy blocks `||onrender.com/health` in players' browsers, so the page asks
+  // `/api/v1/server`. A new name for it is checked against the blocking lists first.
+  app.get('/health', serverInfo);
+  app.get(`${API_V1_PREFIX}/server`, serverInfo);
 
   app.post(`${API_V1_PREFIX}/lobbies`, { config: limit(10) }, async (request, reply) => {
     const body = createLobbySchema.parse(request.body);

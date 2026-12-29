@@ -151,7 +151,8 @@ the query of the two `GET`s. The header wins when both are sent. Those fields go
 
 REST:
 
-- `GET /health` (also used by the client to wake a sleeping server). `rulesId` in the answer is the rules the server plays:
+- `GET /api/v1/server` (the client's first request, which also wakes a sleeping server) and `GET /health` (Render's health
+  check) answer the same; two paths because a blocking list names `onrender.com/health` (#356). `rulesId` in the answer is the rules the server plays:
   the page reads it before it creates or joins a lobby and stops with "reload the page" when it is not its own (#311).
 - `POST /lobbies` `{ name, rulesId?, settings? }` creates a lobby (`201`, returns `playerId` + `playerToken`). `rulesId` is
   the rules the page was built with, here and on `/join`: `426` when they are not this server's, or
@@ -335,7 +336,7 @@ Built:
   Hard bots yield to the event loop between turns (`setImmediate`). The timeout and force-skip keep the autopilot.
 - Host grace period (`HOST_GRACE_SECONDS`) instead of ending the lobby on the first host socket close.
 - Per-player socket tracking.
-- Client UX: connection banner (reconnecting, host away, waking the server), background `/health` wake-up and
+- Client UX: connection banner (reconnecting, host away, waking the server), background `/api/v1/server` wake-up and
   a 90 s request timeout.
 - Rematch ("play again") keeps every player and seat; it does not reshuffle seats or drop leavers.
 

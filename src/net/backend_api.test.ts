@@ -149,7 +149,7 @@ describe('BackendApiClient', () => {
     await expect(client.createLobby('Host', {} as never)).rejects.toMatchObject(refused);
     await expect(client.joinLobby('L1', 'Guest')).rejects.toMatchObject(refused);
     const urls = (fetchMock.mock.calls as unknown as Array<[string]>).map(([url]) => url);
-    expect(urls).toEqual(['http://api.test/health', 'http://api.test/health']);
+    expect(urls).toEqual(['http://api.test/api/v1/server', 'http://api.test/api/v1/server']);
   });
 
   it('returns an empty object for an empty body and wraps non-JSON text', async () => {
@@ -296,7 +296,30 @@ describe('BackendApiClient timeouts and new routes', () => {
     await client.forceSkip('L1', 'tok');
     expect(lastCall(fetchMock)).toMatchObject({ body: undefined, auth: 'Bearer tok' });
     await client.health();
-    expect(lastCall(fetchMock)).toMatchObject({ url: 'http://api.test/health', method: 'GET' });
+    expect(lastCall(fetchMock)).toMatchObject({
+      url: 'http://api.test/api/v1/server',
+      method: 'GET'
+    });
+  });
+
+  it('asks /health on a server that has no /api/v1/server yet, and only on a 404 (#356)', async () => {
+    const urls: string[] = [];
+    const answering = (status: number) =>
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return url.endsWith('/health')
+          ? Response.json({ ok: true, sha: 'old' })
+          : new Response('{}', { status });
+      });
+    const client = new BackendApiClient('http://api.test');
+    vi.stubGlobal('fetch', answering(404));
+    await expect(client.health()).resolves.toEqual({ ok: true, sha: 'old' });
+    expect(urls).toEqual(['http://api.test/api/v1/server', 'http://api.test/health']);
+
+    urls.length = 0;
+    vi.stubGlobal('fetch', answering(500));
+    await expect(client.health()).rejects.toMatchObject({ status: 500 });
+    expect(urls).toEqual(['http://api.test/api/v1/server']);
   });
 });
 
