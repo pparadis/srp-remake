@@ -2277,6 +2277,12 @@ body[data-screen='home'] #screen-home {
     text-overflow: ellipsis;
   }
 
+  /* Setup, Skip turn and Fit together are wider: the banner gives them room */
+  #hud:has([data-testid='hud-setup']:not([hidden])):has([data-testid='hud-fit']:not([hidden]))
+    .hud-banner {
+    max-width: calc(50% - 120px - env(safe-area-inset-left));
+  }
+
   /* the replay bar is there, and says whose move it is */
   body:has(#replayBar:not([hidden])) #hud .hud-banner {
     display: none;

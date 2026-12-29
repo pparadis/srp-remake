@@ -4,7 +4,8 @@ import {
   dismissGridSetup,
   playMyTurn,
   setLobbySettings,
-  startRace
+  startRace,
+  waitForRace
 } from './support/game';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -136,6 +137,38 @@ test('sandbox: dropping a car on another car swaps their places', async ({ page 
   await page.mouse.up();
   await expect.poll(() => cellOf(1)).toBe(three);
   expect(await cellOf(3)).toBe(one);
+});
+
+// A token's grab area (36x20) does not turn with its car, so in a bend a neighbour's reaches over yours. A real press
+// and drag says which car it finds.
+test('a press on your car finds your car, under a neighbour whose grab area reaches over it', async ({
+  page
+}) => {
+  await sandboxRace(page);
+  const snap = await snapshot(page);
+  const at: Record<number, string> = { 1: 'PIT_17', 2: 'Z09_L1_00', 3: 'Z20_L3_00' };
+  const position = {
+    ...snap,
+    play: true,
+    activeCarId: 1,
+    cars: snap.cars.map((car) => ({ ...car, cellId: at[car.carId]! }))
+  };
+  await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+  await waitForRace(page);
+  await dismissGridSetup(page);
+  // on car 1's body, and inside both grab areas (world units, from the two cells)
+  const press = await page.evaluate(() => {
+    const me = window.__srp!.cellScreenPos('PIT_17')!;
+    const unit = window.__srp!.view().zoom;
+    return { x: me.x - 7 * unit, y: me.y + 9 * unit };
+  });
+  const car = () => page.evaluate(() => window.__srp!.tokenScreenPos(1)!);
+  const before = await car();
+  await page.mouse.move(press.x, press.y);
+  await page.mouse.down();
+  await page.mouse.move(press.x - 40, press.y - 40, { steps: 8 });
+  expect((await car()).x, 'the car follows the mouse').toBeLessThan(before.x - 20);
+  await page.mouse.up();
 });
 
 test('no sandbox without ?sandbox', async ({ page }) => {

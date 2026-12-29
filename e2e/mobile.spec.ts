@@ -564,6 +564,21 @@ for (const size of [
       };
     });
     expect(edges.banner).toBeLessThan(edges.buttons);
+    // and a message too long for its place, beside all three buttons (a notch takes more of its side)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { bottom: 21, left: 47, right: 47 }
+    });
+    const boxed = await page.evaluate(() => {
+      const part = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      part('hud-setup').hidden = false;
+      part('hud-banner').classList.add('is-boxed');
+      part('hud-banner').textContent = 'Pit exit blocked - push out (-7% tire per car) or skip';
+      return {
+        banner: part('hud-banner').getBoundingClientRect().right,
+        buttons: part('hud-skip').parentElement!.getBoundingClientRect().left
+      };
+    });
+    expect(boxed.banner).toBeLessThan(boxed.buttons);
     expect(errors).toEqual([]);
   });
 }

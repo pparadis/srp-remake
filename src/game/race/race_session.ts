@@ -76,6 +76,8 @@ export interface RaceSessionSetup extends SeasonCars {
   sandbox?: boolean;
 }
 
+export type CarFrame = 'turn' | 'mine' | 'other';
+
 /** What only the scene knows, for the HUD snapshot. */
 export interface HudView {
   hoverCell: TrackCell | null;
@@ -319,6 +321,27 @@ export class RaceSession {
     if (!this.localPlayerId) return false;
     if (this.isAwaitingServer()) return false;
     return this.activeCar.ownerId === this.localPlayerId;
+  }
+
+  /** The page's player may move (or, in the sandbox, drag) the car on turn. */
+  controlsActive(): boolean {
+    return this.editing || (this.canControlActiveCar() && !this.finished);
+  }
+
+  /**
+   * The frame the board draws round a car: `turn` (on turn and yours to move), `mine` (your car, otherwise) or `other`
+   * (a rival on turn).
+   */
+  frameOf(carId: number): CarFrame | null {
+    const active = carId === this.activeCar.carId;
+    if (active && this.controlsActive()) return 'turn';
+    if (carId === this.localCar()?.carId) return 'mine';
+    return active && !this.finished ? 'other' : null;
+  }
+
+  /** The `turn` frame pulses, unless the player asks their device for less motion. */
+  framePulses(carId: number, stillMotion: boolean): boolean {
+    return !stillMotion && this.frameOf(carId) === 'turn';
   }
 
   // The local player's car (online: their seat; solo: the first human).
@@ -762,7 +785,7 @@ export class RaceSession {
     tow: boolean;
     risk: 'none' | 'low' | 'empty';
   } {
-    // the way to a stop, which refills both; driving there costs nothing and no tow counts
+    // the way to a stop, which refills both, so no warning (the step into the pits does cost tire and fuel)
     if (info.isPitTrigger || cell.tags?.includes('PIT_ENTRY')) {
       return { shape: 'pit', tow: false, risk: 'none' };
     }
@@ -771,7 +794,8 @@ export class RaceSession {
     return {
       shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
       tow: this.endsTucked(cell.id),
-      risk: least >= 20 ? 'none' : least <= 0 ? 'empty' : 'low'
+      // the pit lane is driven for free and ends at a stop: nothing to warn about there
+      risk: cell.laneIndex === PIT_LANE || least >= 20 ? 'none' : least <= 0 ? 'empty' : 'low'
     };
   }
 
