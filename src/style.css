@@ -1825,6 +1825,67 @@ body[data-screen='home'] #screen-home {
   }
 }
 
+/* On a desktop the page fits its window: the sign, the button and the track take the height the rest leaves them. */
+@media (min-width: 901px) and (min-height: 501px) {
+  .home-hero {
+    flex: 1000 0 0;
+    /* never lower than the form in it, with a notice too: `clip` keeps that minimum, `hidden` would drop it */
+    min-height: auto;
+    max-height: 820px;
+    overflow: clip;
+  }
+
+  .home-start {
+    gap: clamp(8px, 1.6dvh, 18px);
+    padding-block: 8px;
+  }
+
+  .home-plate {
+    min-height: 0;
+    container-type: size;
+  }
+
+  .home-plate > span {
+    font-size: min(calc(var(--sign) * 0.66), 80cqh);
+  }
+
+  .home-more {
+    row-gap: clamp(16px, 2.6dvh, 28px);
+    padding-top: clamp(14px, 2.2dvh, 22px);
+  }
+
+  /* ten races are longer than the page: the list scrolls by itself, and half a row shows that there are more */
+  .home-races ul {
+    box-sizing: border-box;
+    max-height: max(102px, calc(100dvh - 780px));
+    margin-inline: -5px;
+    padding: 5px;
+    width: calc(100% + 10px);
+    overflow-y: auto;
+  }
+
+  /* on the line of the last heading */
+  .home-more .version {
+    grid-row: 2;
+    align-self: start;
+  }
+
+  .home-how {
+    grid-row: 2;
+  }
+}
+
+/* Lower rows for a mouse only: a tablet keeps its touch targets. */
+@media (min-width: 901px) and (min-height: 501px) and (pointer: fine) {
+  .home-races button {
+    min-height: 34px;
+  }
+
+  .home-more .version {
+    min-height: 24px;
+  }
+}
+
 /* A phone held upright: the sign lies down, the track is a band under it, then the button. */
 @media (max-width: 560px) {
   .home-more,
