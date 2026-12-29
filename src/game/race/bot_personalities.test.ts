@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import { personalityOf, SEEDED_STYLES, type PersonalityKey } from '../systems/bot_style';
+import type { CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
 import { playBenchRace, runBench, statsBy } from './bot_bench';
 import { createRace, createRaceContext, decideBotAction, applyAction } from './race_engine';
@@ -91,7 +92,23 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
   });
 
   // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP (#39): from last on the grid it never finishes second over 3 laps', () => {
+  it.fails('KNOWN GAP (#283): soft tires driven flat out do not win most 5-lap races', () => {
+    const soft: CarSetup = {
+      compound: 'soft',
+      psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
+      wing: 'high',
+      fuelLoad: 85
+    };
+    const wins = seeds.filter((seed) => {
+      const lineup = ['greedy', 'normal', 'normal', 'normal'] as const;
+      const { finishers } = playBenchRace(ctx, [...lineup], 5, seed, undefined, [soft]);
+      return finishers[0]!.slot === 0;
+    });
+    // 204 of 240: the tires are empty for the last turns, and an empty tire costs too little to lose the lead
+    expect(wins.length / seeds.length).toBeLessThan(0.5);
+  });
+
+  it.fails('KNOWN GAP (#39):from last on the grid it never finishes second over 3 laps', () => {
     const last = races(3).filter((f) => f.grid === 3);
     expect(last.every((f) => f.place >= 3)).toBe(true); // second in 74 of 227; 149 of 227 before #297
   });

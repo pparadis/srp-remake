@@ -133,7 +133,8 @@ test('a log the engine refuses, an unfinished race or an unknown track is turned
   );
   assert.equal((await upload({ trackId: 'nowhere', log })).statusCode, 400);
   // a log that names another distance than the one raced: too long is unfinished, too short goes on after the finish.
-  // (Another seed is no error: all cars start alike, so it is the same race with the cars renumbered.)
+  // The seed is not checked: all cars start alike, so most logs without a pit stop also replay under another seed, often
+  // with another winner.
   for (const raceLaps of [log.raceLaps + 1, log.raceLaps - 1]) {
     assert.equal((await upload({ log: { ...log, raceLaps } })).statusCode, 400);
   }

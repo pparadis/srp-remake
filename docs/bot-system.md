@@ -407,8 +407,8 @@ personality numbers in this section were measured before #297 unless they say so
   at 5 laps: fuel 5.4, tire 18.1, 31% of moves 7 or less, no car crawled; over 3 laps soft 9s are 51% of soft moves; at 12
   laps 3.0 stops a race and 4 of 16 cars crawled.
 - **Setup sweep** (`bot_levels.test.ts`, a lone car so a tow or a block does not decide it): every compound is the
-  fastest at some race length and no setup is fastest at every one. `--setups` against three Normal bots (2 seeds): soft wins
-  3 laps, medium 5, 6, 9, 11 and 12, hard 7, 8, 10, 13 and 14.
+  fastest at some race length and no setup is fastest at every one. `--setups` against three Normal bots (8 seeds): soft wins
+  3, 9 and 15 laps, medium 5, 10 and 12, hard 7 and 8.
 - **Levels** (4 races x 3 lengths x 8 seeds): Hard < Normal < Easy < Autopilot holds; Hard's edge over Normal is
   small, 0.02-0.08 places (adaptive inner lane 0.9). Do not tune a personality to help one level without
   re-running the ordering: pulling Racer's `queue` in from 10 to 4 improved Racer and with it Normal,
@@ -419,7 +419,8 @@ personality numbers in this section were measured before #297 unless they say so
   win-rate cap 35% (30.5% measured).
 - **Known gaps** (#311, each an `it.fails` test named `KNOWN GAP`, which goes red when it closes), on `oval16_3lanes`: the
   Defender alone on the track never leaves lane 3, and the scripted strategist is second from last on the grid in 74 of 227
-  3-lap races (149 before #297). The other four closed with #297: every compound is the fastest at some length for a lone car,
+  3-lap races (149 before #297). New with #297, and for #283: over 5 laps, soft tires, the high wing and 85% fuel with always
+  the biggest move win 204 of 240 races against three Normal bots (6 laps: none). The other four closed with #297: every compound is the fastest at some length for a lone car,
   the setup search picks the low wing, and the strategist wins some 5-lap races and places better than third there.
 - **The scripted strategist since #297** (on the suggested setup, 960 seeds): over 3 laps it places 2.54 and wins 125 of 234
   from pole; over 5 laps 2.04, and it wins 234 of 234 from pole; over 8 laps 2.53. It never stops, so over 12 laps it is

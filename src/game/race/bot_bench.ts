@@ -141,7 +141,7 @@ export function playBenchRace(
     seed
   );
   setups?.forEach((setup, slot) => {
-    if (setup) must(state.cars[slot], 'car in the slot').setup = structuredClone(setup);
+    if (setup) resourcesOf(state, ctx.trackIndex).gridSetup(must(state.cars[slot], 'car'), setup);
   });
   const turnsPlayed = new Map<number, number>();
   const decisionMs: BenchRaceResult['decisionMs'] = {};

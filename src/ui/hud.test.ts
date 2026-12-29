@@ -383,7 +383,7 @@ describe('hud', () => {
       tireCost: 4.3,
       fuelCost: 3.1,
       fuelPerCell: 0.44,
-      laneTire: { lane: 'inside' as const, factor: 1.05 },
+      bendTire: 1.2,
       isPit: false,
       squeezePassed: 2,
       tireBefore: 100,
@@ -403,13 +403,15 @@ describe('hud', () => {
         '95%',
         '92%',
         '4.3',
+        '1.2',
         '3.1',
-        '0.44',
-        'x1.05'
+        '0.44'
       ]);
       expect(marked('.is-result')).toEqual(['96%', '92%']);
       expect(card.textContent).toContain('tire 100% → 96% - fuel 95% → 92%');
-      expect(card.textContent).toContain('uses 4.3 tire, 3.1 fuel (0.44 fuel a cell)');
+      expect(card.textContent).toContain(
+        'uses 4.3 tire (1.2 from the bend), 3.1 fuel (0.44 fuel a cell)'
+      );
     }
   });
 
