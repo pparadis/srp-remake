@@ -25,6 +25,30 @@ test('/health reports the commit the server runs', async () => {
   });
 });
 
+// The page's path (#356): a blocking list names `onrender.com/health`.
+test('/api/v1/server answers like /health, to another origin too', async (t) => {
+  const app = await createApp(BASE, { logger: false });
+  t.after(() => app.close());
+  const get = (url: string) =>
+    app.inject({ method: 'GET', url, headers: { origin: 'https://page.example' } });
+  const [page, check] = await Promise.all([get('/api/v1/server'), get('/health')]);
+  assert.equal(page.statusCode, 200);
+  assert.deepEqual(page.json(), check.json());
+  assert.equal(
+    page.headers['access-control-allow-origin'],
+    check.headers['access-control-allow-origin']
+  );
+});
+
+// The page falls back to /health on this 404, which it can only read with the CORS header.
+test('an unknown path is a 404 the page can read', async (t) => {
+  const app = await createApp(BASE, { logger: false });
+  t.after(() => app.close());
+  const res = await app.inject({ method: 'GET', url: '/api/v1/nope' });
+  assert.equal(res.statusCode, 404);
+  assert.ok(res.headers['access-control-allow-origin']);
+});
+
 test('/health says unknown when the commit is not configured', async () => {
   assert.equal((await health(BASE)).sha, 'unknown');
 });

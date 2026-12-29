@@ -210,11 +210,11 @@ test('rate limit: the 11th lobby per minute from one IP is 429 with Retry-After;
   assert.deepEqual(limited.json(), { error: 'rate_limited' });
 
   assert.equal((await createLobby(app, '10.0.0.2')).statusCode, 201);
-  // /health is not limited.
-  assert.equal(
-    (await app.inject({ method: 'GET', url: '/health', remoteAddress: '10.0.0.1' })).statusCode,
-    200
-  );
+  // Neither /health nor the page's /api/v1/server is limited.
+  for (const url of ['/health', '/api/v1/server']) {
+    const res = await app.inject({ method: 'GET', url, remoteAddress: '10.0.0.1' });
+    assert.equal(res.statusCode, 200);
+  }
 });
 
 test('rate limit: the websocket upgrade is limited too', async (t) => {

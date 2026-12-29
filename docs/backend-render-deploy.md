@@ -191,7 +191,8 @@ dodge the limit.
 /health
 ```
 
-`/health` answers `{ ok, lobbies, sha }`; `sha` is the commit the server runs, which the web page shows next to its own
+`/health` answers `{ ok, lobbies, sha, rulesId }`, and `GET /api/v1/server` answers the same: the page asks that one, because
+EasyPrivacy (a default list of uBlock Origin) blocks `||onrender.com/health` (#356). Keep the health check on `/health`. `sha` is the commit the server runs, which the web page shows next to its own
 (the last line of the home page, amber when they differ). The server takes it from `GIT_SHA`, else from
 `RENDER_GIT_COMMIT` (Render sets it on every deploy, nothing to configure), else from `git rev-parse HEAD`, else `unknown`.
 
