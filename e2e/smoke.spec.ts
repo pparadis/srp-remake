@@ -59,3 +59,27 @@ test('home page looks welcoming', async ({ page }) => {
     timeout: 20_000
   });
 });
+
+// Real layout: the top part gives way to the height the rest needs (#348), which jsdom cannot measure.
+test('the home page fits a desktop window without scrolling, with a notice and saved races too', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    const race = { finishedAt: 1, trackId: 'oval16_3lanes', names: {}, log: { actions: [] } };
+    const races = Array.from({ length: 10 }, (_r, i) => ({ ...race, id: `r${i}`, label: 'Solo' }));
+    window.localStorage.setItem('srp:races', JSON.stringify(races));
+  });
+  for (const [width, height] of [
+    [1920, 880],
+    [1280, 720]
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/recap/gone');
+    await expect(page.getByTestId('home-notice')).toBeVisible();
+    await expect(page.getByTestId('version')).toBeInViewport({ ratio: 1 });
+    const over = await page
+      .locator('#screen-home')
+      .evaluate((screen) => screen.scrollHeight - screen.clientHeight);
+    expect(over, `${width}x${height}`).toBe(0);
+  }
+});
