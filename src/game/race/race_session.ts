@@ -654,7 +654,7 @@ export class RaceSession {
    * The tows for the board to draw: every car in a tow (its last move ended tucked in behind a car) whose leader is
    * still there. `gap` is the cells to that car (1 to DRAFT_RANGE). Once the leader has moved on there is nothing to
    * draw (a band over empty road read as a glitch): the car is still in the tow for its next move, which the card and
-   * the targets' rings say. `ready` is the slingshot being open on its next move.
+   * the targets' markers say. `ready` is the slingshot being open on its next move.
    */
   draftLinks(): Array<{ carId: number; gap: number; ready: boolean }> {
     const occupied = this.cars.map((c) => c.cellId);
@@ -750,6 +750,28 @@ export class RaceSession {
     return {
       tire: Math.max(0, this.activeCar.tire - info.tireCost),
       fuel: Math.max(0, this.activeCar.fuel - info.fuelCost)
+    };
+  }
+
+  /** How the board marks one of the active car's targets: its kind, and whether it keeps the tow or runs a resource low. */
+  markerOf(
+    cell: TrackCell,
+    info: TargetInfo
+  ): {
+    shape: 'move' | 'slingshot' | 'push' | 'pit';
+    tow: boolean;
+    risk: 'none' | 'low' | 'empty';
+  } {
+    // the way to a stop, which refills both; driving there costs nothing and no tow counts
+    if (info.isPitTrigger || cell.tags?.includes('PIT_ENTRY')) {
+      return { shape: 'pit', tow: false, risk: 'none' };
+    }
+    const left = this.resourcesAfter(info);
+    const least = Math.min(left.tire, left.fuel);
+    return {
+      shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
+      tow: this.endsTucked(cell.id),
+      risk: least >= 20 ? 'none' : least <= 0 ? 'empty' : 'low'
     };
   }
 

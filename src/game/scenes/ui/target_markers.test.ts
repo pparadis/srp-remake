@@ -1,17 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { paint } from '../../palette';
-import { targetLayers, type TargetRing } from '../rendering/baked_textures';
 import { TargetMarkers, type TargetMarker } from './target_markers';
-
-const plain: TargetRing = {
-  color: 0x3aa0ff,
-  squeeze: false,
-  slingshot: false,
-  slingshotOnly: false,
-  tuck: false,
-  risk: 'none'
-};
 
 // Just enough of a scene: counts what is made, records what is changed.
 function fakeScene() {
@@ -28,6 +17,9 @@ function fakeScene() {
     o.setOrigin = chain(() => undefined);
     o.setPosition = chain((x, y) => Object.assign(o, { x, y }));
     o.setVisible = chain((v) => (o.visible = v));
+    o.setRotation = chain((v) => (o.rotation = v));
+    o.style = { color: '' };
+    o.setColor = chain((color) => (o.style = { color }));
     o.setTexture = chain((key) => ((o.texture as { key: string }).key = key as string));
     o.setText = chain((t) => {
       made.setText += 1;
@@ -60,95 +52,89 @@ function fakeScene() {
   return { scene: scene as unknown as Phaser.Scene, made };
 }
 
-const marker = (x: number, cost: string, ring = plain): TargetMarker => ({ x, y: 5, cost, ring });
-
-describe('targetLayers', () => {
-  it('is the lane disc alone for a plain target', () => {
-    expect(targetLayers(plain)).toEqual([
-      { radius: 10, width: 2, color: 0x3aa0ff, alpha: 0.95, fillAlpha: 0.4 }
-    ]);
-  });
-
-  it('stacks squeeze, slingshot (doubled when only the slingshot reaches) and risk, bottom to top', () => {
-    const layers = targetLayers({
-      ...plain,
-      squeeze: true,
-      slingshot: true,
-      slingshotOnly: true,
-      risk: 'empty'
-    });
-    expect(layers.map((l) => [l.radius, l.width, l.color])).toEqual([
-      [10, 2, 0x3aa0ff],
-      [13, 3, paint('amber')],
-      [13, 2, paint('amber')],
-      [16, 2, paint('amber')],
-      [14, 4, paint('coral')]
-    ]);
-    expect(layers[1]!.dashes).toBe(10);
-  });
-
-  it('a push that ends tucked in behind the next car shows both rings, one round the other', () => {
-    const layers = targetLayers({ ...plain, squeeze: true, tuck: true });
-    expect(layers.map((l) => [l.radius, l.color])).toEqual([
-      [10, 0x3aa0ff],
-      [13, paint('amber')],
-      [16, paint('sky')]
-    ]);
-  });
-
-  it("a move that ends tucked in behind a car gets a thin dashed blue ring under the slingshot's gold one", () => {
-    const layers = targetLayers({ ...plain, tuck: true, slingshot: true });
-    expect(layers.map((l) => [l.radius, l.color, l.dashes ?? 0])).toEqual([
-      [10, 0x3aa0ff, 0],
-      [13, paint('sky'), 8],
-      [13, paint('amber'), 0]
-    ]);
-  });
-
-  it('a low resource gives the thin risk ring', () => {
-    expect(targetLayers({ ...plain, risk: 'low' }).at(-1)).toMatchObject({
-      radius: 14,
-      width: 2,
-      color: paint('coral')
-    });
-  });
+const marker = (x: number, cost: string, over: Partial<TargetMarker> = {}): TargetMarker => ({
+  x,
+  y: 5,
+  angle: 1,
+  shape: 'move',
+  tow: false,
+  risk: 'none',
+  picked: false,
+  cost,
+  ...over
 });
+
+interface Part {
+  visible: boolean;
+  rotation: number;
+  texture: { key: string };
+}
+const pool = (markers: TargetMarkers) =>
+  (markers as unknown as { pool: Array<Record<'tow' | 'plate' | 'warning' | 'cost', Part>> }).pool;
 
 describe('TargetMarkers', () => {
   it('reuses its images and texts: a redraw makes nothing and rasterises only a changed cost', () => {
     const { scene, made } = fakeScene();
     const markers = new TargetMarkers(scene);
-    markers.show([marker(0, '1'), marker(10, '2')], null);
+    markers.show([marker(0, '1'), marker(10, '2')]);
     const first = { images: made.images, texts: made.texts, setText: made.setText };
-    expect(first).toEqual({ images: 2, texts: 2, setText: 2 });
+    expect(first).toEqual({ images: 6, texts: 2, setText: 2 });
 
-    markers.show([marker(1, '1'), marker(11, '3')], null);
-    expect(made.images).toBe(2);
+    markers.show([marker(1, '1'), marker(11, '3')]);
+    expect(made.images).toBe(6);
     expect(made.texts).toBe(2);
     expect(made.setText).toBe(3); // only "2" became "3"
   });
 
   it('hides what a shorter redraw no longer shows, and everything on clear', () => {
     const { scene } = fakeScene();
-    const shown: boolean[] = [];
     const markers = new TargetMarkers(scene);
-    markers.show([marker(0, '1'), marker(10, '2'), marker(20, '3')], null);
-    markers.show([marker(0, '1')], null);
-    const pool = (markers as unknown as { rings: Array<{ visible: boolean }> }).rings;
-    shown.push(...pool.map((r) => r.visible));
-    expect(shown).toEqual([true, false, false]);
+    const all = { tow: true, risk: 'low' } as const;
+    markers.show([marker(0, '1', all), marker(10, '2', all), marker(20, '3', all)]);
+    markers.show([marker(0, '1', all)]);
+    const shown = () => pool(markers).map((m) => Object.values(m).map((part) => part.visible));
+    expect(shown()).toEqual([Array(4).fill(true), Array(4).fill(false), Array(4).fill(false)]);
     markers.clear();
-    expect(pool.every((r) => !r.visible)).toBe(true);
+    expect(shown().flat()).not.toContain(true);
+  });
+
+  it('shows the streaks of a tow and the "!" of a low resource only on the moves that have them', () => {
+    const { scene } = fakeScene();
+    const markers = new TargetMarkers(scene);
+    markers.show([
+      marker(0, '1'),
+      marker(10, '2', { tow: true }),
+      marker(20, '3', { risk: 'low' }),
+      marker(30, '4', { risk: 'empty' })
+    ]);
+    expect(pool(markers).map((m) => [m.tow.visible, m.warning.visible])).toEqual([
+      [false, false],
+      [true, false],
+      [false, true],
+      [false, true]
+    ]);
+    const plates = pool(markers).map((m) => m.plate.texture.key);
+    expect(plates[2]).toBe(plates[0]);
+    expect(plates[3]).not.toBe(plates[0]); // empty has a thick rim as well
+  });
+
+  it('turns the arrow of a push along the road, and keeps the diamond and the square upright', () => {
+    const { scene } = fakeScene();
+    const markers = new TargetMarkers(scene);
+    markers.show([
+      marker(0, '1', { shape: 'push' }),
+      marker(10, '1', { shape: 'slingshot', tow: true }),
+      marker(20, '1', { shape: 'pit' })
+    ]);
+    expect(pool(markers).map((m) => m.plate.rotation)).toEqual([1, 0, 0]);
+    expect(pool(markers)[1]!.tow.rotation).toBe(1);
   });
 
   it('bakes one texture per distinct marker, not per target', () => {
     const { scene, made } = fakeScene();
     const markers = new TargetMarkers(scene);
-    markers.show(
-      [marker(0, '1'), marker(10, '1'), marker(20, '1', { ...plain, risk: 'low' })],
-      null
-    );
-    markers.show([marker(0, '1')], { x: 3, y: 4 });
-    expect(made.canvases).toHaveLength(3); // plain, risk, selected
+    markers.show([marker(0, '1'), marker(10, '1'), marker(20, '1', { picked: true })]);
+    markers.show([marker(0, '1')]);
+    expect(made.canvases).toHaveLength(4); // tow, warning, plain, picked
   });
 });

@@ -27,7 +27,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   keeps its fixed 10 fps cap (both rates 10), so `npm run probe:cpu` cannot show the adaptive rate: measure it with a
   temporary build override and the `P` readout (idle about 13 fps, a drag 60). Measured: 11.4 s of CPU for a 15 s idle race
   plus 3 turns uncapped, 3.8 s adaptive.
-- Never draw a large texture every frame: the grass is the CSS background of `#app` behind a transparent canvas
+- Never draw a large texture every frame: the grass (mown strips, a gradient) is the CSS background of `#app` behind a transparent canvas
   (`transparent: true`, `style.css`), not a Phaser `tileSprite`. A 4000x3000 `tileSprite` was redrawn each frame and
   Firefox on a real display (X11) fell to 9 fps while Chromium was at 60 (#79; headless Firefox did not show it, so
   check a real window with the `P` readout). Draw big static layers once (the track is baked with `generateTexture`).
@@ -43,10 +43,16 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   iPhone 17 (reverted in #59); it runs there since #88. A bare `?hidpi` also shows a probe line
   (`src/ui/diagnostics.ts`). Uncaught errors always show in the `crash-report` box (phones have no console).
 - What repeats is baked once, never drawn or rasterised per frame (#88): the track at `renderScale()` pixels per unit
-  (`drawTrack`: `generateTexture` replays `scaleCanvas`, shown at `1 / k`, so `?hidpi` is sharp), and the target rings,
-  car bodies, number badges and confetti swatches as canvas textures (`rendering/baked_textures.ts`, at `renderScale()`
-  times 2 so a 3x pinch stays sharp). Target rings and costs are pooled (`ui/target_markers.ts`); a new marker kind is a
-  layer in `targetLayers`, not a Graphics call.
+  (`drawTrack`: `generateTexture` replays `scaleCanvas`, shown at `1 / k`, so `?hidpi` is sharp), and the target markers,
+  car bodies, their frames and numbers and confetti swatches as canvas textures (`rendering/baked_textures.ts`, at
+  `renderScale()` times 2 so a 3x pinch stays sharp). Markers and prices are pooled (`ui/target_markers.ts`); a new marker
+  kind is a `MarkerShape`, picked in `RaceSession.markerOf`, not a Graphics call. A kind is a shape as well as a color.
+- Cars and track (#348): the 11 paint jobs are `CAR_PAINTS` in `src/game/systems/spawn_system.ts`: a picture
+  (`public/assets/kenney/`, 142x262, a palette PNG of about 3 KB), its two colors and light or dark digits.
+  `ui/car_plate.ts` draws the same car as a small plate for the pages. `tools/car_sprites.test.ts` compares the pictures
+  with the colors. A token is a container of [frame and car, turned with the road] and [number, upright]; the tail of the
+  car stays free for a driver mark (#347). The track is drawn from `pitArea` (`rendering/pit_area.ts`), as distances from the lane-1
+  line, so its edges are true curves and a car in lane 3 is clear of the kerb (`track_edges.test.ts`).
 - The HUD (car card, turn banner, standings, hover tooltip, race feed, results table) is DOM, not canvas:
   `src/ui/hud.ts` renders the `srp:hud` snapshot that `RaceSession.hudSnapshot()` builds (`RaceScene.emitHud()`
   sends it). Add HUD data to the snapshot there; keep `hud.ts` free of Phaser. The car setup menu, on the grid and at a pit stop, is DOM too
@@ -120,7 +126,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   a tween's first frame starting it, #232).
   The race is ahead of the board (the bots play at once, the cars glide after), so nobody acts until the last glide has
   ended (#189): `syncTokens` sets `RaceSession.setCarsMoving(true)` when it starts glides, which makes
-  `canControlActiveCar` / `localCanControl` / `canSkip` / `canSetup` false and hides the rings (`HudSnapshot.carsMoving`:
+  `canControlActiveCar` / `localCanControl` / `canSkip` / `canSetup` false and hides the markers (`HudSnapshot.carsMoving`:
   "The other cars are moving"), and the scene's `UPDATE` hook calls `settleBoard()` once `glides` is empty (targets, halo,
   banner, the grid setup offer, the "your turn" chime). Input never waits on a flag the scene can lose: it is the glides.
 - Camera (#87): the fit (`centerTrack`) plus the player's zoom 1 to 3 and pan (`rendering/camera_view.ts`, pure and

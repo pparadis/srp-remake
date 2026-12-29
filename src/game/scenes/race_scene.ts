@@ -1,5 +1,5 @@
 import { renderScale, textResolution } from '../hidpi';
-import { SIGN_FONT, UI_FONT } from '../ui_font';
+import { UI_FONT } from '../ui_font';
 import { paint, PALETTE } from '../palette';
 import { FrameGovernor, isFrameLimit } from '../frame_governor';
 import { must } from '../must';
@@ -37,10 +37,15 @@ import { validateTrack } from '../../validation/track_validation';
 import { SetupPanel, type SetupPanelOptions } from '../../ui/setup_panel';
 import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
 import { TargetMarkers, type TargetMarker } from './ui/target_markers';
-import { BADGE, badgeTexture, carBodyTexture } from './rendering/baked_textures';
+import {
+  bakeFactor,
+  carBodyTexture,
+  carFrameTexture,
+  numberTexture
+} from './rendering/baked_textures';
 import { trackBakeScale } from './rendering/track_bake';
 import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
-import { drawTrack as drawTrackGraphics, laneColor } from './rendering/track_renderer';
+import { drawTrack as drawTrackGraphics } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
 import { roadPath } from './rendering/road_path';
@@ -136,7 +141,7 @@ export class RaceScene extends Phaser.Scene {
   private showForwardIndex = false;
   private forwardIndexLabels: Phaser.GameObjects.Text[] = [];
   private readonly carTokens: Map<number, Phaser.GameObjects.Container> = new Map();
-  private readonly activeHalos: Map<number, Phaser.GameObjects.Ellipse> = new Map();
+  private readonly activeHalos: Map<number, Phaser.GameObjects.Image> = new Map();
   private activeHaloTween: Phaser.Tweens.Tween | null = null;
   private dragOrigin: { x: number; y: number } | null = null;
   // The pit stop being chosen in the menu: whose car and on which turn, so a later server state cannot act on another.
@@ -166,10 +171,10 @@ export class RaceScene extends Phaser.Scene {
   // The preview of the move the player is about to make, and the last move of each car (docs/strategy-and-feel.md).
   private gPreview!: Phaser.GameObjects.Graphics;
   private gTow!: Phaser.GameObjects.Graphics;
-  private pitBoxLabels: Phaser.GameObjects.Text[] = [];
+  private pitBoxLabels: Phaser.GameObjects.Image[] = [];
   /** What the pit boxes were last drawn for: they only change with the field or the player's car. */
   private pitBoxesDrawn = '';
-  /** The followed car's last lap (#135): above the track, under the target rings, the tows and the trails. */
+  /** The followed car's last lap (#135): above the track, under the target markers, the tows and the trails. */
   private gFollowed!: Phaser.GameObjects.Graphics;
   private previewShown: MovePreview | null = null;
   private readonly trails = new Map<number, Phaser.GameObjects.Graphics>();
@@ -302,9 +307,9 @@ export class RaceScene extends Phaser.Scene {
     this.gTrack = this.add.graphics();
     this.gFollowed = this.add.graphics();
     this.targetMarkers = new TargetMarkers(this);
-    // above the track, the trails and the target rings; under the cost labels and the cars
+    // above the track and the trails; under the target markers and the cars
     this.gPreview = this.add.graphics().setDepth(8);
-    this.gTow = this.add.graphics().setDepth(3); // under the target rings, the preview and the cars
+    this.gTow = this.add.graphics().setDepth(3); // under the trails, the preview, the target markers and the cars
     this.drawTrack();
     this.centerTrack();
     this.scale.on('resize', () => this.centerTrack());
@@ -366,7 +371,6 @@ export class RaceScene extends Phaser.Scene {
       },
       cellMap: this.cellMap,
       getValidTargets: () => this.validTargets,
-      activeHalos: this.activeHalos,
       findNearestCell: (x, y, maxDist) => this.findNearestCell(x, y, maxDist),
       recomputeTargets: () => this.recomputeTargets(),
       drawTargets: () => this.drawTargets(),
@@ -427,7 +431,6 @@ export class RaceScene extends Phaser.Scene {
         carIdOfToken: (obj) => this.carIdOfToken(obj),
         moveToken: (carId, x, y) => {
           this.carTokens.get(carId)?.setPosition(x, y);
-          this.activeHalos.get(carId)?.setPosition(x, y);
         },
         findNearestCell: (x, y, maxDist) => this.findNearestCell(x, y, maxDist),
         onSelect: (carId) => this.sandboxSelect(carId),
@@ -463,7 +466,7 @@ export class RaceScene extends Phaser.Scene {
         freezeAnimations: () => {
           this.activeHaloTween?.stop();
           this.activeHaloTween = null;
-          for (const halo of this.activeHalos.values()) halo.setScale(1).setAlpha(1);
+          for (const halo of this.activeHalos.values()) halo.setScale(1 / bakeFactor()).setAlpha(1);
           this.confetti?.stop();
           this.confetti = null;
           this.animationsFrozen = true;
@@ -504,7 +507,7 @@ export class RaceScene extends Phaser.Scene {
         },
         tokenRotation: (carId) => {
           const token = this.carTokens.get(carId);
-          return token ? (token.first as Phaser.GameObjects.Image).rotation : null;
+          return token ? (token.first as Phaser.GameObjects.Container).rotation : null;
         }
       };
     }
@@ -534,10 +537,7 @@ export class RaceScene extends Phaser.Scene {
       token.destroy();
     }
     this.carTokens.clear();
-    for (const halo of this.activeHalos.values()) {
-      halo.destroy();
-    }
-    this.activeHalos.clear();
+    this.activeHalos.clear(); // destroyed with their tokens
   }
 
   private canLocalControlActiveCar(): boolean {
@@ -568,27 +568,25 @@ export class RaceScene extends Phaser.Scene {
   private spawnCarToken(car: Car, spriteKey: string) {
     const cell = this.cellMap.get(car.cellId);
     if (!cell) return;
-    const halo = this.add.ellipse(cell.pos.x, cell.pos.y, 40, 26);
-    halo.setStrokeStyle(3, paint('sky'), 0.95);
-    halo.setFillStyle(paint('sky'), 0.08);
-    halo.setVisible(false);
-    halo.setDepth(60);
+    // The pictures are baked once (baked_textures.ts): nothing is rescaled or rasterised per frame.
+    const scale = 1 / bakeFactor();
+    const halo = this.add
+      .image(0, 0, carFrameTexture(this, 'turn'))
+      .setScale(scale)
+      .setVisible(false);
     this.activeHalos.set(car.carId, halo);
-
-    // Kenney cars point up; the sprite alone is rotated so the badge stays upright.
-    // Both pictures are baked once (baked_textures.ts): nothing is rescaled or rasterised per frame.
-    const body = this.add
-      .image(0, 0, carBodyTexture(this, spriteKey, 15, 28))
-      .setDisplaySize(15, 28);
+    const picture = this.add.image(0, 0, carBodyTexture(this, spriteKey)).setScale(scale);
+    // Kenney cars point up; the car and its frame turn with the road, the number stays upright.
+    const body = this.add.container(0, 0, [halo, picture]);
     body.setRotation(spriteRotation(cell, this.cellMap));
-    const badge = this.add.image(0, 0, badgeTexture(this, car.carId)).setDisplaySize(BADGE, BADGE);
+    const number = this.add.image(0, 0, numberTexture(this, car.carId)).setScale(scale);
 
-    const token = this.add.container(cell.pos.x, cell.pos.y, [body, badge]);
+    const token = this.add.container(cell.pos.x, cell.pos.y, [body, number]);
     token.setDepth(50);
     // a finger needs a bigger target than the sprite; the drawing stays the same
     const coarse =
       typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    token.setSize(coarse ? 40 : 28, coarse ? 30 : 18);
+    token.setSize(coarse ? 40 : 36, coarse ? 30 : 20);
     token.setInteractive({ useHandCursor: true });
     this.carTokens.set(car.carId, token);
     this.tokenCell.set(car.carId, car.cellId);
@@ -620,7 +618,7 @@ export class RaceScene extends Phaser.Scene {
     });
   }
 
-  // The last car has arrived: whoever is on turn may act now (rings, halo, banner, the "your turn" chime).
+  // The last car has arrived: whoever is on turn may act now (markers, halo, banner, the "your turn" chime).
   private settleBoard() {
     this.session.setCarsMoving(false);
     this.recomputeTargets();
@@ -703,6 +701,11 @@ export class RaceScene extends Phaser.Scene {
   private instantMoves(): boolean {
     if (this.animationsFrozen) return true;
     if (import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true) return true;
+    return this.stillMotion();
+  }
+
+  /** The player asks their device for less motion. */
+  private stillMotion(): boolean {
     return (
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -733,11 +736,9 @@ export class RaceScene extends Phaser.Scene {
     const cell = this.cellMap.get(toCellId);
     if (!token || !cell) return;
     this.finishGlide(carId);
-    const body = token.first as Phaser.GameObjects.Image;
-    const halo = this.activeHalos.get(carId);
+    const body = token.first as Phaser.GameObjects.Container;
     const arrive = () => {
       token.setPosition(cell.pos.x, cell.pos.y);
-      halo?.setPosition(cell.pos.x, cell.pos.y);
       body.setRotation(spriteRotation(cell, this.cellMap));
     };
     const fromId = this.tokenCell.get(carId);
@@ -783,7 +784,6 @@ export class RaceScene extends Phaser.Scene {
         const t = counter.getValue() ?? 0;
         path.getPoint(t, here);
         token.setPosition(here.x, here.y);
-        halo?.setPosition(here.x, here.y);
         if (handMoved) {
           body.setRotation(easeAngle(startRotation, endRotation, t));
           return;
@@ -830,7 +830,9 @@ export class RaceScene extends Phaser.Scene {
         // already there (a drag-drop, a sandbox edit): nothing to animate
         this.tokenCell.set(car.carId, car.cellId);
         if (!this.glides.has(car.carId)) {
-          (token.first as Phaser.GameObjects.Image).setRotation(spriteRotation(cell, this.cellMap));
+          (token.first as Phaser.GameObjects.Container).setRotation(
+            spriteRotation(cell, this.cellMap)
+          );
         }
       } else if (this.tokenCell.get(car.carId) !== car.cellId) {
         moving.push(car);
@@ -879,7 +881,7 @@ export class RaceScene extends Phaser.Scene {
     }
     const at = this.posOf(car.cellId);
     g.lineStyle(2, 0xffffff, 0.8);
-    g.strokeCircle(at.x, at.y, 17);
+    g.strokeCircle(at.x, at.y, 24);
   }
 
   private processBotsUntilHuman() {
@@ -908,39 +910,38 @@ export class RaceScene extends Phaser.Scene {
       return;
     }
 
+    const canControlActive =
+      this.editing || (this.canLocalControlActiveCar() && !this.raceFinished);
+    const mine = this.session.localCar()?.carId;
     for (const [carId, token] of this.carTokens.entries()) {
       token.setVisible(true);
+      const active = carId === this.activeCar.carId;
+      token.setScale(active && canControlActive ? 1.1 : 1);
+      this.input.setDraggable(token, this.editing || (active && canControlActive));
+      // Your turn: a filled, pulsing frame. Waiting: a thin one stays on your car, and a rival on turn has a dashed one.
+      const rivalOnTurn = active && !this.raceFinished;
+      const frame =
+        active && canControlActive
+          ? 'turn'
+          : carId === mine
+            ? 'mine'
+            : rivalOnTurn
+              ? 'other'
+              : null;
       const halo = this.activeHalos.get(carId);
-      if (carId === this.activeCar.carId) {
-        const canControlActive =
-          this.editing || (this.canLocalControlActiveCar() && !this.raceFinished);
-        token.setAlpha(1);
-        token.setScale(canControlActive ? 1.1 : 1);
-        this.input.setDraggable(token, canControlActive);
-        if (halo) {
-          halo.setPosition(token.x, token.y);
-          halo.setVisible(canControlActive);
-          halo.setScale(1);
-          halo.setAlpha(1);
-        }
-      } else {
-        token.setAlpha(this.editing ? 1 : 0.6);
-        token.setScale(1);
-        this.input.setDraggable(token, this.editing);
-        if (halo) {
-          halo.setVisible(false);
-          halo.setScale(1);
-          halo.setAlpha(1);
-        }
-      }
+      halo
+        ?.setVisible(frame !== null)
+        .setScale(1 / bakeFactor())
+        .setAlpha(1);
+      if (frame) halo?.setTexture(carFrameTexture(this, frame));
     }
 
     const activeHalo = this.activeHalos.get(this.activeCar.carId);
-    if (activeHalo && (this.editing || (this.canLocalControlActiveCar() && !this.raceFinished))) {
+    if (activeHalo && canControlActive && !this.stillMotion()) {
+      const scale = 1 / bakeFactor();
       this.activeHaloTween = this.tweens.add({
         targets: activeHalo,
-        scaleX: { from: 1, to: 1.12 },
-        scaleY: { from: 1, to: 1.12 },
+        scale: { from: scale, to: scale * 1.12 },
         alpha: { from: 1, to: 0.6 },
         duration: 520,
         yoyo: true,
@@ -963,32 +964,22 @@ export class RaceScene extends Phaser.Scene {
     this.drawTow();
     if (!this.showCarsAndMoves || this.session.carsMoving()) return this.targetMarkers.clear();
     const markers: TargetMarker[] = [];
+    // tap to move: the picked target, waiting for Move here
+    const picked = this.session.selectedTarget()?.cellId;
     for (const [cellId, info] of this.validTargets) {
       const cell = this.cellMap.get(cellId);
       if (!cell) continue;
-      // Slingshot: the draft makes this move cheaper (or puts it in reach at all): a gold ring, doubled when only the
-      // slingshot puts it in reach. A push past a car (`squeezePassed`) is never a slingshot.
-      // Risk: the move leaves a resource under 20% (thin ring) or empty (thick ring).
-      const left = this.session.resourcesAfter(info);
-      const least = Math.min(left.tire, left.fuel);
+      const heading = headingOf(cell, this.cellMap);
       markers.push({
         x: cell.pos.x,
         y: cell.pos.y,
-        ring: {
-          color: info.isPitTrigger ? paint('amber') : laneColor(cell.laneIndex),
-          squeeze: Boolean(info.squeezePassed),
-          slingshot: Boolean(info.slingshot),
-          slingshotOnly: Boolean(info.slingshotOnly),
-          tuck: !info.isPitTrigger && this.session.endsTucked(cellId),
-          risk: info.isPitTrigger || least >= 20 ? 'none' : least <= 0 ? 'empty' : 'low'
-        },
+        angle: Math.atan2(heading.y, heading.x),
+        ...this.session.markerOf(cell, info),
+        picked: cellId === picked,
         cost: String(this.session.moveSpendOf(info, cell.laneIndex))
       });
     }
-    // tap to move: the picked target, waiting for Move here
-    const selected = this.session.selectedTarget();
-    const selectedCell = selected && this.cellMap.get(selected.cellId);
-    this.targetMarkers.show(markers, selectedCell ? selectedCell.pos : null);
+    this.targetMarkers.show(markers);
   }
 
   // The tows: a few faint streaks from each car whose last move ended tucked in behind a car, along its lane for as far
@@ -1024,22 +1015,18 @@ export class RaceScene extends Phaser.Scene {
   }
 
   // The path of the move about to be made (the picked target, else the one under the pointer or the dragged car), as a
-  // line along the road in the lane's colour. Redrawn when the target or the hover changes, never per frame.
+  // blue line along the road, under the markers. Redrawn when the target or the hover changes, never per frame.
   private drawPreview() {
     this.gPreview.clear();
     this.previewShown = null;
     if (!this.showCarsAndMoves) return;
     const preview = this.session.previewFor(this.hoverCell?.id ?? null);
     if (!preview || preview.cells.length < 2) return;
-    const target = this.cellMap.get(preview.cellId);
-    if (!target) return;
     this.previewShown = preview;
-    // amber: not an ordinary move (a stop, a slingshot, a push)
-    const color = preview.kind === 'move' ? laneColor(target.laneIndex) : paint('amber');
     const path = roadPath(preview.cells.map((id) => this.posOf(id)));
-    this.gPreview.lineStyle(7, paint('navy'), 0.35); // a dark edge, so it reads on the asphalt and on the kerbs
+    this.gPreview.lineStyle(8, paint('navy'), 0.35); // a dark edge, so it reads on the asphalt and on the kerbs
     path.draw(this.gPreview, 64);
-    this.gPreview.lineStyle(4, color, 0.9);
+    this.gPreview.lineStyle(5, paint('sky'), 1);
     path.draw(this.gPreview, 64);
   }
 
@@ -1082,10 +1069,7 @@ export class RaceScene extends Phaser.Scene {
     trail.lineStyle(3, Phaser.Display.Color.HexStringToColor(carColor(index)).color, 1);
     roadPath(cells.map((id) => this.posOf(id))).draw(trail, 64);
     trail.setVisible(this.showCarsAndMoves);
-    const reduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || this.animationsFrozen) {
+    if (this.stillMotion() || this.animationsFrozen) {
       trail.setAlpha(0.35);
       return;
     }
@@ -1144,7 +1128,6 @@ export class RaceScene extends Phaser.Scene {
         this.session.localCanControl()
       ),
       cellMap: this.cellMap,
-      activeHalo: this.activeHalos.get(activeCar.carId) ?? null,
       onOpenPitModal: (pitCell, origin) => this.openPitModal(pitCell, origin),
       onMove: (targetCellId) => this.applyLocalAction({ type: 'move', targetCellId }),
       glideMove: true
@@ -1533,7 +1516,7 @@ export class RaceScene extends Phaser.Scene {
     return `${this.cars.length}|${this.session.localCar()?.carId}`;
   }
 
-  /** The pit boxes to bake into the track picture (#332), with the number of each written beside it. */
+  /** The pit boxes to bake into the track picture (#332), with the number of each in it, as it is on its car. */
   private labelPitBoxes(): PitBoxView[] {
     this.pitBoxesDrawn = this.pitBoxOwners();
     for (const label of this.pitBoxLabels) label.destroy();
@@ -1541,15 +1524,8 @@ export class RaceScene extends Phaser.Scene {
     const boxes = pitBoxViews(this.track, this.cars.length, mine);
     this.pitBoxLabels = boxes.map((box) =>
       this.add
-        .text(box.label.x, box.label.y, String(box.carId), {
-          fontFamily: SIGN_FONT,
-          resolution: textResolution(),
-          fontSize: box.mine ? '17px' : '14px',
-          color: '#ffffff',
-          stroke: PALETTE.navy,
-          strokeThickness: 3
-        })
-        .setOrigin(0.5)
+        .image(box.label.x, box.label.y, numberTexture(this, box.carId))
+        .setScale(1 / bakeFactor())
         .setAlpha(box.used ? 1 : 0.35)
         .setDepth(1)
     );

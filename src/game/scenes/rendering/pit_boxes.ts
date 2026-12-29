@@ -1,8 +1,6 @@
 import type { TrackData } from '../../types/track';
 import { BOX_BACK, PIT_LANE_EDGE, pitArea } from './pit_area';
 
-/** Where the number of a pit box is written, from the back of the box (on the grass, past the kerb). */
-const NUMBER_OFFSET = 17;
 /** Keeps the coloured lines of two neighbours side by side, not on top of each other. */
 const MARGIN = 2;
 
@@ -20,7 +18,7 @@ export interface PitBoxView {
   walls: Vec[];
   /** Its fourth side, along the driving lane, which closes `walls`. */
   mouth: Vec[];
-  /** Centre of the number. */
+  /** Centre of the box, where its number is painted. */
   label: Vec;
 }
 
@@ -43,7 +41,7 @@ export function pitBoxViews(track: TrackData, cars: number, myCarId: number | nu
         area.at(end, PIT_LANE_EDGE)
       ],
       mouth: area.line(start, end, PIT_LANE_EDGE).reverse(),
-      label: area.at((from + to) / 2, BOX_BACK + NUMBER_OFFSET)
+      label: area.at((from + to) / 2, (PIT_LANE_EDGE + BOX_BACK) / 2)
     };
   });
 }

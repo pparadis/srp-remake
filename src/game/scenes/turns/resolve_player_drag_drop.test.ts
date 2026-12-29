@@ -52,18 +52,6 @@ function makeToken(x: number, y: number): Phaser.GameObjects.Container {
   } as Phaser.GameObjects.Container;
 }
 
-function makeHalo(x: number, y: number): Phaser.GameObjects.Ellipse {
-  return {
-    x,
-    y,
-    setPosition(nextX: number, nextY: number) {
-      this.x = nextX;
-      this.y = nextY;
-      return this;
-    }
-  } as Phaser.GameObjects.Ellipse;
-}
-
 function makeOkValidation(moveSpend: number, isPitStop = false): MoveValidationResult {
   return {
     ok: true,
@@ -92,7 +80,6 @@ describe('resolvePlayerDragDrop', () => {
         ['A', fromCell],
         ['B', toCell]
       ]),
-      activeHalo: makeHalo(15, 25),
       onOpenPitModal,
       onMove
     });
@@ -120,7 +107,6 @@ describe('resolvePlayerDragDrop', () => {
         ['A', makeCell('A', 1, 10, 20)],
         ['B', toCell]
       ]),
-      activeHalo: null,
       onOpenPitModal: vi.fn(),
       onMove,
       glideMove: true
@@ -145,7 +131,6 @@ describe('resolvePlayerDragDrop', () => {
         ['A', makeCell('A', 1, 10, 20)],
         ['B', toCell]
       ]),
-      activeHalo: null,
       onOpenPitModal: vi.fn(),
       onMove,
       onReturn: vi.fn(),
@@ -158,7 +143,6 @@ describe('resolvePlayerDragDrop', () => {
 
   it('a refused drop hands the way back to the board and does not move the token itself (#110)', () => {
     const token = makeToken(99, 99);
-    const halo = makeHalo(99, 99);
     const onMove = vi.fn();
     const onReturn = vi.fn();
 
@@ -169,7 +153,6 @@ describe('resolvePlayerDragDrop', () => {
       nearestCell: null,
       validation: { ok: false, reason: 'invalid-target' },
       cellMap: new Map([['A', makeCell('A', 1, 11, 22)]]),
-      activeHalo: halo,
       onOpenPitModal: vi.fn(),
       onMove,
       onReturn
@@ -177,7 +160,7 @@ describe('resolvePlayerDragDrop', () => {
 
     expect(onReturn).toHaveBeenCalledOnce();
     expect(onMove).not.toHaveBeenCalled();
-    expect([token.x, token.y, halo.x, halo.y]).toEqual([99, 99, 99, 99]);
+    expect([token.x, token.y]).toEqual([99, 99]);
   });
 
   it('opens the pit modal for a pit stop instead of moving', () => {
@@ -197,7 +180,6 @@ describe('resolvePlayerDragDrop', () => {
         ['A', makeCell('A', 1, 10, 20)],
         ['P1', pitCell]
       ]),
-      activeHalo: null,
       onOpenPitModal,
       onMove
     });
@@ -209,11 +191,10 @@ describe('resolvePlayerDragDrop', () => {
     expect(token.y).toBe(40);
   });
 
-  it('resets token and halo to current active cell when validation fails', () => {
+  it('resets the token to current active cell when validation fails', () => {
     const car = makeCar({ cellId: 'A' });
     const currentCell = makeCell('A', 1, 11, 22);
     const token = makeToken(99, 99);
-    const halo = makeHalo(99, 99);
     const onMove = vi.fn();
 
     resolvePlayerDragDrop({
@@ -223,7 +204,6 @@ describe('resolvePlayerDragDrop', () => {
       nearestCell: null,
       validation: { ok: false, reason: 'invalid-target' },
       cellMap: new Map([['A', currentCell]]),
-      activeHalo: halo,
       onOpenPitModal: vi.fn(),
       onMove
     });
@@ -231,14 +211,11 @@ describe('resolvePlayerDragDrop', () => {
     expect(onMove).not.toHaveBeenCalled();
     expect(token.x).toBe(11);
     expect(token.y).toBe(22);
-    expect(halo.x).toBe(11);
-    expect(halo.y).toBe(22);
   });
 
-  it('resets token and halo to drag origin when active cell is missing', () => {
+  it('resets the token to drag origin when active cell is missing', () => {
     const car = makeCar({ cellId: 'MISSING' });
     const token = makeToken(50, 60);
-    const halo = makeHalo(50, 60);
 
     resolvePlayerDragDrop({
       activeCar: car,
@@ -247,14 +224,11 @@ describe('resolvePlayerDragDrop', () => {
       nearestCell: null,
       validation: { ok: false, reason: 'no-cell' },
       cellMap: new Map(),
-      activeHalo: halo,
       onOpenPitModal: vi.fn(),
       onMove: vi.fn()
     });
 
     expect(token.x).toBe(7);
     expect(token.y).toBe(8);
-    expect(halo.x).toBe(7);
-    expect(halo.y).toBe(8);
   });
 });

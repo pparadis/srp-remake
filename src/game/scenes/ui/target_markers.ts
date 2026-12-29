@@ -5,28 +5,41 @@ import { PALETTE } from '../../palette';
 import { must } from '../../must';
 import {
   bakeFactor,
-  ringTexture,
-  SELECTED_RING,
-  targetLayers,
-  type TargetRing
+  markerTexture,
+  towTexture,
+  warningTexture,
+  type MarkerShape
 } from '../rendering/baked_textures';
 
 export interface TargetMarker {
   x: number;
   y: number;
-  ring: TargetRing;
+  /** The way the road runs there, in radians (0 = to the right): the streaks and a push's arrow follow it. */
+  angle: number;
+  shape: MarkerShape;
+  /** The move ends in a slipstream. */
+  tow: boolean;
+  /** The move leaves tire or fuel under 20% (low) or none of it (empty). */
+  risk: 'none' | 'low' | 'empty';
+  /** Picked with a tap: Move here is next. */
+  picked: boolean;
   cost: string;
 }
 
+interface Marker {
+  tow: Phaser.GameObjects.Image;
+  plate: Phaser.GameObjects.Image;
+  warning: Phaser.GameObjects.Image;
+  cost: Phaser.GameObjects.Text;
+}
+
 /**
- * The rings and move costs over the cells a car can reach. Redrawn on every turn change and tap, so nothing is made
- * or destroyed there: the rings are pooled Images of baked textures, the costs pooled Texts that rasterise again
- * only when their number changes.
+ * The markers over the cells a car can reach, each with its price. Redrawn on every turn change and tap, so nothing is
+ * made or destroyed there: the markers are pooled Images of baked textures, the prices pooled Texts that rasterise again
+ * only when they change. They lie above the move preview and the trails, under the cars.
  */
 export class TargetMarkers {
-  private readonly rings: Phaser.GameObjects.Image[] = [];
-  private readonly costs: Phaser.GameObjects.Text[] = [];
-  private selected: Phaser.GameObjects.Image | null = null;
+  private readonly pool: Marker[] = [];
 
   private readonly scene: Phaser.Scene;
 
@@ -34,46 +47,59 @@ export class TargetMarkers {
     this.scene = scene;
   }
 
-  /** Shows `markers` (and the picked target's ring, if any); whatever was shown before is hidden or reused. */
-  show(markers: readonly TargetMarker[], selected: { x: number; y: number } | null): void {
+  /** Shows `markers`; whatever was shown before is hidden or reused. */
+  show(markers: readonly TargetMarker[]): void {
     markers.forEach((m, i) => {
-      const ring = (this.rings[i] ??= this.scene.add
-        .image(0, 0, '__DEFAULT')
-        .setScale(1 / bakeFactor()));
-      const key = ringTexture(this.scene, targetLayers(m.ring));
-      if (ring.texture.key !== key) ring.setTexture(key);
-      ring.setPosition(m.x, m.y).setVisible(true);
+      const { tow, plate, warning, cost } = (this.pool[i] ??= this.make());
+      tow.setPosition(m.x, m.y).setRotation(m.angle).setVisible(m.tow);
 
-      const cost = (this.costs[i] ??= this.scene.add
-        .text(0, 0, '', {
-          fontFamily: UI_FONT,
-          resolution: textResolution(),
-          fontSize: '15px',
-          color: '#ffffff',
-          fontStyle: 'bold',
-          stroke: PALETTE.navy,
-          strokeThickness: 3
-        })
-        .setOrigin(0.5, 0.5)
-        .setDepth(46));
+      const key = markerTexture(this.scene, {
+        shape: m.shape,
+        empty: m.risk === 'empty',
+        picked: m.picked
+      });
+      if (plate.texture.key !== key) plate.setTexture(key);
+      // only the arrow turns: a turned diamond would look like the square, and the square like a diamond
+      plate
+        .setPosition(m.x, m.y)
+        .setRotation(m.shape === 'push' ? m.angle : 0)
+        .setVisible(true);
+      warning.setPosition(m.x, m.y).setVisible(m.risk !== 'none');
+
+      const color = m.picked ? '#ffffff' : PALETTE.navy;
+      if (cost.style.color !== color) cost.setColor(color);
       if (cost.text !== m.cost) cost.setText(m.cost);
       cost.setPosition(m.x, m.y).setVisible(true);
     });
-    for (let i = markers.length; i < this.rings.length; i += 1) {
-      must(this.rings[i], 'ring').setVisible(false);
-      must(this.costs[i], 'cost label').setVisible(false);
+    for (let i = markers.length; i < this.pool.length; i += 1) {
+      for (const part of Object.values(must(this.pool[i], 'marker'))) part.setVisible(false);
     }
-    if (selected) {
-      // above the other rings, under the trails (depth 4)
-      this.selected ??= this.scene.add
-        .image(0, 0, ringTexture(this.scene, SELECTED_RING))
-        .setScale(1 / bakeFactor())
-        .setDepth(1);
-      this.selected.setPosition(selected.x, selected.y).setVisible(true);
-    } else this.selected?.setVisible(false);
   }
 
   clear(): void {
-    this.show([], null);
+    this.show([]);
+  }
+
+  private make(): Marker {
+    const image = (key: string, depth: number) =>
+      this.scene.add
+        .image(0, 0, key)
+        .setScale(1 / bakeFactor())
+        .setDepth(depth);
+    return {
+      tow: image(towTexture(this.scene), 10),
+      plate: image('__DEFAULT', 11),
+      warning: image(warningTexture(this.scene), 47),
+      cost: this.scene.add
+        .text(0, 0, '', {
+          fontFamily: UI_FONT,
+          resolution: textResolution(),
+          fontSize: '18px',
+          color: PALETTE.navy,
+          fontStyle: 'bold'
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(46)
+    };
   }
 }

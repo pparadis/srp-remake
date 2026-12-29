@@ -47,11 +47,20 @@ describe('the palette (#348)', () => {
       ['sky', 'navy'],
       ['amber', 'navy'],
       ['amber', 'navy-raised'],
-      ['coral', 'navy']
+      ['coral', 'navy'],
+      ['navy', 'lane-pit'], // the price on the pit marker
+      ['wall', 'grass'],
+      ['wall', 'grass-mown']
     ];
     for (const [text, ground] of pairs) {
       const ratio = contrast(property(text) ?? '', property(ground) ?? '');
       expect(ratio, `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps every target marker clear of the asphalt it lies on (3:1)', () => {
+    for (const marker of ['wall', 'amber', 'coral', 'lane-pit', 'sky'] as const) {
+      expect(contrast(PALETTE[marker], PALETTE.asphalt), marker).toBeGreaterThanOrEqual(3);
     }
   });
 });

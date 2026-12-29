@@ -24,7 +24,6 @@ interface RegisterRaceSceneInputHandlersParams {
   setDragOrigin: (origin: { x: number; y: number } | null) => void;
   cellMap: Map<string, TrackCell>;
   getValidTargets: () => Map<string, TargetInfo>;
-  activeHalos: Map<number, Phaser.GameObjects.Ellipse>;
   findNearestCell: (x: number, y: number, maxDist: number) => TrackCell | null;
   recomputeTargets: () => void;
   drawTargets: () => void;
@@ -57,7 +56,6 @@ export function registerRaceSceneInputHandlers(params: RegisterRaceSceneInputHan
     setDragOrigin,
     cellMap,
     getValidTargets,
-    activeHalos,
     findNearestCell,
     recomputeTargets,
     drawTargets,
@@ -104,13 +102,10 @@ export function registerRaceSceneInputHandlers(params: RegisterRaceSceneInputHan
       if (!token || obj !== token) return;
       if (canControlActiveCar && !canControlActiveCar()) return;
       token.setPosition(x, y);
-      const activeCar = getActiveCar();
-      const halo = activeHalos.get(activeCar.carId);
-      if (halo) halo.setPosition(x, y);
       // Turn with the road under the finger, the direction of travel whichever way it is dragged; off the track the car
       // keeps its rotation.
       const road = findNearestCell(x, y, hoverMaxDist);
-      const body = token.first as Phaser.GameObjects.Image;
+      const body = token.first as Phaser.GameObjects.Container;
       if (road && body) {
         body.setRotation(easeAngle(body.rotation, spriteRotation(road, cellMap), DRAG_TURN));
       }
@@ -150,7 +145,6 @@ export function registerRaceSceneInputHandlers(params: RegisterRaceSceneInputHan
         nearestCell,
         validation,
         cellMap,
-        activeHalo: activeHalos.get(activeCar.carId) ?? null,
         onOpenPitModal: openPitModal,
         onMove,
         onReturn,

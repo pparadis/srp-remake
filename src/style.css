@@ -39,6 +39,9 @@
   --navy: #14213d;
   --wall: #f2f5f0;
   --asphalt: #3a3d42;
+  --grass: #23603f;
+  --grass-mown: #2b6b48;
+  --shade: #173f2a;
   --coral: #ff8a78;
   --lane-pit: #b87cff;
   --lane-1: #3aa0ff;
@@ -171,10 +174,9 @@ body[data-screen='season'] #screen-season {
   min-height: 0;
   /* a drag on the board is a move, not a page scroll or a pinch-zoom */
   touch-action: none;
-  /* The grass behind the (transparent) canvas: the browser tiles it for free. The game used to draw it as a
-     4000x3000 tileSprite every frame, which took Firefox down to 9 fps (issue #79). The colour shows until the image
-     loads. */
-  background: #27ae60 url('/assets/kenney/grass.png') repeat;
+  /* The grass behind the (transparent) canvas, in mown strips: the browser paints it once. The game used to draw it as a
+     4000x3000 tileSprite every frame, which took Firefox down to 9 fps (issue #79). */
+  background: repeating-linear-gradient(90deg, var(--grass) 0 84px, var(--grass-mown) 0 168px);
 }
 
 /* The board's frame. Not drawn by Phaser: it would run the shape shader on every pixel of the board (#295). */
@@ -634,6 +636,13 @@ body[data-screen='race'] #statusLine {
   border-radius: 3px;
   border: 1px solid var(--steel);
   flex: none;
+}
+
+/* A car as a small plate (car_plate.ts): give it a width or a height. */
+.car-plate {
+  border-radius: 4px;
+  outline: 1px solid var(--steel);
+  font-family: var(--font-sign);
 }
 
 .hud-lap {

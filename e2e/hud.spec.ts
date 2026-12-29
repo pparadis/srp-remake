@@ -37,7 +37,7 @@ test("the game draws no large texture per frame: the grass is the page's CSS bac
   expect(maxPx, 'largest canvas or image drawn in one drawImage').toBeLessThan(2_000_000);
   expect(
     await page.locator('#app').evaluate((el) => getComputedStyle(el).backgroundImage)
-  ).toContain('grass.png');
+  ).toContain('repeating-linear-gradient');
 });
 
 test('race screen with the HUD looks right', async ({ page }) => {

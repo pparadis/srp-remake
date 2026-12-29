@@ -13,37 +13,37 @@ interface SpawnOptions {
   botCount?: number;
 }
 
-// Texture keys loaded in BootScene (public/assets/kenney).
-export const CAR_SPRITES = [
-  'car-red',
-  'car-blue',
-  'car-yellow',
-  'car-green',
-  'car-black',
-  'car-orange',
-  'car-white',
-  'car-purple',
-  'car-pink',
-  'car-brown',
-  'car-maroon'
-] as const;
-// Same order as CAR_SPRITES, for the DOM HUD chips.
-// One each for MAX_CARS cars, the last five picked to stay apart from the others with color blindness too.
-const CAR_COLORS = [
-  '#e5484d',
-  '#3b86c4',
-  '#f5d90a',
-  '#4cd964',
-  '#3a3f47',
-  '#ff8a3d',
-  '#c8c8c8',
-  '#6a10f0',
-  '#ffa0f0',
-  '#8a4a00',
-  '#600010'
+interface CarPaint {
+  /** Texture key loaded in BootScene, and the name of its picture in public/assets/kenney. */
+  sprite: string;
+  color: string;
+  /** The color of its pattern (a stripe, a nose, a checkered tail...), which the picture and `carPlate` both draw. */
+  pattern: string;
+  /** Its number: white with a navy rim, or navy with a white one. */
+  digits: 'light' | 'dark';
+}
+
+// The paint job of car 1 to MAX_CARS (#348): known by its number and its pattern, not by color alone.
+const CAR_PAINTS: readonly CarPaint[] = [
+  { sprite: 'car-red', color: '#cc2a16', pattern: '#f2f5f0', digits: 'light' },
+  { sprite: 'car-blue', color: '#2459b8', pattern: '#f2f5f0', digits: 'light' },
+  { sprite: 'car-yellow', color: '#ffc928', pattern: '#1d1e24', digits: 'dark' },
+  { sprite: 'car-green', color: '#69b52d', pattern: '#1d1e24', digits: 'light' },
+  { sprite: 'car-black', color: '#2b2d35', pattern: '#ffc23d', digits: 'light' },
+  { sprite: 'car-orange', color: '#f07a1a', pattern: '#ffe9c2', digits: 'dark' },
+  { sprite: 'car-white', color: '#f2f5f0', pattern: '#cc2a16', digits: 'dark' },
+  { sprite: 'car-teal', color: '#0e9c9c', pattern: '#f2f5f0', digits: 'light' },
+  { sprite: 'car-purple', color: '#7044ae', pattern: '#f2f5f0', digits: 'light' },
+  { sprite: 'car-pink', color: '#f48bb4', pattern: '#1d1e24', digits: 'dark' },
+  { sprite: 'car-tan', color: '#ddbb82', pattern: '#7a2430', digits: 'dark' }
 ];
+export const CAR_SPRITES = CAR_PAINTS.map((paint) => paint.sprite);
+
+export function carPaint(index: number): CarPaint {
+  return must(CAR_PAINTS[index % CAR_PAINTS.length], 'car paint');
+}
 export function carColor(index: number) {
-  return must(CAR_COLORS[index % CAR_COLORS.length], 'car color');
+  return carPaint(index).color;
 }
 // Placeholders: `createRace` gives every car the setup suggested for the race.
 const DEFAULT_SETUPS: Car['setup'][] = [
@@ -54,7 +54,7 @@ const DEFAULT_SETUPS: Car['setup'][] = [
 ];
 
 export function carSprite(index: number): string {
-  return must(CAR_SPRITES[index % CAR_SPRITES.length], 'car sprite');
+  return carPaint(index).sprite;
 }
 
 export function buildSpawnSlots(track: TrackData): TrackCell[] {

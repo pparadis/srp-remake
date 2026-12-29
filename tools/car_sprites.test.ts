@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { MAX_CARS } from '../src/game/race/limits';
-import { carColor, carSprite } from '../src/game/systems/spawn_system';
+import { PALETTE } from '../src/game/palette';
+import { carColor, carPaint, carSprite } from '../src/game/systems/spawn_system';
 
-/** The most frequent opaque color of an 8-bit PNG (RGBA or palette, not interlaced): a car's body. */
-function mainColor(path: string): number[] {
+/** The opaque colors of an 8-bit PNG (RGBA or palette, not interlaced), each with its share of the picture. */
+function colorsOf(path: string): Array<{ rgb: number[]; share: number }> {
   const png = readFileSync(path);
   const chunks: Record<string, Buffer[]> = {};
   for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
@@ -41,13 +42,13 @@ function mainColor(path: string): number[] {
         colorType === 6
           ? [...row.subarray(i, i + 4)]
           : [...chunks.PLTE![0]!.subarray(n * 3, n * 3 + 3), chunks.tRNS?.[0]?.[n] ?? 255];
-      if (rgba[3] !== 255) continue;
+      if (rgba[3]! < 250) continue; // a palette picture rounds some opaque colors to 254
       const key = rgba.slice(0, 3).join();
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
-  const [top] = [...counts].sort((x, y) => y[1] - x[1])[0]!;
-  return top.split(',').map(Number);
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  return [...counts].map(([key, n]) => ({ rgb: key.split(',').map(Number), share: n / total }));
 }
 
 /** CIELAB, so that "close" is close to the eye. */
@@ -66,19 +67,45 @@ const hex = (color: string) => [1, 3, 5].map((i) => Number(`0x${color.slice(i, i
 const distance = (a: number[], b: number[]) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]!));
 const CARS = Array.from({ length: MAX_CARS }, (_car, i) => i);
 
+function contrast(a: string, b: string): number {
+  // the L of CIELAB gives back the relative luminance
+  const luminance = (color: string) => {
+    const f = (lab(hex(color))[0]! + 16) / 116;
+    return f ** 3 > 0.008856 ? f ** 3 : (f - 16 / 116) / 7.787;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 describe('car colors', () => {
+  it('leaves no car dark on the asphalt: its color or its pattern stands out, 3:1 or more', () => {
+    for (const i of CARS) {
+      const { sprite, color, pattern } = carPaint(i);
+      const best = Math.max(...[color, pattern].map((c) => contrast(c, PALETTE.asphalt)));
+      expect(best, sprite).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('gives every car of a full grid its own color and picture', () => {
     expect(new Set(CARS.map(carColor)).size).toBe(MAX_CARS);
     expect(new Set(CARS.map(carSprite)).size).toBe(MAX_CARS);
   });
 
-  it('paints each picture in its own car color, closer to it than to any other car color', () => {
+  it('paints each picture in the two colors of its own car, more than in those of any other', () => {
     for (const i of CARS) {
-      const body = mainColor(`public/assets/kenney/${carSprite(i)}.png`);
-      const nearest = [...CARS].sort(
-        (a, b) => distance(body, hex(carColor(a))) - distance(body, hex(carColor(b)))
-      )[0];
-      expect(carColor(nearest!), carSprite(i)).toBe(carColor(i));
+      const colors = colorsOf(`public/assets/kenney/${carSprite(i)}.png`);
+      // how much of the picture has about this color: both have to be there
+      const share = (color: string) =>
+        colors
+          .filter(({ rgb }) => distance(rgb, hex(color)) < 12)
+          .reduce((sum, c) => sum + c.share, 0);
+      const { color, pattern } = carPaint(i);
+      expect(share(color), carSprite(i)).toBeGreaterThan(0.04);
+      expect(share(pattern), carSprite(i)).toBeGreaterThan(0.04);
+      // the body counts double: a yellow car with black and a black one with yellow are two cars
+      const match = (car: number) => 2 * share(carPaint(car).color) + share(carPaint(car).pattern);
+      const best = [...CARS].sort((a, b) => match(b) - match(a))[0]!;
+      expect(carSprite(best)).toBe(carSprite(i));
     }
   });
 });

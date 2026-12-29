@@ -38,7 +38,7 @@ test('a race on a WebGL canvas, played to the end, then started again, with no e
 });
 
 // A phone or a GPU reset can take the WebGL context away mid-race. Phaser restores its own textures; the ones we bake
-// (the track, cars, badges, rings) must come back too, or the board stays broken until a reload.
+// (the track, cars, numbers, markers) must come back too, or the board stays broken until a reload.
 test('a lost WebGL context comes back: the board looks the same and the race goes on', async ({
   page
 }) => {
