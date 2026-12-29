@@ -52,6 +52,7 @@ describe('[grid-setup] the car on the grid', () => {
 
   it('belongs to the car: a player who changes it leaves the others alone', () => {
     const state = race(3);
+    expect(state.cars[0]!.setup).not.toBe(state.cars[1]!.setup);
     expect(applyAction(ctx, state, { type: 'setup', setup: setupOf({ fuelLoad: 60 }) }).ok).toBe(
       true
     );
