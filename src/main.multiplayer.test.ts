@@ -209,11 +209,14 @@ const realAdd = window.addEventListener.bind(window);
 
 describe('main multiplayer screens', () => {
   afterEach(() => {
+    // main.ts repaints the turn timer every 250 ms; a page left running would fire after the file, with no document
+    for (const { value } of vi.mocked(window.setInterval).mock.results) window.clearInterval(value);
     for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
     vi.unstubAllGlobals();
   });
 
   beforeEach(() => {
+    vi.spyOn(window, 'setInterval');
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
       if (listener) added.push([type, listener]);
       realAdd(type, listener, options);
