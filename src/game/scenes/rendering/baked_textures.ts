@@ -191,6 +191,8 @@ export function warningTexture(scene: Phaser.Scene): string {
 /** A car's size on the board, in world units. In the outer lane it just clears the kerb. */
 export const CAR_WIDTH = 19;
 export const CAR_LENGTH = 35;
+/** How much larger the car is drawn on your turn. */
+export const ACTIVE_CAR_SCALE = 1.1;
 
 /** A car picture at its display size, downscaled once instead of on every frame. */
 export function carBodyTexture(scene: Phaser.Scene, spriteKey: string): string {

@@ -38,6 +38,7 @@ import { SetupPanel, type SetupPanelOptions } from '../../ui/setup_panel';
 import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
 import { TargetMarkers, type TargetMarker } from './ui/target_markers';
 import {
+  ACTIVE_CAR_SCALE,
   bakeFactor,
   carBodyTexture,
   carFrameTexture,
@@ -917,7 +918,7 @@ export class RaceScene extends Phaser.Scene {
       const active = carId === this.activeCar.carId;
       // the car the player may drag is on top: a neighbour's grab area (36x20, not turned) reaches over it
       token
-        .setScale(active && canControlActive ? 1.1 : 1)
+        .setScale(active && canControlActive ? ACTIVE_CAR_SCALE : 1)
         .setDepth(active && canControlActive ? 51 : 50);
       this.input.setDraggable(token, this.editing || (active && canControlActive));
       const frame = this.session.frameOf(carId);
