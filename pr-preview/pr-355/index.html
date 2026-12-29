@@ -6,15 +6,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Add to Home Screen (issue #49): fullscreen, landscape; relative URLs inside the manifest follow the Pages base -->
     <link rel="manifest" href="/srp-remake/pr-preview/pr-355/manifest.webmanifest" />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#14213d" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SRP" />
     <link rel="apple-touch-icon" href="/srp-remake/pr-preview/pr-355/icons/apple-touch-icon.png" />
+    <!-- The two typefaces, fetched with the page: no flash of the fallback, and the race can draw with them at once -->
+    <link
+      rel="preload"
+      href="/srp-remake/pr-preview/pr-355/fonts/sofia-sans-semi-condensed.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="/srp-remake/pr-preview/pr-355/fonts/bungee.woff2" as="font" type="font/woff2" crossorigin />
     <title>SRP Racing</title>
-    <script type="module" crossorigin src="/srp-remake/pr-preview/pr-355/assets/index-DIF3aKSk.js"></script>
-    <link rel="stylesheet" crossorigin href="/srp-remake/pr-preview/pr-355/assets/index-CYh4Q0Sm.css">
+    <script type="module" crossorigin src="/srp-remake/pr-preview/pr-355/assets/index-DfQd8bxH.js"></script>
+    <link rel="stylesheet" crossorigin href="/srp-remake/pr-preview/pr-355/assets/index-DzjqxQM1.css">
   </head>
   <body data-screen="home">
     <section id="screen-home" data-screen="home" class="screen">
@@ -121,6 +130,14 @@
           <li>Watch your tires and fuel.</li>
           <li>First across the line after N laps wins.</li>
         </ol>
+
+        <button
+          id="version"
+          data-testid="version"
+          type="button"
+          class="version"
+          title="Click to copy the version"
+        ></button>
       </div>
     </section>
 
@@ -251,7 +268,7 @@
             <button id="lobbyCopyBtn" data-testid="lobby-copy" type="button">Copy</button>
           </div>
         </div>
-        <div class="row">
+        <div class="row wrap">
           <button id="lobbyStartBtn" data-testid="lobby-start" type="button" class="primary">
             Start race
           </button>
@@ -297,7 +314,9 @@
         >
           ◀
         </button>
-        <button id="replayPlayBtn" data-testid="replay-play" type="button">Play</button>
+        <button id="replayPlayBtn" data-testid="replay-play" type="button" class="primary">
+          Play
+        </button>
         <button id="replayNextBtn" data-testid="replay-next" type="button" aria-label="Next turn">
           ▶
         </button>
@@ -337,11 +356,11 @@
               </button>
             </div>
           </div>
-          <p id="resultsShared" data-testid="results-shared" class="notice" hidden></p>
+          <p id="resultsShared" data-testid="results-shared" class="home-sub" hidden></p>
           <p id="resultsWait" data-testid="results-wait" hidden>
             Waiting for host to start another race
           </p>
-          <div class="row">
+          <div class="row wrap">
             <button
               id="resultsLobbyBtn"
               data-testid="results-back-lobby"
@@ -375,15 +394,8 @@
       role="status"
       hidden
     ></div>
-    <div id="statusLine" data-testid="status-line">ready</div>
+    <div id="statusLine" data-testid="status-line" role="status" hidden></div>
     <pre id="crashReport" class="crash-report" data-testid="crash-report" role="alert" hidden></pre>
     <div id="renderProbe" class="render-probe" data-testid="render-probe" hidden></div>
-    <button
-      id="version"
-      data-testid="version"
-      type="button"
-      class="version"
-      title="Click to copy the version"
-    ></button>
   </body>
 </html>
