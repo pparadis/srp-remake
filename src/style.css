@@ -374,6 +374,13 @@ input[type='checkbox'] {
   color: var(--ink-soft);
 }
 
+/* the longest line still fits on the narrowest phones */
+@media (max-width: 360px) {
+  .laps-hint {
+    font-size: 12px;
+  }
+}
+
 .notice {
   margin: 0;
   padding: 8px 10px;

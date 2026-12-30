@@ -13,20 +13,20 @@ describe('laps hint', () => {
 
   it('names the tires only when there is no stop', () => {
     expect(outlookText({ turns: 41, stops: 0, compound: 'hard' })).toBe(
-      'Alone: about 41 turns, no stop on hard.'
+      'Clear track: about 41 turns, no stop on hard.'
     );
     expect(outlookText({ turns: 49, stops: 1, compound: 'medium' })).toBe(
-      'Alone: about 49 turns, 1 stop.'
+      'Clear track: about 49 turns, at least 1 stop.'
     );
     expect(outlookText({ turns: 84, stops: 2, compound: 'hard' })).toBe(
-      'Alone: about 84 turns, 2 stops.'
+      'Clear track: about 84 turns, at least 2 stops.'
     );
   });
 
   it('follows the field, and says nothing for a lap count the race would not take', async () => {
     const node = document.createElement('p');
     await showLapsHint(node, 'oval16_3lanes', '3');
-    expect(node.textContent).toMatch(/^Alone: about \d+ turns, no stop on soft\.$/);
+    expect(node.textContent).toMatch(/^Clear track: about \d+ turns, no stop on soft\.$/);
     for (const laps of ['', '0', '51', '2.5', 'x']) {
       await showLapsHint(node, 'oval16_3lanes', laps);
       expect(node.textContent).toBe('');
