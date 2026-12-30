@@ -775,7 +775,7 @@ lap 1".
 
 **The rule.**
 
-- Each crossing of the start line counts once, in any lane, however far the move goes: no cell has to be landed on. The
+- Each crossing of the start line counts once, in any lane, however far the move goes: no `START_FINISH` cell has to be landed on. The
   pit lane counts too, so a stop does not lose a lap.
 - The first row starts on the line, already in lap 1. The rows behind must first cross it, which only starts lap 1.
   Everybody drives the same distance from the line, so the rear row needs 1 to 3 cells more.

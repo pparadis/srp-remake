@@ -23,6 +23,7 @@ This guide says where the rules are written; it does not repeat them.
 | Pit lane and stops          | `pit-entry` to `no-second-stop`                                                                        |
 | Laps, order, the finish     | `lap-counting`, `standings`, `leader-first`, `seeded-grid`, `finish`, `race-size`                      |
 | Setup, tires, fuel, wear    | `grid-setup` to `worn-out` (`wear-per-cell`, `bend-wear` and `worn-tires` hold the numbers not to fit) |
+| A player out of time        | `autopilot`                                                                                            |
 
 Testing a rule: a position is not enough for a rule the player can see (`AGENTS.md`, "Verification"). Specs that assume
 car 1 on pole use seed 0 (`?seed=0` solo, `BOT_SEED=0` backend).
