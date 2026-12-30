@@ -658,8 +658,14 @@ describe('main multiplayer screens', () => {
       await enter('guest', makeLobby('laps-lobby'));
       expect(byId<HTMLInputElement>('lobbyLaps').disabled).toBe(true);
       await vi.waitFor(() =>
-        expect(byId('lobbyLapsHint').textContent).toMatch(/^Alone: about \d+ turns, no stop/)
+        expect(byId('lobbyLapsHint').textContent).toMatch(/^Clear track: about \d+ turns, no stop/)
       );
+      // a championship sets the laps itself (race 1: 5 on the oval): the line is for that race
+      const lobby = makeLobby('laps-lobby');
+      lobby.settings = { ...lobby.settings, season: true, raceLaps: 12 };
+      send('lobby.state', lobby);
+      expect(byId<HTMLInputElement>('lobbyLaps').value).toBe('5');
+      await vi.waitFor(() => expect(byId('lobbyLapsHint').textContent).toContain('about 19 turns'));
     });
 
     afterEach(() => {

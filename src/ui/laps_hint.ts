@@ -3,12 +3,12 @@
 import { MAX_RACE_LAPS } from '../game/race/limits';
 import type { RaceOutlook } from '../game/race/race_outlook';
 import { trackOfJson } from '../game/types/track';
-import { importFresh } from './lazy';
 
-/** "Alone": one car on a clear track. In traffic a long race takes more turns and stops. */
+/** One car on a clear track: in traffic a long race takes more turns and stops, hence "at least". */
 export function outlookText({ turns, stops, compound }: RaceOutlook): string {
-  const pits = stops === 0 ? `no stop on ${compound}` : stops === 1 ? '1 stop' : `${stops} stops`;
-  return `Alone: about ${turns} turns, ${pits}.`;
+  const pits =
+    stops === 0 ? `no stop on ${compound}` : `at least ${stops} stop${stops === 1 ? '' : 's'}`;
+  return `Clear track: about ${turns} turns, ${pits}.`;
 }
 
 const known = new Map<string, string>();
@@ -38,7 +38,8 @@ export async function showLapsHint(
   if (!valid || known.has(key)) return;
   const wanted = () => asked.get(node) === key && visible();
   try {
-    const { raceOutlook } = await importFresh(() => import('../game/race/race_outlook'));
+    // not `importFresh`, unlike the other lazy chunks: its reload would wipe a half filled setup, for a line that only informs
+    const { raceOutlook } = await import('../game/race/race_outlook');
     const url = `${import.meta.env.BASE_URL}tracks/${encodeURIComponent(trackId)}.json`;
     const track = trackOfJson(await (await fetch(url)).json());
     const outlook = wanted() ? await raceOutlook(track, count, wanted) : null;
