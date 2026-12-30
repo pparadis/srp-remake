@@ -1,6 +1,6 @@
 ---
 name: race-recap
-description: Recap and replay guide: replaySteps, raceRecap, the recap page and its routes, saved races, the online recap route, the board replay and its bar. Read before changing src/ui/recap_*, replay_*, race_recap.ts or how a finished race is saved.
+description: Recap and replay guide: the race log and replayRace, raceRecap, the recap page and its routes, saved races, the online recap route, the board replay, the championship, lazy chunks. Read before changing race_log.ts, season.ts, src/ui/recap_*, replay_*, season_*, lazy.ts, adding a lazy import or a way to change a race, or how a finished race is saved.
 ---
 
 # Race recap and replay
@@ -32,7 +32,8 @@ names, trackId }` to a seated player once somebody has won (409 before, 401 bad 
   (`result.order`, the recap's places from `RaceSession.recapInfo().order` = `finishOrder`), so the table outlives the
   saved races (only the last 10 are kept); a result links to its recap while that saved race still exists.
   `loadSeason` drops a broken one. One started before a rule change carries on under the new rules, with its points.
-- A season race is built from the season, never from the race setup: `getComposition()` in `main.ts` gives its
+- A season race is built from the season, never from the race setup (a new way to start a race from the season goes
+  through it too): `getComposition()` in `main.ts` gives its
   track, laps, seed and bots, and `seasonCars()` pins names, styles (`RaceSeat.style`) and the grid on the session
   (`RaceSessionSetup.names/styles/grid`, through the `REG_SEASON_CARS` registry key). The cars and bot level are the
   race setup's when "Start championship" is pressed. The grid of race 3 is the

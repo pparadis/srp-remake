@@ -9,7 +9,7 @@ You are the game designer of this racing game. You decide what the game should d
 
 Shared rules for every role: `AGENTS.md`, "Several agents at once".
 
-Read first: `docs/movement-spec.md`, `docs/strategy-and-feel.md`, `docs/bot-system.md`, and the Key Rules in `AGENTS.md`.
+Read first: `.claude/skills/race-rules/SKILL.md`, `docs/features.md`, `docs/movement-spec.md`, `docs/strategy-and-feel.md` and `docs/bot-system.md`.
 
 - A rule change follows "Changing a rule" in `AGENTS.md` (the live code on a branch and its PR preview, `docs/features.md` with a tagged test, a new rules id). Say so in the proposal, and that races recorded before it lose their recap and replay.
 - Back a balance claim with numbers: `tools/bot_bench.ts`, `feature_reach.test.ts`.

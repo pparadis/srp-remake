@@ -775,10 +775,10 @@ lap 1".
 
 **The rule.**
 
-- Each crossing of the start line counts, in any lane, however far the move goes. The pit lane counts too, so a stop does
-  not lose a lap.
+- Each crossing of the start line counts once, in any lane, however far the move goes: no cell has to be landed on. The
+  pit lane counts too, so a stop does not lose a lap.
 - The first row starts on the line, already in lap 1. The rows behind must first cross it, which only starts lap 1.
-  Everybody drives the same distance from the line.
+  Everybody drives the same distance from the line, so the rear row needs 1 to 3 cells more.
 - In the pit lane the lap counts on the move that reaches or passes the line. A box before the line counts it on the way
   out, a box past it on the way in. Going into the entry and out of the exit never count.
 
@@ -790,9 +790,10 @@ Formula 1 the line also crosses the pit lane ([details](movement-spec.md#why-f1)
 **Works with.** [`finish`](#finish), [`standings`](#standings), [`seeded-grid`](#seeded-grid), [`pit-lane`](#pit-lane).
 
 **In the code.** `crossesStartLine` (`move_commit_system.ts`), used by moves and stops; `lapCountAtSpawn` and
-`lapInProgress` (`lap_progress.ts`). `Car.lapCount` is the number of laps **completed**: -1 behind the line, 0 in lap 1.
-Bots: the last lap is the one they do not stop in (`isFinalLap`). HUD: a toast and a sound for each new lap, none for the
-first crossing.
+`lapInProgress`, `hasStartedLap` and `hasFinishedRace` (`lap_progress.ts`). `Car.lapCount` is the number of laps
+**completed**: -1 behind the line, 0 in lap 1.
+Bots: the last lap is the one they do not stop in (`isFinalLap`). HUD: a toast and a sound for each new lap; the first
+crossing is silent (no toast, sound or feed line). After the last crossing a car shows "Finished".
 
 **Tests.** `move_commit_system.test.ts`, `race_engine.test.ts` and `pit_lap.test.ts`: each lane, the pit lane, a whole
 stop, the rows behind the line.
@@ -1087,7 +1088,8 @@ reach the flag of a 5-lap race with little left, and stop in 12 laps but not in 
 
 **Gaps and plans.** None known.
 
-**When you change it.** Read the lines "fuel at the flag" and "stops" that `feature_reach.test.ts` prints, for 5, 6 and 12
+**When you change it.** Wear is the same on every track and at every race length: fit no constant to either. Read the
+lines "fuel at the flag" and "stops" that `feature_reach.test.ts` prints, for 5, 6 and 12
 laps.
 
 ### `wear-by-move-size`
@@ -1153,9 +1155,10 @@ multiply), [`squeeze`](#squeeze) (its cells count like any others).
 
 **In the code.** `bendFactors` and `laneWearPerProgress` (`bend_wear.ts`), `BEND_DEGREES` (`constants.ts`), `bendFactor` in
 the track index (`track_index.ts`), summed along the route by `searchRoutes` (`movement_system.ts`).
-[Why this formula](movement-spec.md#bends-and-tires-297). Bots: `tireStretch` (`bot_plan.ts`) knows which part of the lap is
+[Why this formula](movement-spec.md#bends-and-tires-297). `ResourceRules.laneWear` carries a lap's average by lane to the
+bots and the HUD. Bots: `tireStretch` (`bot_plan.ts`) knows which part of the lap is
 still to come, and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is worth to them. HUD: `HudHover.bendTire`,
-`stintEstimate`.
+`stintEstimate` (its `lapsInside` / `lapsOutside`).
 
 **Tests.** `bend_wear.test.ts` (the factors on both ovals, a move priced cell by cell), `race_engine.test.ts` (the wear of a
 real move), `feature_reach.test.ts` (most moves pay for a bend, and lane 3 is still used).
