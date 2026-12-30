@@ -145,7 +145,7 @@ describe('the panel in the infield', () => {
     expect(fitsInfield({ width, height }, { width: w, height: h, kerb })).toBe(fits);
   });
 
-  it('goes to the bottom of the board for the texts it has now, and comes back; a zoomed board keeps it there', () => {
+  it('goes to the bottom of the board for the texts it has now, and stays; a zoomed board keeps it there', () => {
     const hud = createHud();
     const infield = document.createElement('div');
     infield.className = 'hud-infield';
@@ -164,10 +164,45 @@ describe('the panel in the infield', () => {
     expect(classes()).toEqual([true, true]);
     infield.lastElementChild!.remove();
     placeInfieldPanel(hud);
+    expect(classes()).toEqual([true, true]);
+    hud.style.cssText = '--infield-w: 293px; --infield-h: 101px; --infield-kerb: 5px'; // a resize
+    placeInfieldPanel(hud);
     expect(classes()).toEqual([false, false]);
     hud.classList.add('is-zoomed');
     placeInfieldPanel(hud);
     expect(classes()).toEqual([false, true]);
+  });
+
+  it('moves once at most through the texts of a race, until the window or the infield change', () => {
+    const hud = createHud();
+    hud.style.cssText = '--infield-w: 293px; --infield-h: 100px; --infield-kerb: 5px';
+    const infield = document.createElement('div');
+    infield.className = 'hud-infield';
+    hud.append(infield);
+    let moves = 0;
+    let low = false;
+    const show = (...heights: number[]) => {
+      infield.replaceChildren();
+      let y = 200;
+      for (const h of heights) panel(infield, { x: 300, y: (y += h) - h, w: 200, h });
+      placeInfieldPanel(hud);
+      if (hud.classList.contains('is-low') !== low) moves++;
+      low = hud.classList.contains('is-low');
+      return low;
+    };
+    const [turn, waiting, server, chips] = [[65, 34, 27], [65], [30], [65, 34, 27, 27]];
+    for (const texts of [waiting, server, turn, server, waiting, chips, waiting, turn, []]) {
+      show(...texts!);
+    }
+    expect([low, moves]).toEqual([true, 1]);
+    // another infield, then another window: decided again
+    hud.style.setProperty('--infield-h', '200px');
+    expect(show(...turn!)).toBe(false);
+    hud.style.setProperty('--infield-h', '100px');
+    expect(show(...turn!)).toBe(true);
+    vi.stubGlobal('innerHeight', window.innerHeight + 100);
+    expect(show(...waiting!)).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it('style.css has the drawer on the same screens as the scripts', () => {

@@ -328,6 +328,8 @@ export class RaceScene extends Phaser.Scene {
     this.drawTargets();
     this.createSetupPanel();
     this.queueGridSetupOffer();
+    // the last race's low panel is not this one's (`placeInfieldPanel`)
+    delete document.getElementById('hud')?.dataset.lowAt;
     this.emitHud();
     this.centerTrack(); // the HUD has its content now: fit the track to the space it really leaves
     this.applyCarsAndMovesVisibility();
@@ -1182,6 +1184,8 @@ export class RaceScene extends Phaser.Scene {
       // the panel stands at the bottom of the board: the track makes room when it would lie on it
       if (this.panelAt !== null && trackBottom(this.fit) / s > this.panelAt - page.top) {
         this.fit = fitWith(page.bottom - this.panelAt + 5);
+        // a panel that costs the track room does not stay: the next texts may fit in the infield again
+        delete hud.dataset.lowAt;
       }
     }
     this.applyView();

@@ -44,13 +44,17 @@ export function infieldOf(hud: HTMLElement): (Size & { kerb: number }) | null {
  * Puts "Your turn", the chips and the buttons in the infield when they fit there as they are now, else at the bottom of
  * the board (`is-low`), where they stand on a zoomed board too (`is-zoomed`). `is-floating`: at the bottom, whatever the
  * reason. Call it when the texts, the buttons or the infield change.
+ * Once low they stay low while the window and the infield keep their size: online the texts change every turn, and the
+ * panel jumped with them. A new race forgets it (`data-low-at`), and so does the race scene when the track had to shrink.
  */
 export function placeInfieldPanel(hud: HTMLElement) {
   const infield = infieldOf(hud);
   const panel = hud.querySelector('.hud-infield');
   hud.classList.remove('is-floating'); // measured as it stands in the infield
-  let low = false;
-  if (infield && panel) {
+  const at =
+    infield && `${window.innerWidth}x${window.innerHeight} ${infield.width}x${infield.height}`;
+  let low = hud.dataset.lowAt === at;
+  if (!low && infield && panel) {
     const parts = [...panel.children]
       .filter((el) => getComputedStyle(el).position !== 'absolute')
       .map((el) => el.getBoundingClientRect())
@@ -61,6 +65,8 @@ export function placeInfieldPanel(hud: HTMLElement) {
       low = !fitsInfield({ width: Math.max(...parts.map((r) => r.width)), height }, infield);
     }
   }
+  if (low && at) hud.dataset.lowAt = at;
+  else delete hud.dataset.lowAt;
   hud.classList.toggle('is-low', low);
   hud.classList.toggle('is-floating', low || hud.classList.contains('is-zoomed'));
 }

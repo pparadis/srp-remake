@@ -76,7 +76,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   measures the texts and buttons as they are now, and when they do not fit (`fitsInfield`) `is-low` puts them at the bottom of
   the board, where a zoomed board has them too (`is-floating` is either); the track makes room if they would lie on it
   (`trackBottom`). It runs on every `renderHud` and fit; what changes the panel without a snapshot (the turn timer in
-  `main.ts`) sends `srp:hud-resized`. A card that does not fit, or would lie on a move, stands beside its cell. On a phone
+  `main.ts`) sends `srp:hud-resized`. Once low it stays low while the window and the infield keep their size (online the
+  texts change every turn, and it jumped with them), unless the track had to shrink for it: then the next texts decide
+  again. A card that does not fit, or would lie on a move, stands beside its cell. On a phone
   the infield is about 90 px high: a new line there needs room.
 - Narrow windows (up to 1000 px, `DRAWER_QUERY` in `layout.ts` and `style.css`): the standings, the feed and the chat are a
   drawer as on a phone, so the big oval has room beside the tower on a tablet held upright.
