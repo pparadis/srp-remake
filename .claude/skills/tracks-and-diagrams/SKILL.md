@@ -32,7 +32,7 @@ description: Tracks and rule diagrams guide: the track list and Track select, th
 - Rule diagrams in `docs/img/` are generated from the engine by `tools/diagrams/` (`npm run gen:diagrams`: SVG plus a
   PNG, and `diagrams.lock.json`, which ties each PNG to the SVG it was rendered from). A scenario (`scenario.ts`) is a
   race position built with the engine's own tools; the numbers come from `computeTargets` and `movePath`, and a wrong
-  example throws. They are kept current three ways: the pre-commit hook regenerates them when engine code, the generator
+  example throws. Car 1 is on soft tires, cap 9 (`positionOf`). They are kept current three ways: the pre-commit hook regenerates them when engine code, the generator
   or a track is staged; `diagrams.test.ts` fails CI on a stale SVG, a PNG not rendered from its SVG, a file no diagram
   makes, or a diagram no `docs/*.md` embeds. So after a rule change look at the changed picture before you commit it.
   New significant rule: add its scenario to `allDiagrams` (`tools/diagrams/index.ts`) and embed `img/<name>.svg` next to

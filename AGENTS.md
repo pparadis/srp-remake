@@ -8,35 +8,18 @@ Project guide for Codex and other automation.
 - Race engine in `src/game/race/race_engine.ts` (no Phaser): validates and applies a turn, bots, pit penalties,
   laps and winner. Single-player (`RaceScene`) and the multiplayer server (`backend/`) both run it, so a rule
   change goes in `src/game/systems/*` or the engine, with tests, and applies to both.
-- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, actions }` (`grid`: a season's reversed grid; `rulesVersion`: the rules id it was played under, see "Changing a rule"), and
-  `replayRace` rebuilds every state from it (the engine is deterministic). The solo session (`raceLog()`, null online
-  and after a sandbox edit) and the server (`ServerRace.log`, never in the public lobby) log each action `applyAction`
-  accepts. A new way to change a race must be a logged action, or the replay tests (`race_log.test.ts`, the session
-  test, `backend/test/race_log.contract.test.ts`) fail.
-- Championship (#273): a solo season of 4 races (`src/game/season.ts`, kept in `srp:championship` by `src/ui/season_store.ts`) with F1 points,
-  named bots with a pinned style, a reversed grid in race 3 (`RaceLog.grid`) and no restart (a quit race is a
-  forfeit). A new way to start a race from the season goes through `getComposition()`; see the race-recap skill.
-  A lobby can run one too (`settings.season`, `Lobby.season`, rows in `RaceStore` keyed by an unguessable season id,
-  resumed in a new lobby by `resumeSeasonId`): see the online-sessions skill.
-- Lazy chunks and deploys: the game, the recap and the replay are lazy chunks with hashed names, and a deploy removes the
-  old ones, so a page loaded before it (an open tab, a home-screen app on an older copy) fails with "Importing a module
-  script failed". Every lazy `import()` in `main.ts` goes through `importFresh` (`src/ui/lazy.ts`): it reloads the page
-  once (the guard is a timestamp in `sessionStorage`), and if the chunk is still missing a moment later it says "A new
-  version was deployed: reload the page." instead of looping. A new lazy import uses it too.
-- Race session in `src/game/race/race_session.ts` (no Phaser): one page's view of the race. The solo turn loop (the
-  player's action, then the bots), the online server state and its input hold, who controls the active car, the HUD
-  snapshot, feel events, the finish and the sandbox edits. `RaceScene` owns one and only draws it (tokens, targets,
-  tweens, setup menu, confetti, sounds); logic the scene needs goes in the session, with tests.
-- Backend in `backend/` (Fastify + WebSocket): authoritative lobbies and races; bundles the shared engine.
-  `backend/src/server.ts` is config, CORS, the error handler, rate limits and the routes. The realtime parts (#212) are
-  `backend/src/realtime.ts`, one `createRealtime({ lobbyStore, raceStore, config, log })`: the socket registry and
-  `broadcast`, the turn timer, the host grace, the bot-turn loop with `announceTurn`, the reaper and the heartbeat
-  (`start()` / `stop()`; `createApp` calls `stop()` in `preClose`). A new timer or socket behaviour goes there, and its
-  test is a direct one in `backend/test/realtime.test.ts` (a `LobbyStore`, fake sockets, `mock.timers`), not a contract test.
+- Race log (`src/game/race/race_log.ts`): a finished race is replayed from its actions, so a new way to change a race
+  must be a logged action.
+- Race session (`src/game/race/race_session.ts`, no Phaser): one page's view of the race (the turn loop, the online
+  state, the HUD snapshot, feel events, sandbox edits). `RaceScene` only draws it; logic the scene needs goes in the
+  session, with tests.
+- A new lazy `import()` goes through `importFresh` (`src/ui/lazy.ts`), or a deploy breaks open pages.
+- Championship (a season of 4 races, `src/game/season.ts`): solo and in a lobby.
+- Backend in `backend/` (Fastify + WebSocket): authoritative lobbies and races; bundles the shared engine. Routes are in
+  `backend/src/server.ts`, sockets and timers in `backend/src/realtime.ts`.
 - Track data in `public/tracks/`, generator in `tools/`, track validation in `src/validation/`.
 - Docs in `docs/`: rules and design the code relies on (`features.md` for the race rules, `movement-spec.md`, `bot-system.md`, ...).
-- Rule diagrams in `docs/img/` are generated from the engine (`npm run gen:diagrams`): after a rule change look at the
-  changed picture before you commit it.
+- Rule diagrams in `docs/img/` are generated from the engine (`npm run gen:diagrams`).
 - Plans are GitHub issues (label `plan`, plus `in-progress` once started; closed when shipped), not files in the repo.
   A PR for a plan says `Closes #N`; decisions and results go in issue comments.
 
@@ -45,13 +28,18 @@ Project guide for Codex and other automation.
 Reference for one area of the code is kept in a skill, so it is only loaded when needed. Claude Code picks one by its
 description; any other tool should read the file before working in that area.
 
+- Race rules (`src/game/systems/`, `src/game/race/`, `docs/features.md`): `.claude/skills/race-rules/SKILL.md`
+- Bots (`bot_system.ts`, `bot_plan.ts`, `bot_hard.ts`, `bot_style.ts`): `docs/bot-system.md`
 - Race screen, HUD, renderer, phones, camera (`src/game/scenes/`, `src/ui/hud.ts`, `style.css`):
   `.claude/skills/race-hud/SKILL.md`
-- Online play, lobby settings, backend, race history (`backend/`, `src/net/`, lobby screens):
+- Online play, lobby settings, backend, realtime, race history (`backend/`, `src/net/`, lobby screens):
   `.claude/skills/online-sessions/SKILL.md`
-- Recap page, saved races, board replay: `.claude/skills/race-recap/SKILL.md`
-- Adding or changing a track, the rule diagrams: `.claude/skills/tracks-and-diagrams/SKILL.md`
+- Recap page, saved races, board replay, race log, championship, lazy chunks (`race_log.ts`, `season.ts`,
+  `src/ui/recap_*`, `replay_*`, `season_*`, `lazy.ts`): `.claude/skills/race-recap/SKILL.md`
+- Adding or changing a track, the rule diagrams (`tools/diagrams/`): `.claude/skills/tracks-and-diagrams/SKILL.md`
 - Debug overlays, sandbox, frame-rate readout and probes: `.claude/skills/debug-tools/SKILL.md`
+- Type checks, `tsconfig*.json`, `eslint.config.js`, TypeScript or lint dependencies:
+  `.claude/skills/typescript-setup/SKILL.md`
 
 ## Workflow
 
@@ -122,93 +110,15 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   reads `rulesId` from `GET /api/v1/server` first (`backend_api.ts`), so it is safe whichever of the two deploys first. So a PR
   preview with other rules is played solo only. The stored field and column are still called
   `rulesVersion` / `rules_version`, so the old rows can be read.
-- A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)` (compound, worn tires, fuel load, wear by move
-  size), never from a constant. The rule diagrams in `tools/diagrams/` put car 1 on soft tires, cap 9
-  (`positionOf`); `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the first turn.
-- Worn tires (#283): below 25 / 17 / 10% tire a move costs at most 7 / 6 / 5 points on every compound (`WORN_TIRES`, `moveCap`; empty is
-  4), the points for five turns stay, and fuel slows a car only when it is empty. The bots plan with it in one place, `driveOn` in
-  `bot_plan.ts` (pace, stops, setup, pushes, Hard's `cellsToFlag`).
-- Play order (#138): re-sorted by the standings every round, leader first (`nextTurn` in `race_engine.ts`); the server
-  sends `turnOrder`.
-- Wear (#297) is the same on every track and at every race length, and no constant may be fitted to either: fuel 0.4% a cell
-  (a tank is 250 cells), tire 0.3 / 0.4 / 0.5% a cell (hard / medium / soft), times 1 + (degrees the lane turns in the
-  cell / 20)² in a bend (`bend_wear.ts`, `TrackIndex.bendFactor`). A route carries its tire wear, and of two at the same
-  price the one with less wear wins. `ResourceRules.laneWear` carries a lap's average by lane to the bots and the HUD
-  (`stintEstimate` returns `lapsInside` / `lapsOutside`). The outside lane is for passing and the slipstream only, until
-  #267. A known racing gap is a `KNOWN GAP` test (`it.fails`, listed in `docs/bot-system.md`).
-- Movement is BFS on `next[]`. Movement rules compare cells by lap position (`lapAhead` in `track_index.ts`), never by
-  `forwardIndex`, which repeats on the outer lanes' bends (#114). Laps use `forwardIndex`.
-- No sideways lane changes: a lane-change target must be `DIAGONAL_MIN_GAIN` (0.5) ahead by lap position AND in a later
-  zone than the start (except `PIT_ENTRY`); a route may still walk a sideways edge on the way (#108).
-- Price = cells walked + diagonal lane changes (a change gaining 0.5 lap position or more; a sideways one is paid by
-  its cell): one change +1, out and back +2. The search is by price (`searchRoutes` in `movement_system.ts`); see
-  `docs/movement-spec.md`.
-- A main-lane target is legal when a route over free cells reaches it within the move cap (#102); its price, cells and
-  wear are that route's. No cap on how many cars a move passes: they are obstacles the route goes round, paid by its
-  lane changes. The target lane is still at most one lane from the start lane.
-- Occupied cells are non-traversable for movement target search (except the start cell).
-- Drafting (#55, #98): a move that ENDS 1-2 cells behind another car in the same lane (`draftAhead` in `draft_system.ts`,
-  judged in `applyAction` after the move) puts the car in the tow: its next move wears less (fuel x0.8, tire x0.9), and
-  after 2 such moves in a row (`Car.draftTurns`) a lane change skips the +1 surcharge (`TargetInfo.slingshot`). It is
-  judged at the end of the move because every car has moved away by the start of the next turn (a start-of-turn rule
-  never fired in a real race). Always on; see `docs/movement-spec.md`. The HUD (#83, #93): a draft chip under the phone's
-  top bar, tows drawn on the board, blue streaks behind moves that keep the tow, yellow diamonds for slingshot targets, toasts from
-  `feel_events.ts` (`docs/strategy-and-feel.md`).
-- Squeeze (#331, "push past" on screen): next to the normal targets, `computeSqueezeTargets` offers the free cells beyond the
-  car ahead in the same lane, straight through, at one point a cell and `SQUEEZE_TIRE_PER_CAR` (7%) tire per car passed. A
-  cell a normal move reaches stays a normal move. From the `PIT_EXIT` cell it runs along lane 1 at `PIT_JOIN_PRICES`.
-- Pit lane rules:
-  - Entry only via `PIT_ENTRY` from lane 1 (inner race lane).
-  - Pit entry allowed only at distance 1 (no multi-zone jump), and it ends the move (#329): no route from the track runs
-    through the pit lane.
-  - A car on the track may skip when it has no normal move, only squeezes or the pit entry (`canSkipTurn` in
-    `race_engine.ts`, #331, #338): nobody is forced to pay tire or into a stop. Any other target refuses the skip.
-  - One box per car (#332): car N uses box N (`TrackCell.box`), entered diagonally from the driving cell before it and left
-    diagonally onto the driving cell in front of box N+1. Coming in means a stop: no driving past the own box before it.
-  - In the driving lane 1 to `PIT_SPEED` (5) cells a turn (`computePitLaneTargets`), for 0 move points and no wear, never
-    through a car: a car right ahead leaves no target, so the car skips.
-  - Each track has a pit lane of its own shape (`pit` in `tools/track_specs.ts`), and its length makes a stop take the same
-    turns from every box (`validateTrack`).
-  - A move that reaches the pit exit carries on, up to 3 cells of lane 1 at `PIT_JOIN_PRICES` (1, 3, 6), on top of the 5.
-  - Pit exit can connect to lane 1 (lane adjacency is not enforced for pit exit).
-
-## Lap Counting
-
-- `Car.lapCount` is the number of COMPLETED laps. It increments by exactly one when the car crosses the start line,
-  in ANY lane (the line spans the pit lane too, as in F1). No `START_FINISH` landing requirement.
-  - Main lanes: `forwardIndex` wraps (from higher to lower) between two non-pit cells.
-  - Pit lane: a move along the pit lane that starts before the `PIT_LINE` cell and lands on or beyond it
-    (`crossesStartLine` in `move_commit_system.ts`; a box has the `forwardIndex` of the driving cell beside it). The step from lane 1
-    onto `PIT_ENTRY`, moves from `PIT_LINE` onward and the pit exit onto lane 1 never credit, so a stop credits one lap.
-  - A pit-lane crossing can be the race-finishing one (first car to `raceLaps` wins, in order of crossing).
-- Everyone covers the same distance from the start line. The front row starts on the line (`lapCount` 0, already in
-  lap 1); cars in the rows behind the line (`forwardIndex` > 0) start at `-1`, and their first crossing (-1 to 0)
-  only begins lap 1: silent (no toast, sound or feed line). `lapCountAtSpawn` in `src/game/systems/lap_progress.ts`
-  sets it; the winner is the first car with `lapCount >= raceLaps`, so the rear row needs 1-3 cells more.
-- Display uses the lap in progress (`lapInProgress`, `hasStartedLap`, `hasFinishedRace` in `lap_progress.ts`): "Lap 1 / 5"
-  for pole, "Lap 0 / 5" plus a hint behind the line, "Finished" after the last crossing. Never show a negative lap.
-- Standings rank by `lapCount`, then further along the lap by lap position (`rankPosition` in `track_index.ts`: unrounded,
-  so two cells of one lane never tie, #114); the HUD gap is that difference in whole cells from the line, `+NL` only
-  from a full lap. Level cars keep the round's play order, in the live table, the next round and the results alike
-  (`sortCarsByProgress`, #339). Pit cells have their own `forwardIndex` scale, so ranking and gaps project them onto
-  lane 1 (`lapPos`). The bots keep `progressOf` (`forwardIndex`).
-
-## Bots
-
-- Levels (`Car.botLevel`, lobby/solo setting `botLevel`: easy | normal | hard, default normal) plus the server's
-  AFK `"autopilot"`; `decideBotAction(ctx, state, policy?)` in `src/game/race/race_engine.ts` reads the active car's
-  level when no policy is passed. Details, numbers and the personality table: `docs/bot-system.md`.
-- The engine is deterministic: no `Math.random` in `src/game` or the backend (Easy's noise is seeded by car state).
-- Every race has an integer `seed` (`RaceState.seed`), created only at the boundary (server at race start, `BOT_SEED`
-  env pins it; solo in `src/main.ts`, `?seed=N` pins it; 0 = neutral). It decides each bot's personality
-  (`personalityOf`), every car's grid slot (`gridSlots`) and the play order (`turnOrderOf`, pole sitter first).
-  `src/game/systems/bot_style.ts` is the one place for these.
-- Specs that assume car 1 on pole use seed 0 (`?seed=0` solo, `BOT_SEED=0` backend: set in `playwright.config.ts` and
-  the `backend:test` script).
-- Benchmark: `npx tsx tools/bot_bench.ts [--laps 5,8,12] [--lineup hard,normal,easy,autopilot]`; the ordering
-  Hard < Normal < Easy < Autopilot (average finishing position) is asserted by `src/game/race/bot_levels.test.ts`, and
-  `bot_personalities.test.ts` guards that no personality dominates. Run it after touching `bot_system.ts`, `bot_plan.ts`
-  or `bot_hard.ts`.
+- The rules themselves are in `docs/features.md`; read the race-rules guide before touching them. Easy to get wrong:
+  - The engine is deterministic: no `Math.random` in `src/game` or the backend. Chance comes from the race's `seed`,
+    created only at the boundary (server, `src/main.ts`).
+  - Movement is BFS on `next[]`; keep that and `next[]` connectivity unchanged unless explicitly required. Compare cells
+    by lap position (`lapAhead` in `track_index.ts`), never by `forwardIndex`, which repeats on the outer lanes' bends,
+    and never by `zoneIndex`. Laps use `forwardIndex`.
+  - A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)`, never from a constant.
+  - `Car.lapCount` is the number of COMPLETED laps, in any lane, the pit lane too. A car behind the line starts at -1;
+    never show a negative lap.
 
 ## Validation & Tests
 
@@ -240,6 +150,9 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   constructed-position test while it fired on 0 of 498 real turns (#98).
 - A new e2e test must justify that it needs a real browser (a journey across pages or sockets, real pointer input, or
   pixels); everything else goes in a unit, session, page-controller or contract test.
+- Specs that assume car 1 on pole use seed 0 (`?seed=0` solo, `BOT_SEED=0` backend: set in `playwright.config.ts` and
+  the `backend:test` script). `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the
+  first turn.
 - One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 npx playwright test e2e/track.spec.ts --workers=2`
 - The 2 screenshot tests (`track` `race-start.png`, `hud` `race-hud.png`) run only when `CI` is set: their baselines
   match the Chromium build CI installs for the locked Playwright, so they are the final pixel check on the PR.
@@ -266,42 +179,10 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 ## TypeScript style
 
-- The reference is the [Google TypeScript style guide](https://google.github.io/styleguide/tsguide.html); a local clone
-  is at `/home/pascal/code/styleguide/tsguide.html` (`git pull --ff-only` before reading). It is enforced by
-  typescript-eslint with a curated rule set in `eslint.config.js` (not a preset): `npm run lint` must stay at 0 errors,
-  and a new rule goes in only once its violations are 0. Enforced today: `interface` over object `type` aliases,
-  no `any`, no `public`, no `#private`, no `const enum`, no default export, `Number()` instead of
-  `parseInt` / `parseFloat`, `readonly` members that are never reassigned (type-aware), a `default` in every `switch`
-  (an exhaustive one ends in `x satisfies never`), the guide's naming (`_name` stays for an unused parameter or an
-  ignored destructured name; the bare `_` does not), and a top-level named function is a `function` declaration (a
-  nested one may be an arrow, and so may an arrow with a type annotation).
-- Tests (`*.test.ts`, `backend/test`, `e2e`) may use top-level arrow helpers.
-- Deviation: `export default` in the config files (`vite`, `vitest`, `playwright`, and `neon.ts`), which the tools require.
-- Every `.ts` file is type checked (#318): `npm run build` covers `src` and `tools/diagrams`, `npm run backend:build`
-  covers `backend/src`, and `npm run typecheck` (in CI) covers the rest with Node types: `tools/` and the root configs
-  (`tools/tsconfig.json`), `e2e/` (`e2e/tsconfig.json`) and `backend/test/` (its own `tsconfig.json`). Game code gets
-  no Node types, so `process` in `src` stays a build error. A new root `.ts` file is matched by `*.config.ts` or added to
-  `tools/tsconfig.json`.
-- Type-aware rules run on `src/**`, `backend/**`, `tools/**` and `e2e/**`, not on the root configs (no `tsconfig.json`
-  above them includes them).
-- Two TypeScripts in the root package (#306): the build runs 7.1 (the alias `@typescript/native`, called by path
-  because both packages ship a `tsc`); `typescript` stays 6.0 because typescript-eslint needs it next to its opt-in
-  7.1 backend (`EXPERIMENTAL_backend: 'tsgo'` in `eslint.config.js`). Dependabot skips the alias: bump 7.1 by hand.
-  VS Code uses its own TypeScript or the workspace's 6.0: for 7's diagnostics, install the "TypeScript 7" extension.
-- Single quotes (#74) and the rest of the layout are Prettier's (`.prettierrc.json`): lint-staged runs it on every
-  staged file and CI runs `npm run format:check`. The one-off reformat commit is in `.git-blame-ignore-revs`
-  (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
-- File names are snake_case (`race_engine.ts`, `race_scene.ts`, `race_engine.test.ts`), even a class's file (#75);
-  `tools/file_names.test.ts` fails on a capital letter in a tracked `.ts` name. The `.mjs` scripts in `tools/` and the
-  hyphenated e2e specs keep their names.
-- No `!` and no object-literal `as` in `src/` and `backend/src/` (#77; tests and `tools/`
-  are exempt). A lookup that cannot miss goes through `must(value, 'what')` (`src/game/must.ts`), which throws a clear
-  error: DOM parts, `map.get(id)` of an id just read, `array[i]` under `noUncheckedIndexedAccess`. Keep `what` a
-  constant in a hot loop (the route search runs for every bot decision). A JSON import is typed by `parseTrack`
-  (`src/validation/track_schema.ts`), a Phaser internal by a type guard (`isFrameLimit`), not
-  `as unknown as`.
-
-## Conventions
-
-- Use `forwardIndex` for ordering/progress, not `zoneIndex`.
-- Keep next[] connectivity and BFS unchanged unless explicitly required.
+- The [Google TypeScript style guide](https://google.github.io/styleguide/tsguide.html), enforced by `npm run lint`
+  (`eslint.config.js`), which must stay at 0 errors; layout is Prettier's (`npm run format:check`). Setup details are in
+  the typescript-setup guide.
+- Lint does not check these: an exhaustive `switch` ends in `default` with `x satisfies never`; file names are
+  snake_case (`tools/file_names.test.ts`), even a class's file.
+- No `!` and no object-literal `as` in `src/` and `backend/src/` (tests and `tools/` are exempt): a lookup that cannot
+  miss goes through `must(value, 'what')` (`src/game/must.ts`).

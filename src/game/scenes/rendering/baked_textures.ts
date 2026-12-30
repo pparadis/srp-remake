@@ -6,7 +6,7 @@ import type { CarFrame } from '../../race/race_session';
 import { carPaint } from '../../systems/spawn_system';
 import { SIGN_FONT } from '../../ui_font';
 
-// Canvas renderer on purpose (AGENTS.md): what repeats is drawn once into a canvas texture and shown as an Image, with
+// Baked on purpose (race-hud guide): what repeats is drawn once into a canvas texture and shown as an Image, with
 // plain 2D canvas calls (no WebGL-only feature). Baked at `renderScale()` times 2: the player can pinch to 3x, and a
 // texture at 1x would go soft there. Every key carries the factor, so a moved window (other density) bakes anew.
 const OVERSAMPLE = 2;

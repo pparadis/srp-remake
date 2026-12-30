@@ -268,6 +268,10 @@ begun on an empty tank or tires, and the lanes used. Line-up entries `scripted` 
 (inner lane, 9-8-8-8-7, resp. the biggest move; they work their way in from the outer lane); `--strategist` plays it
 from every grid slot against 3 bots.
 
+The ordering Hard < Normal < Easy < Autopilot (average finishing position) is asserted by
+`src/game/race/bot_levels.test.ts`, and `bot_personalities.test.ts` guards that no personality dominates. Run the benchmark
+after touching `bot_system.ts`, `bot_plan.ts` or `bot_hard.ts`.
+
 #### Before and after the worn tires (#283)
 
 48 seeds of 11 Normal bots, and 96 seeds of the four levels in every rotation. Laps 5 / 8 / 12, `main` first:

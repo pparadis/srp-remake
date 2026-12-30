@@ -5,6 +5,12 @@ description: Online play and backend guide: turn timer, lobby settings (every si
 
 # Online Sessions
 
+- Layout: `backend/src/server.ts` is config, CORS, the error handler, rate limits and the routes. The realtime parts
+  (#212) are `backend/src/realtime.ts`, one `createRealtime({ lobbyStore, raceStore, config, log })`: the socket registry
+  and `broadcast`, the turn timer, the host grace, the bot-turn loop with `announceTurn`, the reaper and the heartbeat
+  (`start()` / `stop()`; `createApp` calls `stop()` in `preClose`). A new timer or socket behaviour goes there, and its
+  test is a direct one in `backend/test/realtime.test.ts` (a `LobbyStore`, fake sockets, `mock.timers`), not a contract
+  test.
 - Turn timer: lobby setting `turnTimerSec` (0|30|60|120, default 60). On expiry the server plays the stuck
   human's turn with the `"autopilot"` bot policy (`src/game/systems/bot_system.ts`, deliberately mediocre; it is also the weakest rung of the benchmark); the
   host can force it with `POST /lobbies/:id/force-skip`. A plain skip is illegal while a normal move exists.

@@ -132,6 +132,7 @@ cell. Each track has its own shape (the `pit` part of its spec in `tools/track_s
 
 - The boxes are `BOX_01` to `BOX_11` (tag `PIT_BOX`, `box` the car's number). They are in lane 0 too, with the
   `forwardIndex` of the driving cell beside them.
+- The exit leads to lane 1; lane adjacency is not enforced for the pit exit.
 - `next` holds the diagonals: a driving cell leads to the next one and to the box one ahead of it, a box to the driving
   cell in front of the next box.
 - The driving lane is `5 k + 1` steps long, so the steps in and the steps out always take the same number of turns together. The
