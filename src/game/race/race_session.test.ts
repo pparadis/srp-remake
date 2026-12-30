@@ -224,7 +224,9 @@ describe('RaceSession: the marker of a target', () => {
     expect(inTow.get('Z06_L2_00')).toMatchObject({ shape: 'slingshot', tow: false });
     // "+1" only on the cells the slingshot opens: the last ones it reaches, not one that was in reach anyway (#345)
     const plusOne = [...inTow].filter(([, m]) => m.plusOne);
-    expect(plusOne.some(([id]) => id.includes('_L2_'))).toBe(true);
+    expect(plusOne.length).toBeGreaterThan(0);
+    // ... and not one past the car ahead in the own lane, which a push reaches too
+    expect(plusOne.every(([id]) => id.includes('_L2_'))).toBe(true);
     expect(plusOne.every(([, m]) => m.shape === 'slingshot')).toBe(true);
     expect(inTow.get('Z06_L2_00')!.plusOne).toBe(false);
     // two cars side by side leave only the way straight through

@@ -815,7 +815,10 @@ export class RaceSession {
             : low
               ? 'low'
               : 'none',
-      plusOne: info.slingshotOnly === true
+      // out and back into the own lane is no gain in reach: a push gets to those cells without the slingshot
+      plusOne:
+        info.slingshotOnly === true &&
+        cell.laneIndex !== this.cellMap.get(this.activeCar.cellId)?.laneIndex
     };
   }
 
