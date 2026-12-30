@@ -165,3 +165,19 @@ export function pitArea(track: Pick<TrackData, 'cells'>): PitArea {
   );
   return { length: n, at, line, edge, lane, bays, directions };
 }
+
+/**
+ * The part of the infield a panel can stand on, clear of the kerbs: the middle 60% of its width (the bends would cut the
+ * corners off a wider one), as high as that leaves. In track units.
+ */
+export function infieldBox(area: PitArea): { x: number; y: number; w: number; h: number } {
+  const kerb = area.line(0, area.length, (u) => area.edge(u) + KERB_WIDTH);
+  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  const xs = kerb.map((p) => p.x);
+  const [cx, cy] = [middle(xs), middle(kerb.map((p) => p.y))];
+  const half = 0.6 * (Math.max(...xs) - cx);
+  const beside = kerb.filter((p) => Math.abs(p.x - cx) <= half).map((p) => p.y);
+  const top = Math.max(...beside.filter((y) => y < cy));
+  const bottom = Math.min(...beside.filter((y) => y > cy));
+  return { x: cx - half, y: top, w: 2 * half, h: bottom - top };
+}

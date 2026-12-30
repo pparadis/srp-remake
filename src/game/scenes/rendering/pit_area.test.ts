@@ -3,7 +3,7 @@ import small from '../../../../public/tracks/oval16_3lanes.json';
 import big from '../../../../public/tracks/oval32_3lanes.json';
 import { buildTrackIndex } from '../../systems/track_index';
 import type { TrackData } from '../../types/track';
-import { BOX_BACK, LANE_1_EDGE, PIT_LANE_EDGE, pitArea } from './pit_area';
+import { BOX_BACK, infieldBox, LANE_1_EDGE, PIT_LANE_EDGE, pitArea } from './pit_area';
 
 interface Vec {
   x: number;
@@ -28,6 +28,17 @@ const TRACKS = [small, big].map((t) => t as unknown as TrackData);
 
 describe.each(TRACKS)('pitArea: $trackId', (track) => {
   const area = pitArea(track);
+
+  it('the panel in the infield stands on the grass, and has room for a title and buttons', () => {
+    const box = infieldBox(area);
+    const inBox = ({ x, y }: Vec) =>
+      x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h;
+    const edge = area.line(0, area.length, area.edge);
+    expect(edge.filter(inBox)).toEqual([]);
+    expect(track.cells.filter((c) => inBox(c.pos))).toEqual([]);
+    expect(box.w).toBeGreaterThan(400);
+    expect(box.h).toBeGreaterThan(130);
+  });
   const lane = area.lane!;
   const cells = track.cells.filter((c) => c.laneIndex === 0);
 

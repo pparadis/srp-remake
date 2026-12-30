@@ -12,6 +12,7 @@ import { roundWear, wornTireCap } from '../game/systems/resource_system';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
 import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
+import { bulbs, renderTower } from './tower';
 import { withValues } from './values';
 
 export interface HudCar {
@@ -111,6 +112,8 @@ export interface HudSnapshot {
   canSkip?: boolean;
   canSetup?: boolean;
   zoomedIn?: boolean;
+  /** The fitted track's infield is too low for the texts and buttons that stand there. */
+  smallInfield?: boolean;
   /** The board still plays earlier moves (cars gliding): the race is ahead of it and input waits. */
   carsMoving: boolean;
   /** All cars in standings order. */
@@ -158,32 +161,43 @@ const HEAD =
   '<thead><tr><th>#</th><th></th><th>Car</th><th>Lap</th><th>Gap</th><th></th></tr></thead>';
 
 const TEMPLATE = `
-<div class="hud-banner" data-testid="hud-banner"></div>
-<div class="hud-turnbar">
-  <span class="hud-timer" data-testid="hud-timer" hidden></span>
-  <button type="button" class="hud-force-skip" data-testid="hud-force-skip" hidden>Skip their turn</button>
+<section class="hud-tower" data-testid="hud-tower" aria-label="Standings">
+  <div class="tower-cap"><span class="tower-name">SRP</span>
+    <span class="visually-hidden" data-testid="hud-lap"></span><span class="tower-lap" data-testid="tower-lap"></span></div>
+  <ol data-testid="tower-list"></ol>
+</section>
+<div class="hud-infield" data-testid="hud-infield">
+  <div class="hud-banner" data-testid="hud-banner"></div>
+  <div class="hud-turnbar">
+    <span class="hud-timer" data-testid="hud-timer" hidden></span>
+    <button type="button" class="hud-force-skip" data-testid="hud-force-skip" hidden>Skip their turn</button>
+  </div>
+  <div class="hud-status" data-testid="hud-status"><span class="hud-state" data-testid="hud-state" hidden></span>
+    <div class="hud-lap-hint" data-testid="hud-lap-hint" hidden>Cross the start line to begin lap 1</div>
+    <div class="hud-draft" data-testid="hud-draft" hidden><span class="hud-draft-long" data-testid="hud-draft-long"></span><span class="hud-draft-short" data-testid="hud-draft-short"></span></div>
+    <div class="hud-advice" data-testid="hud-advice" hidden></div>
+    <div class="hud-warning" data-testid="hud-warning" hidden></div></div>
+  <div class="hud-actions">
+    <button type="button" data-testid="hud-setup" hidden>Setup</button>
+    <button type="button" data-testid="hud-skip" disabled>Skip turn</button>
+    <button type="button" data-testid="hud-fit" hidden>Fit</button>
+  </div>
 </div>
 <div class="hud-left">
   <section class="hud-card" data-testid="hud-card">
     <div class="hud-card-head">
       <span class="hud-chip" data-testid="hud-chip"></span>
-      <span class="hud-name" data-testid="hud-name"></span>    </div>
-    <div class="hud-lap" data-testid="hud-lap"></div>
-    <div class="hud-lap-hint" data-testid="hud-lap-hint" hidden>Cross the start line to begin lap 1</div>
+      <span class="hud-name" data-testid="hud-name"></span></div>
     <div class="hud-pos" data-testid="hud-position"></div>
-    <div class="hud-meter"><span data-testid="hud-tire"></span><span class="hud-compound" data-testid="hud-compound"></span><span class="hud-wing" data-testid="hud-wing"></span>
+    <div class="hud-meter is-tire"><span data-testid="hud-tire"></span><span class="hud-compound" data-testid="hud-compound"></span><span class="hud-wing" data-testid="hud-wing"></span>
       <div class="hud-bar"><i data-testid="hud-tire-bar"></i>${WORN_TIRES.map(
         ({ below }) => `<span class="hud-notch" style="left: ${below}%"></span>`
       ).join('')}</div></div>
-    <div class="hud-meter"><span data-testid="hud-fuel"></span>
+    <div class="hud-meter is-fuel"><span data-testid="hud-fuel"></span>
       <div class="hud-bar"><i data-testid="hud-fuel-bar"></i></div></div>
     <div class="hud-stint" data-testid="hud-stint"></div>
     <div class="hud-pace" data-testid="hud-pace" hidden></div>
-    <div class="hud-status"><span class="hud-state" data-testid="hud-state" hidden></span>
-    <div class="hud-draft" data-testid="hud-draft" hidden><span class="hud-draft-long" data-testid="hud-draft-long"></span><span class="hud-draft-short" data-testid="hud-draft-short"></span></div>
-    <div class="hud-advice" data-testid="hud-advice" hidden></div>
-    <div class="hud-warning" data-testid="hud-warning" hidden></div></div>
-    <div class="hud-meter"><span>Moves</span><span data-testid="hud-budget"></span>
+    <div class="hud-meter is-moves"><span>Moves</span><span data-testid="hud-budget"></span>
       <div class="hud-pips" data-testid="hud-pips"></div></div>
   </section>
   <details class="hud-menu" data-testid="hud-menu">
@@ -198,11 +212,7 @@ const TEMPLATE = `
     </div>
   </details>
 </div>
-<div class="hud-actions">
-  <button type="button" data-testid="hud-setup" hidden>Setup</button>
-  <button type="button" data-testid="hud-skip" disabled>Skip turn</button>
-  <button type="button" data-testid="hud-fit" hidden>Fit</button>
-</div>
+<div class="hud-replay-room"></div>
 <button type="button" class="hud-drawer-toggle" data-testid="hud-drawer-toggle" aria-expanded="false">Standings<span class="hud-drawer-dot" data-testid="hud-drawer-dot" aria-label="Unread chat" hidden></span></button>
 <div class="hud-right">
   <table class="hud-standings" data-testid="hud-standings">${HEAD}<tbody></tbody></table>
@@ -235,7 +245,8 @@ export function mountHud(root: HTMLElement) {
   root.innerHTML = TEMPLATE;
   // The feed is the record of what the others did: open by default, except on a phone, where the drawer holds it (#92).
   if (!isCompactHud()) (q(root, 'hud-feed') as HTMLDetailsElement).open = true;
-  // Compact layout (a phone in landscape): standings and the race feed sit in a drawer that this button opens.
+  // The full table of names, laps and gaps, one tap away. Compact layout (a phone in landscape): the race feed and the
+  // chat are in that drawer too.
   const toggle = q(root, 'hud-drawer-toggle');
   toggle.addEventListener('click', () => {
     const open = root.classList.toggle('is-drawer-open');
@@ -277,11 +288,13 @@ export function mountHud(root: HTMLElement) {
     menu.open = false;
     q(root, 'hud-menu-toggle').focus();
   });
-  // Follow a car (#135): a click on its standings row (the rows are rebuilt on every render), All cars to stop.
-  q(root, 'hud-standings').addEventListener('click', (event) => {
-    const row = (event.target as Element).closest<HTMLElement>('tr[data-car-id]');
-    if (row) send({ type: 'follow-car', carId: Number(row.dataset.carId) });
-  });
+  // Follow a car (#135): a click on its plate or its standings row (rebuilt on every render), All cars to stop.
+  for (const id of ['tower-list', 'hud-standings']) {
+    q(root, id).addEventListener('click', (event) => {
+      const row = (event.target as Element).closest<HTMLElement>('[data-car-id]');
+      if (row) send({ type: 'follow-car', carId: Number(row.dataset.carId) });
+    });
+  }
   q(root, 'hud-follow-clear').addEventListener('click', () =>
     send({ type: 'follow-car', carId: null })
   );
@@ -442,11 +455,13 @@ function placeMoveCard(root: HTMLElement, card: HTMLElement, move: HudHover, mov
   // the padding of #hud is the safe area (the notch, the home bar)
   const style = getComputedStyle(root);
   const inset = (side: string) => 8 + Number(style.getPropertyValue(side).replace('px', ''));
+  const compact = isCompactHud();
+  const myCar = boxOf(q(root, 'hud-card')); // the phone's top bar, the wall under a desktop's track
   const area = {
-    left: inset('padding-left'),
-    top: Math.max(inset('padding-top'), isCompactHud() ? boxOf(q(root, 'hud-card')).bottom + 8 : 0),
+    left: Math.max(inset('padding-left'), boxOf(q(root, 'hud-tower')).right + 8),
+    top: Math.max(inset('padding-top'), compact ? myCar.bottom + 8 : 0),
     right: hud.width - inset('padding-right'),
-    bottom: hud.height - inset('padding-bottom')
+    bottom: Math.min(hud.height - inset('padding-bottom'), compact ? Infinity : myCar.top - 8)
   };
   card.style.maxWidth = `${Math.max(0, area.right - area.left)}px`;
   const around = (p: ScreenPos, r: number, below = r): Box => ({
@@ -460,7 +475,7 @@ function placeMoveCard(root: HTMLElement, card: HTMLElement, move: HudHover, mov
   const spot = placeCard({ width: card.offsetWidth, height: card.offsetHeight }, area, at, [
     { box: around(at, 18, 30), weight: 100 }, // the cell itself, and the finger on it
     ...movesAt.map((p) => ({ box: around({ x: p.x - hud.left, y: p.y - hud.top }, 9), weight: 1 })),
-    ...parts('.hud-actions button, .hud-left > *, .hud-right > *', 3),
+    ...parts('.hud-infield button, .hud-right > *', 3),
     ...parts('.hud-status > *, .hud-banner', 0.5)
   ]);
   card.style.left = `${spot.x}px`;
@@ -595,21 +610,69 @@ function fillStandings(tbody: Element, cars: HudCar[], s: HudSnapshot, rowId: st
   );
 }
 
+/** The lap on top of the tower: my car's, or the leader's with no car of my own. */
+function renderLap(root: Element, car: HudCar | undefined, raceLaps: number) {
+  if (!car) return;
+  const text = lapText(car, raceLaps);
+  if (q(root, 'hud-lap').textContent === text) return;
+  q(root, 'hud-lap').textContent = text;
+  const sign = q(root, 'tower-lap');
+  sign.replaceChildren(bulbs(`${car.lap}/${raceLaps}`));
+  sign.classList.toggle('is-finished', car.finished);
+}
+
+/** A plate in words: what its row of the table shows, and what its marks mean. */
+function carLabel(car: HudCar, place: number, s: HudSnapshot): string {
+  return [
+    `P${place + 1}: ${car.name}${car.style ? ` · ${car.style}` : ''}`,
+    car.carId === s.myCarId ? 'your car' : null,
+    lapText(car, s.raceLaps),
+    place > 0 ? `gap ${gapLabel(car, s.cars[place - 1], s.spineLen)}` : null,
+    car.state === 'DNF' ? 'out of the race' : car.state === 'PITTING' ? 'in the pits' : null,
+    s.finished
+      ? null
+      : car.carId === s.activeCarId
+        ? 'playing now'
+        : s.toPlay.includes(car.carId)
+          ? null
+          : 'has played this round'
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 export function renderHud(root: HTMLElement, s: HudSnapshot) {
   const me = s.cars.find((c) => c.carId === s.myCarId);
+  // zoomed in, or an infield too low for the texts and buttons: they float over the board
+  const floating = Boolean(s.zoomedIn || s.smallInfield);
+  root.classList.toggle('is-floating', floating);
+  root.classList.toggle('is-picking', Boolean(s.selection));
   const banner = q(root, 'hud-banner');
-  banner.textContent = bannerText(s);
+  // "Your turn - drag your car": what is going on in large letters, then the rest under it (style.css hides the dash)
+  const [, title = '', dash = '', rest = ''] = /^(.*?)( - )(.*)$/.exec(bannerText(s)) ?? [
+    '',
+    bannerText(s)
+  ];
+  banner.replaceChildren(
+    ...[title, dash, rest].filter(Boolean).map((part, i) => {
+      const el = document.createElement(['b', 'i', 'span'][i] ?? 'span');
+      el.textContent = part;
+      return el;
+    })
+  );
   banner.className = `hud-banner${s.finished ? ' is-finished' : s.canControl ? (s.boxedIn || s.pitOrSkip || s.pitLaneBlocked ? ' is-mine is-boxed' : ' is-mine') : ''}`;
 
   (q(root, 'hud-skip') as HTMLButtonElement).disabled = !s.canSkip;
   q(root, 'hud-setup').hidden = !s.canSetup;
   q(root, 'hud-fit').hidden = !s.zoomedIn;
 
+  renderLap(root, me ?? s.cars[0], s.raceLaps);
+  renderTower(q(root, 'tower-list'), s, (car, place) => carLabel(car, place, s));
   q(root, 'hud-card').hidden = !me;
+  q(root, 'hud-status').hidden = !me;
   if (me) {
     q(root, 'hud-chip').style.background = me.color;
     q(root, 'hud-name').textContent = me.name;
-    q(root, 'hud-lap').textContent = lapText(me, s.raceLaps);
     q(root, 'hud-lap-hint').hidden = me.lap > 0 || me.finished;
     q(root, 'hud-position').textContent = `P${s.cars.indexOf(me) + 1} / ${s.cars.length}`;
     setMeter(q(root, 'hud-tire'), q(root, 'hud-tire-bar'), 'tire', me.tire);
@@ -697,7 +760,9 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
   if (s.selection) {
     renderTooltip(q(card, 'hud-select-info'), s.selection);
     q(card, 'hud-select-confirm').textContent = s.selection.isPit ? 'Pit here' : 'Move here';
-    placeMoveCard(root, card, s.selection, s.movesAt ?? []);
+    // in the infield (style.css), clear of every move; else beside its cell
+    if (floating) placeMoveCard(root, card, s.selection, s.movesAt ?? []);
+    else card.removeAttribute('style');
   }
   const dbg = q(root, 'hud-debug');
   dbg.hidden = s.debugText === null;

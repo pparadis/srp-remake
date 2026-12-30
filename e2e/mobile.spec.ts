@@ -25,7 +25,7 @@ const trackBox = (page: Page) =>
     return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
   });
 
-test('phone in landscape: the HUD is a top bar, the track gets the width, standings sit in a drawer', async ({
+test('phone in landscape: the HUD is a top bar and the tower, the track gets the rest, the full standings sit in a drawer', async ({
   page
 }) => {
   const errors = collectErrors(page);
@@ -34,7 +34,7 @@ test('phone in landscape: the HUD is a top bar, the track gets the width, standi
   const track = await trackBox(page);
   expect(track.r - track.l, JSON.stringify(track)).toBeGreaterThan(viewport.width * 0.75);
 
-  for (const id of ['hud-card', 'hud-banner', 'hud-drawer-toggle']) {
+  for (const id of ['hud-card', 'hud-tower', 'hud-drawer-toggle']) {
     const box = (await tid(page, id).boundingBox())!;
     const apart =
       box.x + box.width <= track.l ||
@@ -47,6 +47,14 @@ test('phone in landscape: the HUD is a top bar, the track gets the width, standi
 
   // The version is not part of the race screen: it sat over the bottom kerb of the board.
   await expect(tid(page, 'version')).toBeHidden();
+
+  // a plate each, and a tap on one follows that car
+  await expect(tid(page, 'tower-car')).toHaveCount(4);
+  const plate = page.locator('[data-testid="tower-car"][data-car-id="3"]');
+  await plate.tap();
+  await expect(plate).toHaveAttribute('aria-pressed', 'true');
+  await plate.tap();
+  await expect(plate).toHaveAttribute('aria-pressed', 'false');
 
   await expect(tid(page, 'hud-standings')).toBeHidden();
   await tid(page, 'hud-drawer-toggle').tap();
@@ -236,7 +244,7 @@ test('phone: pinch zooms the board, one finger on the empty board pans it, a dou
   // a track cell as a ruler: where it is on screen now
   const cellAt = (id: string) =>
     page.evaluate((cellId) => window.__srp!.cellScreenPos(cellId)!, id);
-  // somewhere on the board where no car stands, so a press there belongs to the board
+  // somewhere on the board where no car stands and no button lies, so a press there belongs to the board
   const emptySpot = () =>
     page.evaluate(
       ({ w, h }) => {
@@ -244,7 +252,8 @@ test('phone: pinch zooms the board, one finger on the empty board pans it, a dou
         const tokens = srp.state().cars.map((c) => srp.tokenScreenPos(c.carId)!);
         for (let y = h * 0.45; y < h * 0.85; y += 12) {
           for (let x = w * 0.3; x < w * 0.7; x += 12) {
-            if (tokens.every((t) => Math.hypot(t.x - x, t.y - y) > 60)) return { x, y };
+            const free = document.elementFromPoint(x, y) instanceof HTMLCanvasElement;
+            if (free && tokens.every((t) => Math.hypot(t.x - x, t.y - y) > 60)) return { x, y };
           }
         }
         return { x: w / 2, y: h / 2 };
@@ -382,7 +391,6 @@ test('phone: the top bar keeps its longest numbers on one line, none over anothe
     const bar = await page.evaluate(() => {
       const el = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
       const longest = {
-        'hud-lap': 'Lap 10 / 12',
         'hud-position': 'P11 / 11',
         'hud-tire': 'Tire 100%',
         'hud-compound': 'HARD',
@@ -392,7 +400,7 @@ test('phone: the top bar keeps its longest numbers on one line, none over anothe
       for (const [id, text] of Object.entries(longest)) el(id).textContent = text;
       const box = (id: string) => el(id).getBoundingClientRect();
       const shown = [
-        ...['hud-chip', 'hud-name', 'hud-lap', 'hud-position', 'hud-tire', 'hud-compound'],
+        ...['hud-chip', 'hud-name', 'hud-position', 'hud-tire', 'hud-compound'],
         ...['hud-tire-bar', 'hud-fuel', 'hud-fuel-bar', 'hud-budget'],
         ...['hud-menu-toggle', 'hud-drawer-toggle']
       ].filter((id) => box(id).width > 0);
@@ -408,7 +416,7 @@ test('phone: the top bar keeps its longest numbers on one line, none over anothe
   }
 });
 
-test('phone: the card of a picked move stays clear of the top bar, in the screen, with an edge', async ({
+test('phone: the card of a picked move stays clear of the top bar, in the screen, with an edge once it lies on the track', async ({
   page
 }) => {
   await quickRace(page, { bots: 2, laps: 3 });
@@ -440,8 +448,12 @@ test('phone: the card of a picked move stays clear of the top bar, in the screen
     expect(card.x, label).toBeGreaterThanOrEqual(0);
     expect(card.x + card.width, label).toBeLessThanOrEqual(640);
     expect(card.y + card.height, label).toBeLessThanOrEqual(320);
-    await expect(tid(page, 'hud-select')).not.toHaveCSS('box-shadow', 'none');
   }
+  // zoomed in, the infield is not where it was: a panel again, beside the cell
+  await page.mouse.move(320, 160);
+  await page.mouse.wheel(0, -500);
+  await expect(tid(page, 'hud-fit')).toBeVisible();
+  await expect(tid(page, 'hud-select')).not.toHaveCSS('box-shadow', 'none');
 });
 
 // The owner's phone, a browser's bars and the notches taken off: the card of a dragged car ran off the bottom.
@@ -514,9 +526,6 @@ for (const size of [
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 21 } });
     await quickRace(page, { bots: 2, laps: 3 });
     const skip = tid(page, 'hud-skip');
-    const box = (await skip.boundingBox())!;
-    expect(size.height - box.y - box.height, 'the home bar is simulated').toBeGreaterThan(21);
-
     // every cell takes its own taps: the canvas is what lies there, not a button (Setup shows on this first turn)
     await expect(tid(page, 'hud-setup')).toBeVisible();
     const covered = () =>
@@ -531,7 +540,10 @@ for (const size of [
       });
     expect(await covered()).toEqual([]);
     const track = await trackBox(page);
-    expect(track.b, JSON.stringify({ track, box })).toBeLessThan(box.y);
+    const lastPlate = (await tid(page, 'tower-car').last().boundingBox())!;
+    for (const bottom of [track.b, lastPlate.y + lastPlate.height]) {
+      expect(bottom, 'clear of the home bar').toBeLessThan(size.height - 21);
+    }
 
     // car 1 in the pit lane right behind another car: nothing to play, so Skip turn is the move
     const snap = await page.evaluate(() => window.__srp!.state());
@@ -553,32 +565,43 @@ for (const size of [
     await expect
       .poll(() => page.evaluate(() => window.__srp!.state().activeCarId), { timeout: 10_000 })
       .not.toBe(1);
-    // the turn of a player with a name as long as they come (24 letters) is announced beside the buttons, Fit included
-    const edges = await page.evaluate(() => {
-      const part = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-      part('hud-fit').hidden = false;
-      part('hud-banner').textContent = `Waiting for ${'W'.repeat(24)}`;
-      return {
-        banner: part('hud-banner').getBoundingClientRect().right,
-        buttons: part('hud-skip').parentElement!.getBoundingClientRect().left
-      };
+    // In the infield, the turn of a player with a name as long as they come (24 letters) and the longest message stand
+    // above the buttons, on no cell of a lane (a notch makes the track, and its infield, smaller).
+    const overCells = () =>
+      page.evaluate(async () => {
+        const data = await (await fetch('/tracks/oval16_3lanes.json')).json();
+        const box = (id: string) =>
+          document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+        const [banner, skip] = [box('hud-banner'), box('hud-skip')];
+        const on = (r: DOMRect, p: { x: number; y: number }) =>
+          p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom;
+        return {
+          above: banner.bottom <= skip.top,
+          cells: (data.cells as { id: string }[])
+            .map((c) => c.id)
+            .filter((id) => {
+              const p = window.__srp!.cellScreenPos(id)!;
+              return on(banner, p) || on(skip, p);
+            })
+        };
+      });
+    await page.evaluate(() => {
+      const title = document.createElement('b');
+      title.textContent = `Waiting for ${'W'.repeat(24)}`;
+      document.querySelector('[data-testid="hud-banner"]')!.replaceChildren(title);
     });
-    expect(edges.banner).toBeLessThan(edges.buttons);
-    // and a message too long for its place, beside all three buttons (a notch takes more of its side)
+    expect(await overCells()).toEqual({ above: true, cells: [] });
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {
       insets: { bottom: 21, left: 47, right: 47 }
     });
-    const boxed = await page.evaluate(() => {
+    await page.evaluate(() => {
       const part = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
       part('hud-setup').hidden = false;
-      part('hud-banner').classList.add('is-boxed');
-      part('hud-banner').textContent = 'Pit exit blocked - push out (-7% tire per car) or skip';
-      return {
-        banner: part('hud-banner').getBoundingClientRect().right,
-        buttons: part('hud-skip').parentElement!.getBoundingClientRect().left
-      };
+      part('hud-banner').className = 'hud-banner is-mine is-boxed';
+      part('hud-banner').innerHTML =
+        '<b>Pit exit blocked</b><i> - </i><span>push out (-7% tire per car) or skip</span>';
     });
-    expect(boxed.banner).toBeLessThan(boxed.buttons);
+    await expect.poll(overCells).toEqual({ above: true, cells: [] });
     expect(errors).toEqual([]);
   });
 }

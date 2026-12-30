@@ -82,6 +82,7 @@ body {
   --ink-soft: var(--slate);
 }
 
+.hud-tower,
 .hud-card,
 .hud-standings,
 .hud-follow,
@@ -188,6 +189,16 @@ body[data-screen='season'] #screen-season {
 /* `!important`: a class or an id that sets `display` would otherwise beat the attribute */
 [hidden] {
   display: none !important;
+}
+
+/* for a screen reader only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---- Buttons and fields: one look on every screen. `.primary` is the red one, at most one on a screen. ---- */
@@ -533,6 +544,9 @@ body[data-screen='race'] #statusLine {
   font-size: 15px;
   line-height: 1.2;
   z-index: 5;
+  /* the tower at the left (its paint runs on under a notch), and the wall it stands on */
+  --tower-w: calc(150px + env(safe-area-inset-left));
+  --wall-h: 112px;
 }
 
 /* the buttons over the board are smaller than a page's; on a phone their touch area is not (below) */
@@ -543,52 +557,415 @@ body[data-screen='race'] #statusLine {
   font-size: 15px;
 }
 
-#hud .hud-banner {
+/* ---- The number tower (src/ui/tower.ts, #348): one plate per car, the leader on top ---- */
+#hud .hud-tower {
   position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 16px;
-  border-radius: var(--corner);
+  top: 0;
+  bottom: var(--wall-h);
+  left: 0;
+  box-sizing: border-box;
+  width: var(--tower-w);
+  /* room at the foot for the Standings button */
+  padding: calc(10px + env(safe-area-inset-top)) 0 52px env(safe-area-inset-left);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   background: var(--navy);
-  color: #fff;
-  font-size: 18px;
+  --hud-dock: left;
+  --bulb-w: 34px;
+}
+
+.tower-cap {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.tower-name {
+  font: 400 30px/1 var(--font-sign);
+}
+
+.tower-lap {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
   font-weight: 650;
-  white-space: nowrap;
 }
 
-/* your turn: the sky blue that marks your car */
-#hud .hud-banner.is-mine {
-  background: var(--sky);
+.tower-lap .bulbs {
+  height: 34px;
+  max-width: 124px;
+}
+
+.tower-lap::after {
+  content: 'Lap';
+}
+
+.tower-lap.is-finished::after {
+  content: 'Finished';
+}
+
+.bulbs path {
+  fill: none;
+  stroke: var(--amber);
+  stroke-linecap: round;
+}
+
+.bulbs .bulbs-lit {
+  stroke-width: 0.95;
+}
+
+.bulbs .bulbs-off {
+  stroke: var(--navy-groove);
+  stroke-width: 0.35;
+}
+
+.hud-tower ol {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* All rows are as high as each other, with no gap: a swap moves a plate by whole rows. */
+.hud-tower li {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 46px;
+}
+
+/* the number of the row stands still, over the plates that pass */
+.hud-tower li > .bulbs {
+  position: absolute;
+  z-index: 2;
+  top: 24%;
+  left: 10px;
+  height: 52%;
+  width: var(--bulb-w);
+  pointer-events: none;
+}
+
+/* a car that has played this round: its bulbs are turned down (#138) */
+.hud-tower li.is-played .bulbs-lit {
+  stroke: var(--fog);
+  opacity: 0.75;
+}
+
+#hud .tower-car {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  padding: 3px 14px 3px calc(var(--bulb-w) + 20px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+#hud .tower-car:hover {
+  background: var(--navy-raised);
+}
+
+.tower-car .car-plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* yours: raised, in the sky blue that marks your car */
+#hud .tower-car.is-me {
+  background: var(--navy-raised);
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+
+/* on turn: a pointer at its plate */
+.tower-car.is-active::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-left-width: 0;
+  border-right: 8px solid var(--amber);
+}
+
+.tower-car.is-followed .car-plate {
+  outline: 3px solid var(--wall);
+}
+
+#hud .tower-car:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: -3px;
+}
+
+/* out of the race: its paint is gone */
+.tower-car.is-out .car-plate {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.tower-mark {
+  position: absolute;
+  right: 14px;
+  top: 3px;
+  bottom: 3px;
+  width: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 0 4px 4px 0;
   color: var(--navy);
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
 }
 
-#hud .hud-banner.is-boxed,
-#hud .hud-banner.is-finished {
+.tower-mark.is-pit {
+  background: var(--lane-pit);
+}
+
+.tower-mark.is-out {
+  background: var(--coral);
+}
+
+.tower-mark.is-flag {
+  background: repeating-conic-gradient(var(--navy) 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+}
+
+/* ---- In the infield: what is going on, what your car is up to, and the buttons ----
+   RaceScene says where that is (`placeInfieldPanel`), for the whole track. `is-floating`: zoomed in, or an infield too
+   low for them (a tablet held upright); they stand at the bottom. */
+#hud .hud-infield {
+  position: absolute;
+  left: var(--infield-x, 30%);
+  top: var(--infield-y, 40%);
+  width: var(--infield-w, 40%);
+  height: var(--infield-h, 20%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #fff;
+  text-align: center;
+}
+
+#hud.is-picking .hud-infield > :not(.hud-turnbar) {
+  visibility: hidden;
+}
+
+#hud.is-picking:not(.is-floating) .hud-turnbar {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+#hud .hud-banner {
+  max-width: 100%;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.hud-banner b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+/* the dash between the two: for who reads the line, not who sees it */
+.hud-banner i {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  white-space: pre;
+}
+
+#hud .hud-banner.is-mine b {
+  font-size: 34px;
+  font-weight: 850;
+}
+
+/* a timed turn has one line more: the title gives one back */
+.hud-infield:has(.hud-timer:not([hidden])) .hud-banner.is-mine:not(.is-boxed) b {
+  display: inline;
+  margin-right: 8px;
+}
+
+#hud .hud-banner:is(.is-boxed, .is-finished) b {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto 3px;
+  padding: 0 12px;
+  border-radius: var(--corner);
   background: var(--amber);
   color: var(--navy);
 }
 
-#hud .hud-left,
+#hud.is-floating .hud-infield {
+  left: calc(var(--tower-w) + 8px);
+  right: calc(8px + env(safe-area-inset-right));
+  top: auto;
+  bottom: calc(var(--wall-h) + 8px);
+  width: auto;
+  height: auto;
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+/* over the track, not the grass */
+#hud.is-floating .hud-banner {
+  min-width: 0;
+  padding: 4px 10px;
+  border-radius: var(--corner);
+  background: var(--navy);
+}
+
+#hud.is-floating .hud-banner b {
+  font-size: 18px;
+}
+
+/* The wall under the track: your car, and the menu at its end. */
+#hud .hud-left {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: var(--wall-h);
+  padding: 0 calc(14px + env(safe-area-inset-right)) env(safe-area-inset-bottom)
+    calc(20px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-top: 8px solid var(--red);
+  background: var(--wall);
+  --hud-dock: bottom;
+}
+
 #hud .hud-right {
   position: absolute;
   top: 10px;
+  right: calc(10px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 210px;
-}
-
-#hud .hud-left {
-  left: 10px;
-  --hud-dock: left;
-}
-
-#hud .hud-right {
-  right: 10px;
   width: 250px;
+  max-height: calc(100% - var(--wall-h) - 20px);
+  overflow-y: auto;
   --hud-dock: right;
+}
+
+.hud-right > * {
+  flex: none;
+}
+
+/* the full table: behind the Standings button */
+#hud:not(.is-drawer-open) .hud-right > .hud-standings {
+  display: none;
+}
+
+#hud .hud-drawer-toggle {
+  position: absolute;
+  left: calc(10px + env(safe-area-inset-left));
+  bottom: calc(var(--wall-h) + 10px);
+  width: 130px;
+  border-color: transparent;
+  pointer-events: auto;
+}
+
+@media (min-height: 501px) {
+  /* navy on white, so the paints of the levels are the dark ones, or lie under the text */
+  #hud .hud-left > .hud-card {
+    --ink: var(--navy);
+    --ink-soft: var(--slate);
+    --groove: var(--fog);
+
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    display: grid;
+    grid-template:
+      'pos tire fuel moves' auto 'head stint stint pace' auto / minmax(110px, auto)
+      1fr 1fr 1fr;
+    gap: 6px 28px;
+    align-items: start;
+    background: none;
+  }
+
+  .hud-left {
+    & .hud-card-head {
+      grid-area: head;
+    }
+
+    & .hud-pos {
+      grid-area: pos;
+      margin: 4px 0 0;
+      font-size: 28px;
+      white-space: nowrap;
+    }
+
+    & .hud-meter {
+      margin: 0;
+    }
+
+    & .hud-meter.is-tire {
+      grid-area: tire;
+    }
+
+    & .hud-meter.is-fuel {
+      grid-area: fuel;
+    }
+
+    & .hud-meter.is-moves {
+      grid-area: moves;
+    }
+
+    & .hud-stint {
+      grid-area: stint;
+      margin: 0;
+    }
+
+    & .hud-pace {
+      grid-area: pace;
+      margin: 0;
+    }
+
+    & span.hud-warn,
+    & .hud-pace.is-heavy {
+      color: var(--navy);
+      text-decoration: underline 3px var(--amber);
+      text-underline-offset: 3px;
+    }
+
+    & span.hud-crit {
+      color: var(--red-text);
+    }
+
+    & .hud-bar i.hud-crit {
+      background: var(--red);
+    }
+
+    & .hud-pips i:not(.is-current) {
+      background: var(--fog);
+      color: var(--navy);
+    }
+
+    & .hud-pips i.is-current {
+      border-color: var(--red);
+      background: #fff;
+      color: var(--navy);
+    }
+  }
 }
 
 #hud .hud-card,
@@ -656,16 +1033,14 @@ body[data-screen='race'] #statusLine {
   font-family: var(--font-sign);
 }
 
-.hud-lap {
-  margin-top: 4px;
-  font-size: 28px;
-  font-weight: 850;
-  line-height: 1.1;
-}
-
-.hud-lap-hint {
-  font-size: 14px;
-  color: var(--amber);
+.hud-lap-hint,
+.hud-draft,
+.hud-warning {
+  padding: 1px 8px;
+  border-radius: 3px;
+  background: var(--sky);
+  color: var(--navy);
+  font-weight: 750;
 }
 
 .hud-pos {
@@ -793,24 +1168,26 @@ span.hud-crit::before {
   color: #fff;
 }
 
-/* What the car is up to: lines of the car card; on a phone, chips under the top bar (below). */
+/* What the car is up to: chips in the infield. */
 .hud-status {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.2;
+}
+
+.hud-status:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 .hud-state {
-  display: inline-block;
-  margin-top: 4px;
   background: var(--amber);
-}
-
-.hud-draft {
-  color: var(--sky);
+  font-size: 15px;
 }
 
 .hud-draft.is-ready {
-  color: var(--amber);
-  font-weight: 750;
+  background: var(--amber);
 }
 
 .hud-draft-short {
@@ -847,7 +1224,7 @@ span.hud-crit::before {
 }
 
 /* The compact top bar is one line: the wing shows in the budget there, not as a chip, and the draft is a short chip
-   under the bar ("DRAFT 1/2", gold "SLINGSHOT") instead of the card's line. */
+   ("DRAFT 1/2", gold "SLINGSHOT") instead of the line. */
 @media (max-height: 500px) {
   .hud-wing,
   .hud-draft-long {
@@ -856,22 +1233,6 @@ span.hud-crit::before {
 
   .hud-draft-short {
     display: inline;
-  }
-
-  .hud-draft:not([hidden]) {
-    font-size: 13px;
-    font-weight: 750;
-    line-height: 1.1;
-    padding: 0 5px;
-    border-radius: 3px;
-    background: var(--sky);
-    color: var(--navy);
-    white-space: nowrap;
-  }
-
-  .hud-draft.is-ready {
-    background: var(--amber);
-    color: var(--navy);
   }
 }
 
@@ -1227,6 +1588,40 @@ span.hud-crit::before {
   z-index: 6;
 }
 
+/* in the infield, on the grass; beside the cell as a panel when the board is zoomed in (hud.ts) */
+#hud:not(.is-floating) .hud-select {
+  left: calc(var(--infield-x, 30%) + var(--infield-w, 40%) / 2);
+  top: calc(var(--infield-y, 40%) + var(--infield-h, 20%) / 2);
+  transform: translate(-50%, -50%);
+  align-items: center;
+  max-width: calc(var(--infield-w, 40%) * 1.3);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+  pointer-events: none;
+
+  & .hud-select-actions {
+    pointer-events: auto;
+  }
+
+  & .hud-select-info,
+  & .hud-ok,
+  & .hud-tooltip-rate {
+    color: #fff;
+  }
+
+  & .hud-tooltip-draft,
+  & .hud-warn,
+  & .hud-crit {
+    width: fit-content;
+    margin: 2px auto 0;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: var(--navy);
+  }
+}
+
 .hud-select-actions {
   display: flex;
   gap: 8px;
@@ -1240,8 +1635,8 @@ span.hud-crit::before {
 
 .hud-debug {
   position: absolute;
-  left: 10px;
-  bottom: 60px;
+  left: calc(var(--tower-w) + 10px);
+  bottom: calc(var(--wall-h) + 30px);
   margin: 0;
   padding: 6px 8px;
   border-radius: var(--corner);
@@ -1254,17 +1649,25 @@ span.hud-crit::before {
 }
 
 @media (max-width: 1100px) {
-  #hud .hud-left,
-  #hud .hud-right {
-    width: 170px;
+  #hud {
+    --tower-w: calc(130px + env(safe-area-inset-left));
+    --wall-h: 128px;
+  }
+
+  #hud .hud-drawer-toggle {
+    width: 110px;
   }
 
   #hud .hud-right {
     width: 215px;
   }
 
-  .hud-lap {
-    font-size: 23px;
+  #hud .hud-left {
+    gap: 14px;
+  }
+
+  #hud .hud-left > .hud-card {
+    column-gap: 18px;
   }
 
   .hud-standings td {
@@ -1274,14 +1677,14 @@ span.hud-crit::before {
 }
 
 #hud .hud-turnbar {
-  position: absolute;
-  top: 52px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
+}
+
+#hud .hud-turnbar:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 #hud .hud-timer {
@@ -1301,15 +1704,10 @@ span.hud-crit::before {
   pointer-events: auto;
 }
 
-/* Setup, Skip turn and Fit, in the middle under the track */
+/* Setup, Skip turn and Fit */
 #hud .hud-actions {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%);
   display: flex;
   gap: 10px;
-  --hud-dock: bottom;
 }
 
 #hud .hud-actions button {
@@ -1318,20 +1716,29 @@ span.hud-crit::before {
 
 /* the results and the replay bar have the buttons that count there; a lap toast would lie on the results */
 body:has(#results:not([hidden])) .hud-toast:not(.is-info),
-body:has(#results:not([hidden])) .hud-actions,
+body:has(#results:not([hidden])) .hud-infield,
 body:has(#replayBar:not([hidden])) .hud-actions {
   visibility: hidden;
 }
 
-/* hidden, they still keep the track clear of the replay bar (`hudGutters`), which is taller than they are */
-body:has(#replayBar:not([hidden])) #hud .hud-actions {
-  height: 62px;
+/* keeps the track clear of the replay bar (`hudGutters`) */
+.hud-replay-room {
+  position: absolute;
+  bottom: var(--wall-h);
+  width: 1px;
+  height: calc(68px + env(safe-area-inset-bottom));
+  visibility: hidden;
+  --hud-dock: bottom;
 }
 
-/* the menu: sound and the tools for a problem report, under the car card or in the phone's top bar */
+body:not(:has(#replayBar:not([hidden]))) .hud-replay-room {
+  display: none;
+}
+
+/* the menu: sound and the tools for a problem report, at the end of the wall or of the phone's top bar */
 #hud .hud-menu {
   position: relative;
-  align-self: flex-start;
+  flex: none;
   pointer-events: auto;
   z-index: 7;
 }
@@ -1363,8 +1770,8 @@ body:has(#replayBar:not([hidden])) #hud .hud-actions {
 
 .hud-menu-body {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  bottom: calc(100% + 6px);
+  right: 0;
   display: grid;
   gap: 8px;
   width: max-content;
@@ -1423,8 +1830,6 @@ body:has(#replayBar:not([hidden])) #hud .hud-actions {
 }
 
 .hud-advice {
-  display: inline-block;
-  margin-top: 4px;
   font-size: 15px;
   background: var(--amber);
 }
@@ -1435,9 +1840,7 @@ body:has(#replayBar:not([hidden])) #hud .hud-actions {
 }
 
 .hud-warning {
-  margin-top: 4px;
-  font-weight: 800;
-  color: var(--coral);
+  background: var(--coral);
 }
 
 .hud-tooltip-warn {
@@ -1445,11 +1848,11 @@ body:has(#replayBar:not([hidden])) #hud .hud-actions {
 }
 
 /* Frame-rate readout (src/ui/fps_meter.ts): out of the layout flow (it must not move the track it measures), bottom
-   left above the phone's turn banner. The P key, or the button in the menu. */
+   left beside the tower. The P key, or the button in the menu. */
 #hud .hud-fps {
   position: fixed;
-  left: calc(14px + env(safe-area-inset-left));
-  bottom: calc(46px + env(safe-area-inset-bottom));
+  left: calc(var(--tower-w) + 6px);
+  bottom: calc(var(--wall-h) + 4px + env(safe-area-inset-bottom));
   padding: 1px 6px;
   border-radius: 3px;
   background: var(--navy);
@@ -2083,10 +2486,9 @@ body[data-screen='home'] #screen-home {
 }
 
 /* ---- Race screen on a phone ----
-   Compact layout (src/ui/layout.ts COMPACT_HUD_QUERY): a phone in landscape. The car card becomes a top bar, standings
-   and the race feed move into a drawer, so the track gets the whole width. --hud-dock tells RaceScene.centerTrack()
-   which panels take room from the track. */
-#hud .hud-drawer-toggle,
+   Compact layout (src/ui/layout.ts COMPACT_HUD_QUERY): a phone in landscape. The car card becomes a top bar, the
+   standings table and the race feed move into a drawer. --hud-dock tells RaceScene.centerTrack() which panels take room
+   from the track. */
 #hud .hud-rotate {
   display: none;
 }
@@ -2094,15 +2496,76 @@ body[data-screen='home'] #screen-home {
 @media (max-height: 500px) {
   #hud {
     font-size: 14px;
+    --tower-w: calc(80px + env(safe-area-inset-left));
+    --wall-h: 0px;
+  }
+
+  #hud .hud-tower {
+    padding-top: calc(3px + env(safe-area-inset-top));
+    padding-bottom: calc(3px + env(safe-area-inset-bottom));
+    gap: 3px;
+    --bulb-w: 17px;
+  }
+
+  .tower-name {
+    display: none;
+  }
+
+  .tower-lap {
+    gap: 1px;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .tower-lap .bulbs {
+    height: 19px;
+    max-width: 72px;
+  }
+
+  .hud-tower li {
+    max-height: 30px;
+  }
+
+  /* so small, only the bulbs that are lit can be told apart */
+  .hud-tower li .bulbs-off {
+    display: none;
+  }
+
+  .hud-tower li > .bulbs {
+    left: 4px;
+  }
+
+  #hud .tower-car {
+    padding: 1px 9px 1px calc(var(--bulb-w) + 9px);
+  }
+
+  #hud .tower-car.is-me {
+    box-shadow: inset 0 0 0 2px var(--sky);
+  }
+
+  .tower-car.is-active::after {
+    right: 2px;
+    top: calc(50% - 5px);
+    border-width: 5px 6px 5px 0;
+  }
+
+  .tower-mark {
+    right: 9px;
+    top: 1px;
+    bottom: 1px;
+    width: 13px;
+    font-size: 13px;
   }
 
   #hud .hud-left {
-    top: calc(4px + env(safe-area-inset-top));
-    left: calc(6px + env(safe-area-inset-left));
-    right: calc(108px + env(safe-area-inset-right));
-    width: auto;
-    flex-direction: row;
-    align-items: flex-start;
+    top: 0;
+    bottom: auto;
+    left: var(--tower-w);
+    height: auto;
+    padding: calc(2px + env(safe-area-inset-top)) calc(108px + env(safe-area-inset-right)) 2px 4px;
+    gap: 8px;
+    border: 0;
+    background: var(--navy);
     --hud-dock: top;
     container: topbar / inline-size;
   }
@@ -2145,35 +2608,60 @@ body[data-screen='home'] #screen-home {
     font-size: 15px;
   }
 
-  /* chips on the grass left of the track, so they take no width from the numbers */
-  #hud .hud-status {
+  #hud .hud-infield {
+    gap: 6px;
+  }
+
+  /* the timer at the side, where the infield is the widest: it is too low for one more line */
+  #hud:not(.is-floating) .hud-turnbar {
     position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    display: flex;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
     flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    max-width: 104px;
+    width: 74px;
     white-space: normal;
+    line-height: 1.1;
+
+    & > * {
+      padding: 4px 6px;
+      font-size: 14px;
+      white-space: normal;
+    }
   }
 
   #hud .hud-status > * {
-    margin: 0;
-    padding: 1px 6px;
+    padding: 0 6px;
     font-size: 13px;
-    line-height: 1.2;
+    line-height: 1.25;
   }
 
-  #hud .hud-warning {
-    border-radius: 3px;
-    background: var(--coral);
-    color: var(--navy);
+  #hud .hud-status > .hud-lap-hint {
+    display: none;
   }
 
-  #hud .hud-lap {
-    margin: 0;
-    font-size: 16px;
+  .hud-banner b {
+    font-size: 17px;
+  }
+
+  #hud .hud-banner {
+    font-size: 15px;
+    line-height: 1.1;
+  }
+
+  #hud .hud-banner.is-mine b {
+    font-size: 22px;
+    line-height: 1.05;
+  }
+
+  /* one line: the small oval's infield is about 90 px high */
+  #hud .hud-banner.is-mine:not(.is-boxed) b {
+    display: inline;
+    margin-right: 6px;
+  }
+
+  #hud.is-floating .hud-infield {
+    bottom: calc(5px + env(safe-area-inset-bottom));
   }
 
   #hud .hud-pos {
@@ -2225,8 +2713,7 @@ body[data-screen='home'] #screen-home {
 
   #hud .hud-pips,
   #hud .hud-stint,
-  #hud .hud-pace,
-  #hud .hud-lap-hint {
+  #hud .hud-pace {
     display: none;
   }
 
@@ -2241,6 +2728,7 @@ body[data-screen='home'] #screen-home {
   #hud .hud-menu summary::after,
   #hud .hud-drawer-toggle::after,
   #hud .hud-actions button::after,
+  #hud .hud-select-actions button::after,
   #hud .hud-force-skip::after {
     content: '';
     position: absolute;
@@ -2256,47 +2744,28 @@ body[data-screen='home'] #screen-home {
 
   /* beside the menu button, so it has the height of the screen */
   #hud .hud-menu-body {
-    right: 0;
-    left: auto;
+    top: calc(100% + 6px);
+    bottom: auto;
     grid-template-columns: auto auto;
   }
 
-  /* a short screen: the buttons beside the text, not under it */
   #hud .hud-select {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 10px;
+    gap: 6px;
   }
 
-  #hud .hud-select-actions {
-    flex: none;
-    flex-direction: column;
+  #hud .hud-select-actions button {
+    position: relative;
+    min-height: 36px;
   }
 
   #hud .hud-select-info {
     max-width: 330px;
+    line-height: 1.15;
   }
 
-  /* bottom corners: Skip sits bottom centre */
-  #hud .hud-banner {
-    top: auto;
-    bottom: calc(5px + env(safe-area-inset-bottom));
-    left: calc(6px + env(safe-area-inset-left));
-    transform: none;
-    padding: 4px 10px;
-    font-size: 15px;
-    /* up to the buttons in the middle (two of them side by side); a long name is cut */
-    box-sizing: border-box;
-    max-width: calc(50% - 90px - env(safe-area-inset-left));
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Setup, Skip turn and Fit together are wider: the banner gives them room */
-  #hud:has([data-testid='hud-setup']:not([hidden])):has([data-testid='hud-fit']:not([hidden]))
-    .hud-banner {
-    max-width: calc(50% - 120px - env(safe-area-inset-left));
+  /* what is left after the move is in the line above it */
+  #hud:not(.is-floating) .hud-select .hud-tooltip-rate {
+    display: none;
   }
 
   /* the replay bar is there, and says whose move it is */
@@ -2304,30 +2773,13 @@ body[data-screen='home'] #screen-home {
     display: none;
   }
 
-  /* this one says what to do, to its last word */
-  #hud .hud-banner.is-boxed {
-    white-space: normal;
-    line-height: 1.1;
-  }
-
-  #hud .hud-turnbar {
-    top: auto;
-    bottom: calc(5px + env(safe-area-inset-bottom));
-    left: auto;
-    right: calc(6px + env(safe-area-inset-right));
-    transform: none;
-  }
-
-  #hud .hud-actions {
-    bottom: calc(5px + env(safe-area-inset-bottom));
-  }
-
   #hud .hud-drawer-toggle {
-    display: block;
     position: absolute;
-    top: calc(4px + env(safe-area-inset-top));
+    top: calc(2px + env(safe-area-inset-top));
     right: calc(6px + env(safe-area-inset-right));
-    pointer-events: auto;
+    bottom: auto;
+    left: auto;
+    width: auto;
   }
 
   #hud .hud-drawer-toggle.is-following {
@@ -2337,9 +2789,8 @@ body[data-screen='home'] #screen-home {
   #hud .hud-right {
     display: none;
     top: calc(44px + env(safe-area-inset-top));
-    right: calc(6px + env(safe-area-inset-right));
+    width: 270px;
     max-height: calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    overflow-y: auto;
     pointer-events: auto;
     --hud-dock: none;
   }
@@ -2352,18 +2803,22 @@ body[data-screen='home'] #screen-home {
   }
 
   #hud .hud-right > * {
-    flex: none;
     box-shadow: 0 0 0 2px var(--steel);
   }
 
   /* the results take the whole screen: nothing of the bar on top of them but the menu */
-  body:has(#results:not([hidden])) #hud :is(.hud-banner, .hud-drawer-toggle) {
+  body:has(#results:not([hidden])) #hud :is(.hud-tower, .hud-drawer-toggle) {
     visibility: hidden;
   }
 
   /* gone, so the menu button moves to the corner, beside the results */
   body:has(#results:not([hidden])) #hud .hud-left > .hud-card {
     display: none;
+  }
+
+  body:has(#results:not([hidden])) #hud .hud-left {
+    left: env(safe-area-inset-left);
+    background: none;
   }
 
   body:has(#results:not([hidden])) #hud .hud-menu-body {
@@ -2743,6 +3198,25 @@ body[data-screen='home'] #screen-home {
   min-width: 0;
 }
 
+/* nobody's car in a replay: the wall is low, and the bar stands on it */
+@media (min-height: 501px) {
+  body:has(#replayBar:not([hidden])) #hud {
+    --wall-h: 76px;
+
+    & .hud-left {
+      justify-content: flex-end;
+    }
+  }
+
+  .hud-replay-room {
+    display: none;
+  }
+
+  .replay-bar {
+    bottom: 6px;
+  }
+}
+
 /* A checkbox with a line of explanation (the "share my races" setting). */
 .field.check {
   flex-direction: column;
@@ -2765,7 +3239,6 @@ body[data-screen='home'] #screen-home {
 
 /* A finger: 44 px to touch, for what is smaller with a mouse. */
 @media (pointer: coarse) {
-  #hud .hud-select-actions button,
   #hud .hud-menu-body button,
   #hud .hud-follow-clear,
   .chat .chat-mute,

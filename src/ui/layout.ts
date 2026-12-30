@@ -1,5 +1,6 @@
 /**
- * The race screen's compact layout (a phone in landscape): the HUD becomes a top bar plus a standings drawer.
+ * The race screen's compact layout (a phone in landscape): the car card is a top bar, and the standings
+ * table, the race feed and the chat are in a drawer.
  * `src/style.css` uses the same media query; keep the two in step.
  */
 export const COMPACT_HUD_QUERY = '(max-height: 500px)';
@@ -67,9 +68,18 @@ export type HudDock = 'left' | 'right' | 'top' | 'bottom';
 /**
  * Space the DOM HUD takes from each side of the canvas, in canvas pixels. Each panel says where it docks with the
  * `--hud-dock` CSS property (style.css sets it per layout); panels without one (drawer, tooltip) float over the track.
+ * The padding of `hud` is the safe area (a notch, the home bar): kept clear too.
  */
 export function hudGutters(hud: Element, canvas: DOMRect, gap = 10): Record<HudDock, number> {
-  const gutters = { left: 0, right: 0, top: 0, bottom: 0 };
+  const style = getComputedStyle(hud);
+  const inset = (side: HudDock) =>
+    Number(style.getPropertyValue(`padding-${side}`).replace('px', ''));
+  const gutters = {
+    left: inset('left'),
+    right: inset('right'),
+    top: inset('top'),
+    bottom: inset('bottom')
+  };
   for (const el of Array.from(hud.children)) {
     const dock = getComputedStyle(el).getPropertyValue('--hud-dock').trim();
     const r = el.getBoundingClientRect();
