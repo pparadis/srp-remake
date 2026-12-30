@@ -805,7 +805,8 @@ stop, the rows behind the line.
 
 ### `standings`
 
-**You see.** The table lists the cars in race order. The gap is in cells to the car ahead: "+5", or "+1L" from a whole lap.
+**You see.** The number tower beside the track has a plate for each car, the leader on top, and two plates swap when a car
+is passed. The Standings button opens the table with names, laps and gaps. The gap is in cells to the car ahead: "+5", or "+1L" from a whole lap.
 
 **The rule.**
 
