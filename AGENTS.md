@@ -43,7 +43,7 @@ description; any other tool should read the file before working in that area.
 
 ## Workflow
 
-- After pushing a branch, always open a PR; do not ask first.
+- After pushing a branch, always open a PR, as a draft (`gh pr create --draft`); do not ask first.
 - After opening a PR or pushing to one, watch its checks in the background (`gh pr checks <n> --watch`; right after a
   push it can say "no checks reported", so retry after a few seconds) and fix what fails on the same branch until they
   are green, then say so. Stop and report after 3 fix attempts, or when the failure is not this PR's (a flake, an
@@ -59,11 +59,17 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
    keep both sides, re-run the checks the conflict touches, `git push --force-with-lease` to that PR's branch only,
    and wait for green. Report it if it conflicts again after two rebases, or if a conflict needs a design choice.
 2. After a merge, whoever merged runs `gh pr list --json number,mergeStateStatus` and reports any PR that now
-   conflicts (`DIRTY`).
+   conflicts (`DIRTY`) and puts it back to draft.
 3. By default you do not review or merge your own PR, and a merge needs the owner's go-ahead. The owner can say
    otherwise for a PR, a kind of work (dependency updates, say) or a whole plan: the coordinator states that in the
    task, and it covers what the owner named and nothing more. The reviewer reads the code, does not rely on the
-   author's report, and breaks new checks on purpose to see them fail. To merge:
+   author's report, and breaks new checks on purpose to see them fail.
+   A PR stays a draft until the owner's turn: any other open PR is ready to merge. `gh pr ready <n>` is for the
+   reviewer (nothing left to fix) or the coordinator, not the author unless the owner lets them merge it, once it is
+   reviewed, green, with no question to the owner open, and every commit replays on current `main`
+   (`git rebase origin/main` in a scratch worktree; a clean merge is not enough for "Rebase and merge"). New code or
+   a new conflict puts it back (`--undo`) until someone but the author has looked. The owner may ready and merge at
+   any time: do not undo that. Dependabot PRs are not drafts. To merge:
    `gh pr merge <n> --rebase --match-head-commit <sha>`, then delete the branch and watch CI on `main`. No
    exception lifts the checks: never `--admin`, never merge red.
 4. Work only in your own worktree, never in the owner's checkout. Do not touch another agent's worktree, branch, PR
@@ -76,10 +82,10 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
    decide. A question that does not block goes to the pinned issue "Open questions for the owner" (#321) through the
    coordinator, so it is not lost in a report.
 8. Stop and ask when a pixel baseline differs, a test would have to be loosened, stored data could be lost, or the
-   game would get worse for players. The PR's owner leaves the PR unmerged and asks in a PR comment (`gh pr comment`),
-   in plain English for someone who does not know the code: what happened, the evidence (numbers, the failing output,
+   game would get worse for players. The PR's owner keeps the PR a draft, unmerged, and asks in a PR comment
+   (`gh pr comment`), in plain English for someone who does not know the code: what happened, the evidence (numbers, the failing output,
    a link to the preview or to the CI artifact with the pictures), 2 or 3 options with what each means for players,
-   the one you suggest, and one clear question. With no PR yet, open a draft and ask there. Then report to the
+   the one you suggest, and one clear question. With no PR yet, open one and ask there. Then report to the
    coordinator, who links the comment in #321 so all waiting questions are in one list. Go on only after the owner's
    answer, and note the answer and what was done in the PR.
 9. Agents and the owner post from the same GitHub account: every comment an agent writes on a PR or an issue starts
