@@ -165,3 +165,11 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
   test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. Details: `docs/strategy-and-feel.md`.
+- The screen check (#357): `npm run check:screens` (`tools/screens/`, under the heavy lock) opens the pages, the race
+  screen on both ovals, its panels and an online race with a turn timer at phone, tablet and desktop sizes, in Chromium
+  and WebKit (notch and home bar in Chromium only). It fails on what is cut off by the screen or safe area, a button or
+  track cell with something on it, a tap target under 44 px or a text box under 16 px (touch sizes), and an online turn
+  panel that moves or a track that changes size. It prints one line per screen and size and saves pictures in
+  `tools/screens/out/`: look at them, they are not compared with anything. One screen or size: `SCREEN=card`,
+  `SIZE=874x288`, `--project=webkit` (after `--`); every size: `FULL=1`. A new screen or size goes in the tables of
+  `screens.ts`; something meant to be so goes in `exceptions.ts` with its reason. It is not part of CI or the e2e suite.

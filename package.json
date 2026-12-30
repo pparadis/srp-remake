@@ -18,6 +18,7 @@
     "deps:check": "node tools/deps_check.mjs",
     "test": "vitest",
     "test:e2e": "playwright test",
+    "check:screens": "playwright test -c tools/screens/playwright.config.ts",
     "probe:cpu": "node tools/cpuProbe.mjs",
     "measure": "tsx tools/measure.ts",
     "test:coverage": "vitest run --coverage",
