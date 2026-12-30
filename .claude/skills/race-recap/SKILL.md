@@ -14,7 +14,7 @@ description: Recap and replay guide: the race log and replayRace, raceRecap, the
   old ones, so a page loaded before it (an open tab, a home-screen app on an older copy) fails with "Importing a module
   script failed". Every lazy `import()` in `main.ts` goes through `importFresh` (`src/ui/lazy.ts`): it reloads the page
   once (the guard is a timestamp in `sessionStorage`), and if the chunk is still missing a moment later it says "A new
-  version was deployed: reload the page." instead of looping. A new lazy import uses it too.
+  version was deployed: reload the page." instead of looping. A new lazy import uses it too, unless all it loads is a line of information (`src/ui/laps_hint.ts`, #297, fails quietly: a reload would wipe a half filled setup).
 - `replaySteps` gives each step's before, after and engine
   result; `raceRecap(ctx, log, nameOf)` (`src/game/systems/race_recap.ts`) turns that into the recap data: per car
   (place, grid setup, pit choices, moves with exact move points, passes) and per turn (the feed lines too, from
