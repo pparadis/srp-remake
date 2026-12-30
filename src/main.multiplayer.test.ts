@@ -1198,6 +1198,18 @@ describe('main multiplayer screens', () => {
       expect(tid('hud-timer').hidden).toBe(true);
     });
 
+    it('tells the board when the timer line comes or goes, which changes the height of its panel (#348)', async () => {
+      await enter('guest', makeRaceLobby('resized', 0));
+      const resized = vi.fn();
+      window.addEventListener('srp:hud-resized', resized);
+      send('race.state', makeRaceLobby('resized', 0, { turnRemainingMs: 60_000 }));
+      expect(resized).toHaveBeenCalledTimes(1);
+      send('race.state', makeRaceLobby('resized', 1, { turnRemainingMs: 60_000 }));
+      expect(resized).toHaveBeenCalledTimes(1); // the same lines
+      send('race.state', makeRaceLobby('resized', 0));
+      expect(resized).toHaveBeenCalledTimes(2);
+    });
+
     it("lets the host skip a stuck guest, and only while it is the guest's turn", async () => {
       await enter('host', makeRaceLobby('skip', 1, { turnRemainingMs: 60_000 }));
       forceSkipMock.mockResolvedValue({ ok: true });
