@@ -46,6 +46,7 @@ import {
 } from './ui/season_store';
 import type { SeasonCars } from './game/race/race_session';
 import { importFresh } from './ui/lazy';
+import { showLapsHint } from './ui/laps_hint';
 import { listSavedRaces, loadSavedRace, saveRace, type SavedRace } from './ui/recap_store';
 import { mountHomeTrack } from './ui/home_track';
 import { showTrackPicture } from './ui/track_picture';
@@ -106,6 +107,7 @@ const lobbyHumans = el<HTMLSelectElement>('lobbyHumans');
 const lobbyHumansField = el('lobbyHumansField');
 const lobbyBots = el<HTMLSelectElement>('lobbyBots');
 const lobbyLaps = el<HTMLInputElement>('lobbyLaps');
+const lobbyLapsHint = el('lobbyLapsHint');
 const lobbyTrack = el<HTMLSelectElement>('lobbyTrack');
 const lobbyTrackPicture = el('lobbyTrackPicture');
 lobbyTrack.replaceChildren(
@@ -918,6 +920,12 @@ function playAgainLabel(lobby: PublicLobby | null): string {
   return lobby.season && isSeasonFinished(lobby.season) ? 'New championship' : 'Next race';
 }
 
+// What the race of the Laps field means; not worked out behind a race (#297).
+function renderLapsHint() {
+  const visible = () => document.body.dataset.screen === 'lobby';
+  if (visible()) void showLapsHint(lobbyLapsHint, lobbyTrack.value, lobbyLaps.value, visible);
+}
+
 function renderLobby() {
   const online = mode === 'online';
   const lobby = online ? lastLobby : null;
@@ -971,6 +979,7 @@ function renderLobby() {
   lobbyLaps.disabled = lobbyTrack.disabled = !editable || onlineSeason;
   lobbyTurnTimer.disabled = !editable;
   lobbySeasonToggle.disabled = !editable || runningSeason !== undefined;
+  renderLapsHint();
   lobbyStartBtn.textContent = onlineSeason
     ? `Start race ${nextIndex + 1} of ${SEASON_CALENDAR.length}`
     : 'Start race';
@@ -1855,6 +1864,7 @@ async function renameSelf() {
 }
 lobbyName.addEventListener('change', () => void renameSelf());
 
+lobbyLaps.addEventListener('input', renderLapsHint);
 // A track proposes its own number of laps (the host can still change it); this runs before the settings are read.
 lobbyTrack.addEventListener('change', () => {
   lobbyLaps.value = String(trackLaps(lobbyTrack.value));

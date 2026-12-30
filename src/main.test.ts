@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import indexHtml from '../index.html?raw';
+import oval from '../public/tracks/oval16_3lanes.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import track from '../public/tracks/oval16_3lanes.json';
 import {
@@ -203,6 +204,19 @@ describe('main (solo flow)', () => {
     expect(document.body.dataset.screen).toBe('lobby');
     expect(window.location.pathname).toBe('/solo');
     expect(byId('lobbyPlayersBlock').hidden).toBe(true);
+    // what that race means is said under the field, at once (#297)
+    const hint = byId('lobbyLapsHint');
+    const typed = byId<HTMLInputElement>('lobbyLaps');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(oval)))
+    );
+    typed.value = '1';
+    typed.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(hint.textContent).toContain('no stop on soft'));
+    typed.value = '';
+    typed.dispatchEvent(new Event('input'));
+    expect(hint.textContent).toBe('');
 
     const bots = byId<HTMLSelectElement>('lobbyBots');
     bots.value = '2';

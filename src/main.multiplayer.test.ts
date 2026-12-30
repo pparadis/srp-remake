@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import indexHtml from '../index.html?raw';
+import oval from '../public/tracks/oval16_3lanes.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import track from '../public/tracks/oval16_3lanes.json';
 import {
@@ -648,6 +649,18 @@ describe('main multiplayer screens', () => {
       await import('./main');
       await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
     }
+
+    it('tells a guest what the laps of the lobby mean (#297)', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(JSON.stringify(oval)))
+      );
+      await enter('guest', makeLobby('laps-lobby'));
+      expect(byId<HTMLInputElement>('lobbyLaps').disabled).toBe(true);
+      await vi.waitFor(() =>
+        expect(byId('lobbyLapsHint').textContent).toMatch(/^Alone: about \d+ turns, no stop/)
+      );
+    });
 
     afterEach(() => {
       vi.useRealTimers();
