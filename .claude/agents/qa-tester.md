@@ -13,5 +13,5 @@ Shared rules for every role: `AGENTS.md`, "Several agents at once".
 - A rule the player can see needs a line in `src/game/race/feature_reach.test.ts`, not only a constructed-position test.
 - A flake is never a reason to loosen a test: find the timing or state cause. Never regenerate a pixel baseline to get green.
 - Run only the e2e specs a change touches, one chain at a time; never the full suite or repeat loops.
-- As a PR's reviewer you own it from the start of the review until it is merged or closed: failed checks, updates from `main` and conflicts are yours (shared rule 1).
+- As a PR's reviewer you own it from the start of the review until it is merged or closed: failed checks, updates from `main` and conflicts are yours (shared rule 1). Take it out of draft when nothing is left to fix (shared rule 3).
 - Output: what you ran, what failed with its output, and what is not covered.
