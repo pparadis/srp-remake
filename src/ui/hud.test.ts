@@ -559,7 +559,7 @@ describe('hud', () => {
     Object.defineProperty(card(), 'offsetHeight', { value: 110 });
     renderHud(root, snap({ selection: pick, zoomedIn: true }));
     expect(card().hidden).toBe(false);
-    expect(root.classList.contains('is-picking')).toBe(true);
+    expect(root.classList.contains('is-picking')).toBe(false); // not in the infield's place
     expect(text(root, 'hud-select-info')).toBe('Move 6 - tire 80% → 76% - fuel 90% → 87%');
     expect(text(root, 'hud-select-confirm')).toBe('Move here');
     const inScreen = () => {
@@ -577,8 +577,19 @@ describe('hud', () => {
     renderHud(root, snap({ selection: pick }));
     expect(card().getAttribute('style')).toBeNull();
     expect(root.classList.contains('is-floating')).toBe(false);
-    renderHud(root, snap({ selection: pick, smallInfield: true })); // a tablet held upright
+    expect(root.classList.contains('is-picking')).toBe(true);
+    // an infield too low for this card, then one that has room but with a move under the card
+    root.style.cssText = '--infield-w: 300px; --infield-h: 60px; --infield-kerb: 5px';
+    renderHud(root, snap({ selection: pick }));
     expect(inScreen().left).toBeGreaterThan(0);
+    expect(root.classList.contains('is-picking')).toBe(false);
+    root.style.setProperty('--infield-h', '140px');
+    card().getBoundingClientRect = () => new DOMRect(200, 100, 400, 110);
+    renderHud(root, snap({ selection: pick, movesAt: [{ x: 700, y: 100 }] }));
+    expect(card().getAttribute('style')).toBeNull();
+    renderHud(root, snap({ selection: pick, movesAt: [{ x: 300, y: 215 }] }));
+    expect(inScreen().left).toBeGreaterThan(0);
+    root.removeAttribute('style');
 
     const commands: string[] = [];
     const listener = (event: Event) =>

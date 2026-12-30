@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { onCi, quickRace } from './support/game';
+import { onCi, quickRace, waitForRace } from './support/game';
 
 // Pixels and layout only: what the HUD shows is checked without a browser, from a real race
 // (src/game/race/race_session.test.ts, src/ui/hud_session.test.ts).
@@ -86,3 +86,66 @@ for (const size of [
     }
   });
 }
+
+// A tablet held upright, and a narrow window (review of #366): the big oval ran under the tower, and Skip turn lay on
+// moves. Which texts fit in which infield is in layout.test.ts, the track's own size in camera_view.test.ts.
+test('no part of the HUD lies on a cell: the big oval on a tablet, the small one in a narrow window', async ({
+  page
+}) => {
+  for (const { size, trackId } of [
+    { size: { width: 768, height: 1024 }, trackId: 'oval32_3lanes' },
+    { size: { width: 900, height: 700 }, trackId: 'oval16_3lanes' }
+  ]) {
+    await page.setViewportSize(size);
+    const cars = ['Z05_L1_00', 'Z07_L1_00', 'Z12_L2_00'].map((cellId, i) => ({
+      carId: i + 1,
+      cellId,
+      lapCount: 1,
+      tire: 60,
+      fuel: 50,
+      isBot: i > 0,
+      state: 'ACTIVE',
+      pitTurnsRemaining: 0,
+      pitServiced: false,
+      draftTurns: 2,
+      setup: { compound: 'medium', psi: { fl: 23, fr: 23, rl: 21, rr: 21 } }
+    }));
+    const position = { trackId, raceLaps: 5, activeCarId: 1, play: true, cars };
+    await page.goto(`/?sandbox&seed=0&pos=${encodeURIComponent(btoa(JSON.stringify(position)))}`);
+    await waitForRace(page);
+    await expect(tid(page, 'hud-draft')).toBeVisible();
+    const covered = () =>
+      page.evaluate(async (id) => {
+        const data = await (await fetch(`/tracks/${id}.json`)).json();
+        return (data.cells as { id: string }[])
+          .map((c) => c.id)
+          .filter((cellId) => {
+            const p = window.__srp!.cellScreenPos(cellId)!;
+            return !(document.elementFromPoint(p.x, p.y) instanceof HTMLCanvasElement);
+          });
+      }, trackId);
+    const label = `${trackId} at ${size.width}x${size.height}`;
+    // an off button lets a tap through, so they are all on
+    await page.evaluate(() => {
+      for (const id of ['hud-skip', 'hud-setup']) {
+        const button = document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+        button.hidden = button.disabled = false;
+      }
+      window.dispatchEvent(new Event('srp:hud-resized'));
+    });
+    expect(await covered(), label).toEqual([]);
+    // the longest texts
+    await page.evaluate(() => {
+      for (const [id, text] of [
+        ['hud-warning', 'Out of tire and fuel: max 4 moves'],
+        ['hud-timer', 'Auto-play in 0:45']
+      ]) {
+        const line = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        line.hidden = false;
+        line.textContent = text!;
+      }
+      window.dispatchEvent(new Event('srp:hud-resized'));
+    });
+    expect(await covered(), `${label}, all texts`).toEqual([]);
+  }
+});

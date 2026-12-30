@@ -16,7 +16,7 @@ import { currentlyMuted, initSound, setMuted } from './ui/sound';
 import { mountSandboxPanel } from './ui/sandbox_panel';
 import { randomPlayerName } from './game/player_name';
 import { createChat, isChatMessage } from './ui/chat';
-import { isCompactHud } from './ui/layout';
+import { hasDrawer } from './ui/layout';
 import { isTypingTarget } from './ui/typing';
 import { MAX_CARS, MAX_LOGGED_ACTIONS, MAX_RACE_LAPS } from './game/race/limits';
 import type { RaceLog } from './game/race/race_log';
@@ -373,6 +373,8 @@ function renderTurnTimer() {
     !raceOver &&
     document.body.dataset.screen === 'race';
   const remainingMs = turnDeadlineAt === null ? null : turnDeadlineAt - Date.now();
+  const shown = () => `${hudTimer.hidden} ${hudForceSkip.hidden}`;
+  const before = shown();
   for (const timer of [hudTimer, ...(timerCopies as HTMLCollectionOf<HTMLElement>)]) {
     timer.hidden = !(live && remainingMs !== null);
     if (live && remainingMs !== null) {
@@ -383,6 +385,8 @@ function renderTurnTimer() {
   const activeCar = race?.cars.find((car) => car.seatIndex === race.activeSeatIndex);
   const stuckHuman = activeCar?.playerId != null && activeCar.playerId !== backendSession?.playerId;
   hudForceSkip.hidden = !(live && backendSession?.isHost && stuckHuman);
+  // the panel in the infield has a line more or less: the race scene looks whether it still fits
+  if (shown() !== before) window.dispatchEvent(new Event('srp:hud-resized'));
 }
 
 // sessionStorage is per tab: a reload rejoins with the same player token, a second tab is a new player.
@@ -479,14 +483,16 @@ async function sendChatText(text: string) {
 const chat = createChat({ send: sendChatText });
 let chatUnread = 0;
 
-// The panel is "seen" on the lobby screen; in a race only while its HUD panel is open (and, on a phone, the drawer).
+// The panel is "seen" on the lobby screen; in a race only while its HUD panel is open (and the drawer, where it is in one).
 function renderChatBadges() {
   const drawerOpen = hud.classList.contains('is-drawer-open');
+  const inDrawer = hasDrawer();
   const onRace = document.body.dataset.screen === 'race';
-  chat.setSeen(!onRace || (hudChat.open && (!isCompactHud() || drawerOpen)));
+  chat.setSeen(!onRace || (hudChat.open && (!inDrawer || drawerOpen)));
   hudChatUnread.hidden = chatUnread === 0;
   hudChatUnread.textContent = ` (${chatUnread})`;
-  hudDrawerDot.hidden = chatUnread === 0 || drawerOpen;
+  // elsewhere the chat is on the screen, with its own count
+  hudDrawerDot.hidden = chatUnread === 0 || !inDrawer || drawerOpen;
 }
 
 chat.onUnread((count) => {
@@ -495,6 +501,7 @@ chat.onUnread((count) => {
 });
 hudChat.addEventListener('toggle', renderChatBadges);
 hudDrawerToggle.addEventListener('click', renderChatBadges);
+window.addEventListener('resize', renderChatBadges); // a tablet that is turned
 
 function placeChat() {
   const online = mode === 'online' && backendSession !== null;

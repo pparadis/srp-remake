@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HudCar, HudSnapshot } from './hud';
-import { bulbs, renderTower } from './tower';
+import { bulbs, onPlatePress, renderTower } from './tower';
+import styles from '../style.css?raw';
 
 const order = (...ids: number[]) =>
   ({
@@ -141,6 +142,54 @@ describe('the number tower', () => {
       'true'
     ]);
     expect(plate(2).getAttribute('aria-label')).toBe('P2 2');
+  });
+
+  it('has no paint on a car that is out, a white edge on the followed one, and no pointer after the finish', () => {
+    const s = order(1, 2, 3);
+    s.cars[1]!.state = 'DNF';
+    s.follow = { carId: 3, moves: [] };
+    show(s);
+    const having = (name: string) => [1, 2, 3].filter((id) => plate(id).classList.contains(name));
+    expect([having('is-out'), having('is-followed'), having('is-active')]).toEqual([[2], [3], [1]]);
+    show({ ...s, finished: true, follow: null });
+    expect([having('is-out'), having('is-followed'), having('is-active')]).toEqual([[2], [], []]);
+    // what the classes look like
+    const rule = (selector: string) =>
+      new RegExp(`\\n\\${selector} \\{([^}]*)\\}`).exec(styles)?.[1] ?? '';
+    expect(rule('.tower-car.is-out .car-plate')).toContain('grayscale(1)');
+    expect(rule('.tower-car.is-followed .car-plate')).toContain('outline: 3px solid var(--wall)');
+    expect(rule('.tower-car.is-active::after')).toContain('var(--amber)');
+  });
+
+  it('follows the car that was pressed, also when it changes rows before the release', () => {
+    const followed: number[] = [];
+    onPlatePress(list, (carId) => followed.push(carId));
+    const fire = (type: string, id: number, detail = 0) =>
+      plate(id).dispatchEvent(new MouseEvent(type, { bubbles: true, detail }));
+    show(order(1, 2, 3));
+    // a plain press, and the keyboard (a click with no press)
+    fire('pointerdown', 2);
+    fire('pointerup', 2);
+    fire('click', 2, 1);
+    plate(3).click();
+    expect(followed).toEqual([2, 3]);
+    // the swap puts car 1 under the pointer: a mouse then clicks on nothing, a finger on car 1
+    for (const clicks of [false, true]) {
+      followed.length = 0;
+      show(order(1, 2, 3));
+      fire('pointerdown', 2);
+      show(order(2, 1, 3));
+      fire('pointerup', 1);
+      if (clicks) fire('click', 1, 1);
+      expect(followed).toEqual([2]);
+    }
+    plate(1).click();
+    expect(followed).toEqual([2, 1]); // the keyboard again
+    // a press that slides to another plate is no press, as on any button
+    followed.length = 0;
+    fire('pointerdown', 1);
+    fire('pointerup', 3);
+    expect(followed).toEqual([]);
   });
 
   it('writes numbers in bulbs: 35 a character, and an 8 lights 17 of them', () => {

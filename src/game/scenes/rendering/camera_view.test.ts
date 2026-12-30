@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { DRAWER_QUERY } from '../../../ui/layout';
 import {
   centerOn,
   FITTED,
+  fitTrack,
   MAX_USER_ZOOM,
   panBy,
   pinchTo,
   screenToWorld,
+  trackBottom,
   viewOf,
   wheelTo,
   type Fit
@@ -31,6 +34,55 @@ const freeCentre = {
   x: fit.gl + (fit.w - fit.gl - fit.gr) / 2,
   y: fit.top + (fit.h - fit.top - fit.bottom) / 2
 };
+
+describe('fitTrack', () => {
+  // the ovals with 20 of kerb around, and what style.css gives the HUD: a phone, a drawer or a column at the right
+  const ovals = { small: { w: 896, h: 376 }, big: { w: 1656, h: 616 } };
+  const drawerUpTo = Number(/max-width: (\d+)px/.exec(DRAWER_QUERY)![1]);
+  const guttersOf = (width: number, height: number) => {
+    if (height <= 500) return { left: 84, right: 0, top: 42, bottom: 0 };
+    const narrow = width <= 1100;
+    return {
+      left: narrow ? 140 : 160,
+      right: width <= drawerUpTo ? 0 : narrow ? 235 : 270,
+      top: 0,
+      bottom: (narrow ? 128 : 112) + 5
+    };
+  };
+
+  it.each([
+    [667, 331],
+    [874, 288],
+    [932, 430],
+    [640, 560],
+    [768, 1024],
+    [800, 600],
+    [820, 1180],
+    [834, 1112],
+    [900, 700],
+    [1001, 700],
+    [1024, 768],
+    [1112, 834],
+    [1280, 720],
+    [1920, 937]
+  ])('at %ix%i both ovals are clear of the tower, the wall and the race feed', (w, h) => {
+    const gutters = guttersOf(w, h);
+    for (const { w: maxX, h: maxY } of Object.values(ovals)) {
+      const got = fitTrack({ minX: 0, minY: 0, maxX, maxY }, { w, h, scale: 1 }, gutters);
+      const view = viewOf(got, FITTED);
+      const at = (x: number, y: number) => ({
+        x: (x - view.cx) * view.zoom + w / 2,
+        y: (y - view.cy) * view.zoom + h / 2
+      });
+      const [first, last] = [at(0, 0), at(maxX, maxY)];
+      expect(first.x).toBeGreaterThanOrEqual(gutters.left - 0.01);
+      expect(first.y).toBeGreaterThanOrEqual(gutters.top - 0.01);
+      expect(last.x).toBeLessThanOrEqual(w - gutters.right + 0.01);
+      expect(last.y).toBeLessThanOrEqual(h - gutters.bottom + 0.01);
+      expect(trackBottom(got)).toBeCloseTo(last.y, 6);
+    }
+  });
+});
 
 describe('viewOf', () => {
   it('is the fit when the player has not touched it: the box is centred in the free area', () => {
