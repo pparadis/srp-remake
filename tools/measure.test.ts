@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import track from '../public/tracks/oval16_3lanes.json';
+import { createRaceContext } from '../src/game/race/race_engine';
+import type { TrackData } from '../src/game/types/track';
+import { compare, GROUPS, measure, table } from './measure_races';
+
+describe('the standard measurements (#371)', () => {
+  it('marks only a difference larger than the noise of the same races', () => {
+    // +1 or -1 race by race: the mean is the same, the noise is not nothing
+    expect(compare([4, 4, 4, 4], [5, 3, 5, 3])).toMatchObject({ a: 4, b: 4, marked: false });
+    // the same shift in every race: no noise at all
+    expect(compare([1, 9, 5], [2, 10, 6])).toMatchObject({ noise: 0, marked: true });
+    expect(compare([1, 9, 5], [1, 9, 5]).marked).toBe(false);
+    // mean difference 1, two standard errors of it 2
+    expect(compare([0, 0], [0, 2])).toMatchObject({ noise: 2, marked: false });
+
+    const side = (leads: number[]) => [{ 'Lead changes a race': leads }];
+    expect(table(['S5'], [side([1, 2]), side([3, 4])])).toContain(
+      '| Lead changes a race | **1.5 → 3.5** ±0.0 |'
+    );
+  });
+
+  it('gives the same numbers twice', () => {
+    const ctx = createRaceContext(track as unknown as TrackData);
+    const size = { field: 1, levels: 1, styles: 1, drivers: 4 };
+    const run = () => GROUPS.map((group) => measure(ctx, 3, group, size));
+    expect(run()).toEqual(run());
+  }, 30_000);
+});

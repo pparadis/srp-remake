@@ -115,7 +115,9 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
      changed by accident. Tuning the bots' moves changes no rule and needs no new id; tuning the setup they start with
      (`bestSetup`, run by `createRace`) does, since a stored race is replayed from it.
   4. Update the feature's entry and its history line in `docs/features.md`, the doc section it links to and the diagrams.
-  5. Compare with `main`: `tools/bot_bench.ts` and the numbers `feature_reach.test.ts` prints, run on both.
+  5. Compare with `main`: `npm run measure -- main HEAD --full` (`tools/measure.ts`, #371) and paste its table in the PR or
+     the proposal (a change to the bots only needs it too). What it does not count is in the numbers
+     `feature_reach.test.ts` prints.
 - What a new rules id does (`rules_id.ts`): races stored under any other id (in the history or a browser) keep their result, but
   have no recap or replay (`replayBlock`), and nothing stored is rewritten. A running championship carries on under the
   new rules with its points. A page and a server with different ids do not play together: the server answers 426 to create,

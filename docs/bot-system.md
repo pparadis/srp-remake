@@ -253,6 +253,15 @@ backend `seed.contract.test.ts`. The base behaviours that still hold:
 - Bot skips only when there are no targets at all (no normal move and no push).
 - Bot plans no second stop after its service (`Car.pitServiced`), until it is back on the track.
 
+## Standard measurements
+
+`npm run measure -- [before] [after] [--full] [--columns S5,B8]` (`tools/measure.ts`, #371) plays the same races on two
+versions of the code (git refs or checkout directories; default `main` and this checkout) and prints one markdown table:
+both ovals at 5, 8 and 12 laps, the race numbers of 11 Normal bots, the bot levels, the driving styles and the win rate
+of each scripted driver (`tools/scripted_drivers.ts`), with the noise and a mark on real differences. A proposal or PR
+that changes rules or bots shows this table. Quick is about a minute and only finds big changes; the full run, for the
+final numbers, takes about 4 minutes on 4 shared cores.
+
 ## Benchmark
 
 ```
@@ -269,8 +278,8 @@ begun on an empty tank or tires, and the lanes used. Line-up entries `scripted` 
 from every grid slot against 3 bots.
 
 The ordering Hard < Normal < Easy < Autopilot (average finishing position) is asserted by
-`src/game/race/bot_levels.test.ts`, and `bot_personalities.test.ts` guards that no personality dominates. Run the benchmark
-after touching `bot_system.ts`, `bot_plan.ts` or `bot_hard.ts`.
+`src/game/race/bot_levels.test.ts`, and `bot_personalities.test.ts` guards that no personality dominates. Run the standard
+measurements (above) after touching `bot_system.ts`, `bot_plan.ts` or `bot_hard.ts`.
 
 #### Before and after the worn tires (#283)
 

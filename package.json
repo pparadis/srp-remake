@@ -19,6 +19,7 @@
     "test": "vitest",
     "test:e2e": "playwright test",
     "probe:cpu": "node tools/cpuProbe.mjs",
+    "measure": "tsx tools/measure.ts",
     "test:coverage": "vitest run --coverage",
     "gen:tracks": "tsx tools/gen_tracks.ts",
     "gen:icons": "node tools/makeIcons.mjs",

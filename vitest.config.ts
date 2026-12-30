@@ -15,7 +15,8 @@ export default defineConfig({
       'tools/make404.test.ts',
       'tools/deps_check.test.ts',
       'tools/file_names.test.ts',
-      'tools/features.test.ts'
+      'tools/features.test.ts',
+      'tools/measure.test.ts'
     ],
     environment: 'jsdom',
     // CSS is not processed in tests, except when a test reads the stylesheet's text (`style.css?raw`)
