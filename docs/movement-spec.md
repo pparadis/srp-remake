@@ -141,10 +141,11 @@ cell. Each track has its own shape (the `pit` part of its spec in `tools/track_s
 
 ## Options
 
-`computeValidTargets` takes three values, all set by `computeTargets` from the car:
+`computeValidTargets` takes four values, all set by `computeTargets` from the car:
 
 - `box` (the car's number), for the pit lane;
-- `drafted` and `slingshotReady`, both from `Car.draftTurns`.
+- `drafted` and `slingshotReady`, both from `Car.draftTurns`;
+- `slingshotCell`: nothing lowers the cap of the car's compound, so its slingshot gives a cell.
 
 ## Laps
 
@@ -172,6 +173,10 @@ line.
 
 **Why the end of the move.** Every car moves about 8 cells between the end of one move and the start of the next, so at
 the start of a turn a car is never within 2 cells: 0 of 498 turns in the solo races measured (#98).
+
+**The price of a slingshot (#345).** Into the next lane it is the price of the route minus `SLINGSHOT_POINTS` (2), at least 1.
+The route search runs 2 points past the limit, so that a cell whose full price is out of reach is found. A car slowed by its
+tires or tank, and a move out and back into its own lane, save 1 point when the route has a surcharge, else none.
 
 `Car.slingshots` counts the slingshots a car has played. It is a counter so that a page can tell from two states that one
 just happened, for the toast and the online feed line.

@@ -57,7 +57,11 @@ export function draftingSvg(ctx: RaceContext): string {
     )
   );
   body.push(
-    text(40, 88, 'Once: the next move wears less. Twice in a row: the next lane change is free.')
+    text(
+      40,
+      88,
+      'Once: the next move wears less. Twice in a row: one lane change is free and goes a cell further.'
+    )
   );
 
   // 1. where a car is tucked in
@@ -126,7 +130,8 @@ export function draftingSvg(ctx: RaceContext): string {
     const change = t.get(RUN_LANE_CHANGE)!;
     const row = y + 58 + i * rowH;
     const price = change.moveSpend ?? change.distance;
-    const surcharge = price - change.distance;
+    const paidCells = Math.min(price, change.distance);
+    const freeCells = change.distance - paidCells;
     body.push(text(60, row, s.label, { size: 12, bold: true, color: COLORS.text }));
     body.push(
       text(
@@ -141,16 +146,22 @@ export function draftingSvg(ctx: RaceContext): string {
         60,
         row + 26,
         [
-          {
-            label: `${change.distance} cells`,
-            value: change.distance,
-            color: SEGMENT_COLORS.forward
-          },
+          { label: `${paidCells} cells`, value: paidCells, color: SEGMENT_COLORS.forward },
+          ...(freeCells > 0
+            ? [
+                {
+                  label: 'free',
+                  value: freeCells,
+                  color: SEGMENT_COLORS.forward,
+                  hatched: true
+                }
+              ]
+            : []),
           {
             label: change.slingshot ? '+0' : '+1',
             value: 1,
             color: SEGMENT_COLORS.surcharge,
-            hatched: surcharge === 0
+            hatched: change.slingshot === true
           }
         ],
         price,
@@ -161,7 +172,7 @@ export function draftingSvg(ctx: RaceContext): string {
       text(
         460,
         row + 51,
-        `${change.distance}-cell lane change${change.slingshot ? ': slingshot, surcharge waived' : ''}`,
+        `${change.distance}-cell lane change${change.slingshotCell ? ': one cell and the change free' : ''}`,
         { size: 11 }
       )
     );

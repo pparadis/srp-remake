@@ -784,7 +784,10 @@ export class RaceSession {
     };
   }
 
-  /** How the board marks one of the active car's targets: its kind, and whether it keeps the tow or runs a resource low. */
+  /**
+   * How the board marks one of the active car's targets: its kind, whether it keeps the tow or runs a resource low, and a
+   * "+1" when only the slingshot puts it in reach.
+   */
   markerOf(
     cell: TrackCell,
     info: TargetInfo
@@ -792,10 +795,11 @@ export class RaceSession {
     shape: 'move' | 'slingshot' | 'push' | 'pit';
     tow: boolean;
     risk: 'none' | 'low' | 'empty';
+    plusOne: boolean;
   } {
     // the way to a stop, which refills both, so no warning (the step into the pits does cost tire and fuel)
     if (info.isPitTrigger || cell.tags?.includes('PIT_ENTRY')) {
-      return { shape: 'pit', tow: false, risk: 'none' };
+      return { shape: 'pit', tow: false, risk: 'none', plusOne: false };
     }
     const left = this.resourcesAfter(info);
     const low = (['tire', 'fuel'] as const).some((r) => resourceLevel(r, left[r]) === 'crit');
@@ -810,7 +814,8 @@ export class RaceSession {
             ? 'empty'
             : low
               ? 'low'
-              : 'none'
+              : 'none',
+      plusOne: info.slingshotOnly === true
     };
   }
 
@@ -900,7 +905,7 @@ export class RaceSession {
       ...(target.laneChanges ? { laneChanges: target.laneChanges } : {}),
       ...(target.drafted ? { drafted: true } : {}),
       ...(target.slingshot ? { slingshot: true } : {}),
-      ...(target.slingshotOnly ? { slingshotOnly: true } : {}),
+      ...(target.slingshotCell ? { slingshotCell: true } : {}),
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
       ...(wornCap !== null ? { wornCap } : {}),

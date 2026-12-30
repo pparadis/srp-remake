@@ -22,7 +22,7 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`skip-only-when-stuck`](#skip-only-when-stuck) | You may skip a turn only when you have no move, or only pushes or the pit entry.          |
 | **Slipstream**                                  |                                                                                           |
 | [`drafting`](#drafting)                         | End a move 1 or 2 cells behind a car and your next move wears less.                       |
-| [`slingshot`](#slingshot)                       | After two such moves in a row, one lane change is free.                                   |
+| [`slingshot`](#slingshot)                       | After two such moves in a row, one lane change is free and goes a cell further.           |
 | **The pit lane**                                |                                                                                           |
 | [`pit-entry`](#pit-entry)                       | You come in from the inside lane, one cell before the entry, and stop there for the turn. |
 | [`pit-lane`](#pit-lane)                         | In the pit lane you drive up to 5 cells a turn.                                           |
@@ -151,7 +151,7 @@ more. When a move changes lane twice or more, its card says "(2 lane changes)".
 
 **Why.** Weaving must cost something, and every lane change the same, on a straight or in a bend. #35, #100, #114
 
-**Works with.** [`slingshot`](#slingshot) waives one surcharge. [`wear-by-move-size`](#wear-by-move-size) reads the
+**Works with.** [`slingshot`](#slingshot) makes one change free, a step to the side too, and gives a cell. [`wear-by-move-size`](#wear-by-move-size) reads the
 price, not the cells. A [`squeeze`](#squeeze) has no surcharge: it stays in its lane.
 
 **In the code.** `routeGraphOf` marks the diagonal steps and `searchRoutes` adds them up (`movement_system.ts`);
@@ -381,8 +381,8 @@ have three blue streaks behind them.
 - You are in the tow when your move **ends** 1 or 2 cells behind another car in the same lane. The nearest car counts,
   whoever drives it. The pit lane never counts.
 - Your **next** move then burns 20% less fuel (x0.8) and 10% less tire (x0.9), wherever the car ahead has gone.
-- The game counts such moves in a row. A move that ends elsewhere, a skip or a stop sets the count back to 0. The grid
-  setup does not.
+- The game counts such moves in a row. A move that ends elsewhere, a skip or a stop sets the count back to 0, and a
+  [slingshot](#slingshot) starts it again. The grid setup does not.
 - A [push](#squeeze) gets the saving on its cells, not on the 7% per car. Driving in the pit lane wears nothing anyway. The
   step from the track onto the pit entry gets the saving.
 - Example: hard tires, 5 laps, small oval, 8 cells in the middle lane: 3.8 tire and 5.2 fuel, or 3.4 and 4.2 in the tow.
@@ -413,38 +413,52 @@ diagram.
 
 ### `slingshot`
 
-**You see.** After two moves in a row ending in a tow: "Slingshot ready". Lane changes that get cheaper are
-yellow diamonds. The card says so when you could not reach the cell without it.
+**You see.** After two moves in a row ending in a tow: "Slingshot ready". The lane changes it helps are yellow diamonds with
+the price you really pay, and a small "+1" marks a cell you reach only thanks to it. The card says "Slingshot: free lane
+change, one cell further. Uses it up."
 
 **The rule.**
 
 - Needs two or more moves in a row that ended in a [tow](#drafting).
-- A move with a lane change then costs 1 point less, once per move: out and back costs 1 extra instead of 2.
-- It waives the surcharge of a **diagonal** change ([`lane-change-price`](#lane-change-price)). A route whose lane
-  changes are only steps to the side has no surcharge, so there is nothing to waive.
-- Using it does not end it. It stays open as long as your moves end in a tow.
-- The lower price also counts for the cap, the budget and the [size of the move](#wear-by-move-size), and the tow saving
-  still applies.
-- Example: from the start line in lane 1 with 8 points, the furthest cell in lane 2 is 8 cells ahead instead of 7.
+- A move that ends in the next lane then costs 2 points less, but never under 1: the lane change is free, and so is one
+  cell. So you may end one cell further than straight on, for the same points.
+- That holds for every way into the next lane, a **diagonal** change or a step to the side
+  ([`lane-change-price`](#lane-change-price)).
+- The extra cell may go past your [compound's](#compounds) cap. **Not** when [worn tires](#worn-tires), empty tires or an
+  [empty tank](#worn-out) lower that cap: the slingshot then gives no cell and only waives the surcharge of a diagonal
+  change. A step to the side has none, so it keeps its full price.
+- Out and back into your own lane costs 1 extra instead of 2, and gets no cell. Straight on and a [push](#squeeze) get
+  nothing.
+- **Playing a yellow diamond uses it up**, also when you could have paid the full price. A move that gains nothing from it does
+  not. You then need two moves in a row that end in a tow again, and the one that used it is the first of them if it ends in
+  a tow.
+- The lower price also counts for the budget and the [size of the move](#wear-by-move-size). The tires and fuel of every cell
+  driven are paid, the extra one too, with the tow saving.
+- Example: on the straight of the small oval with 5 points left and a car 6 cells ahead, you end level with it, in the lane on
+  either side. Without the slingshot a lane change ends 2 cells behind it.
 
-**Why.** Following closely should pay off with a chance to pass. #55
+**Why.** Following closely should pay off with a chance to pass. #55 It only made the lane change free, so it never took a
+car further than straight on would, and the owner expected a boost. Used up, because hiding behind a car all race became
+the best plan when it stayed ready. #345
 
-**Works with.** [`drafting`](#drafting), [`lane-change-price`](#lane-change-price). Never in a [`squeeze`](#squeeze): it
-changes no lane.
+**Works with.** [`drafting`](#drafting), [`lane-change-price`](#lane-change-price), [`compounds`](#compounds),
+[`worn-tires`](#worn-tires), [`worn-out`](#worn-out). Never in a [`squeeze`](#squeeze): it changes no lane.
 
-**In the code.** The `slingshot` part of `computeValidTargets` (`movement_system.ts`), `DRAFT_SLINGSHOT_TURNS`
-(`constants.ts`), the counter `Car.slingshots` (`race_engine.ts`). Bots: a cheaper pass, nothing more. HUD:
-`TargetInfo.slingshot` and `slingshotOnly`, a toast, "slingshot" in the feed.
+**In the code.** The `slingshot` part of `computeValidTargets` (`movement_system.ts`), `DRAFT_SLINGSHOT_TURNS` and
+`SLINGSHOT_POINTS` (`constants.ts`), the counter `Car.slingshots` and the reset of `Car.draftTurns` (`applyAction`,
+`race_engine.ts`). Bots: a cheaper and longer pass, nothing more; they do not save it for later. HUD:
+`TargetInfo.slingshot`, `slingshotCell` (the text of the card) and `slingshotOnly` (the "+1"), a toast, "slingshot" in the
+feed.
 
-**Tests.** `movement_system.test.ts`, `race_engine.test.ts`, `feature_reach.test.ts` (at least one a race on both ovals).
-The diagram is under [`drafting`](#drafting).
+**Tests.** `movement_system.test.ts`, `race_engine.test.ts`, `feature_reach.test.ts` (at least one a race on both ovals, and
+one to a cell only it reaches), `bot_personalities.test.ts` (pole wins some short races, not all). The diagram is under
+[`drafting`](#drafting).
 
-**Gaps and plans.** On the small oval the slingshot often has nothing to waive: from 23 of the 32 outside-lane cells, all
-the straights included, and from 2 of the 30 middle-lane cells. There the way to the next lane starts with a step to the
-side, which has no surcharge. The inside lane and the big oval always have one. #297 looks at it. In 3-lap bot races it
-comes up 2.4 times a race on the small oval and 9.4 times on the big one, which is twice as long.
+**Gaps and plans.** The bots do not look for a tow, nor keep the slingshot for a better moment: #39. In 3-lap bot races it
+comes up 6 times a race on the small oval and 16 times on the big one, which is twice as long.
 
-**When you change it.** Try both ovals and all three lanes: they do not have the same kinds of lane change.
+**When you change it.** Try both ovals and all three lanes: they do not have the same kinds of lane change. Measure a driver who
+hides behind a car until the last lap, and how often the leader at the start of the last lap wins.
 
 ## The pit lane
 
@@ -1245,6 +1259,8 @@ long races, but at most a quarter of a Normal field, and most Easy cars get home
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2026-12-30: `slingshot` takes you one cell further than straight on, also past the cap, and makes a step to the side free as
+  well. Playing it uses it up; before, it only waived the surcharge of a diagonal change and stayed ready. #345
 - 2026-12-29b: `worn-tires` is new: a car slows down below 25, 17 and 10% tire, no longer only when the tires are empty. The setup a
   car starts on follows from it. #283
 - 2026-12-29: `wear-per-cell` and `bend-wear`: tires and fuel cost the same a cell on every track and at every race length, and

@@ -417,12 +417,14 @@ describe('hud', () => {
     renderHud(root, snap({ hover: { ...hover, drafted: true } }));
     expect(text(root, 'hud-tooltip')).toContain('Draft: less wear');
     renderHud(root, snap({ hover: { ...hover, drafted: true, slingshot: true } }));
-    expect(text(root, 'hud-tooltip')).toContain('Slingshot: the lane change is free');
+    expect(text(root, 'hud-tooltip')).toContain('Slingshot: one free lane change. Uses it up.');
     renderHud(
       root,
-      snap({ hover: { ...hover, drafted: true, slingshot: true, slingshotOnly: true } })
+      snap({ hover: { ...hover, drafted: true, slingshot: true, slingshotCell: true } })
     );
-    expect(text(root, 'hud-tooltip')).toContain('Slingshot: only in reach thanks to the draft');
+    expect(text(root, 'hud-tooltip')).toContain(
+      'Slingshot: free lane change, one cell further. Uses it up.'
+    );
     // a move that ends 1-2 cells behind a car keeps the tow for the next one
     renderHud(root, snap({ hover: { ...hover, tucksIn: true } }));
     expect(text(root, 'hud-tooltip')).toContain('Ends in the tow: less wear next move');

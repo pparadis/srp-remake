@@ -197,15 +197,15 @@ describe('drafting diagram shows the Drafting rules', () => {
       expect(towGap(ctx, id, OUTER_LEADER)).toBeNull();
     }
   });
-  it('run 1 wears less; run 2 also waives the lane-change surcharge', () => {
+  it('run 1 wears less; run 2 also waives the lane-change surcharge and gives a cell', () => {
     const [r0, r1, r2] = RUN_STAGES.map((s) => runTargets(ctx, s.run));
     expect(r0!.get(RUN_SAME_LANE)!.drafted).toBeUndefined();
     expect(r1!.get(RUN_SAME_LANE)).toMatchObject({ drafted: true });
     expect(r1!.get(RUN_SAME_LANE)!.fuelCost).toBeLessThan(r0!.get(RUN_SAME_LANE)!.fuelCost);
     expect(r1!.get(RUN_LANE_CHANGE)!.slingshot).toBeUndefined();
     expect(r1!.get(RUN_LANE_CHANGE)!.moveSpend).toBe(r0!.get(RUN_LANE_CHANGE)!.moveSpend);
-    expect(r2!.get(RUN_LANE_CHANGE)).toMatchObject({ slingshot: true });
-    expect(r2!.get(RUN_LANE_CHANGE)!.moveSpend).toBe(r2!.get(RUN_LANE_CHANGE)!.distance);
+    expect(r2!.get(RUN_LANE_CHANGE)).toMatchObject({ slingshot: true, slingshotCell: true });
+    expect(r2!.get(RUN_LANE_CHANGE)!.moveSpend).toBe(r2!.get(RUN_LANE_CHANGE)!.distance - 1);
   });
 });
 

@@ -278,7 +278,8 @@ describe('over simulated races', () => {
     let positions = 0;
     let goArounds = 0;
     let beyondTwo = 0;
-    for (const cars of [4, 8]) {
+    // 4 and 11 cars: a route past two cars of the lane is rare (once in 16 races of 4 and 8 cars, before and after #345).
+    for (const cars of [4, 11]) {
       for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
         const state = createRace(
           ctx,
@@ -306,8 +307,9 @@ describe('over simulated races', () => {
             if (info.squeezePassed || to.laneIndex === 0 || from.laneIndex === 0) continue;
             const changes = info.laneChanges ?? (to.laneIndex !== from.laneIndex ? 1 : 0);
             // A move never costs fewer points than the cells it walks; each diagonal lane change adds one (a sideways
-            // one is paid by the cell it walks, a slingshot skips the +1).
-            expect(info.moveSpend ?? 0).toBeGreaterThanOrEqual(info.distance);
+            // one is paid by the cell it walks). A slingshot into the next lane saves 2 points, down to a price of 1.
+            const saved = info.slingshotCell ? 2 : 0;
+            expect(info.moveSpend ?? 0).toBeGreaterThanOrEqual(Math.max(1, info.distance - saved));
             expect(info.moveSpend ?? 0).toBeLessThanOrEqual(info.distance + changes);
             expect(info.moveSpend ?? 0).toBeLessThanOrEqual(9);
             // a same-lane target beyond the nearest same-lane car is only ever a go-around (a route round it)

@@ -84,8 +84,8 @@ export interface HudHover {
   drafted?: boolean;
   /** A lane change of a car tucked in twice in a row: the surcharge was waived. */
   slingshot?: boolean;
-  /** A slingshot that would be out of reach with the surcharge: the tow opens this move. */
-  slingshotOnly?: boolean;
+  /** ... that also gives a cell (`TargetInfo.slingshotCell`). */
+  slingshotCell?: boolean;
   /** The move ends 1-2 cells behind a car in its lane: the car is in the tow for its next move too. */
   tucksIn?: boolean;
   /** The active car's tire and fuel (percent) before the move, to show what is left after it. */
@@ -405,10 +405,10 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
     if (h.drafted || h.slingshot) {
       const note = document.createElement('div');
       note.className = 'hud-tooltip-draft';
-      note.textContent = h.slingshotOnly
-        ? 'Slingshot: only in reach thanks to the draft'
+      note.textContent = h.slingshotCell
+        ? 'Slingshot: free lane change, one cell further. Uses it up.'
         : h.slingshot
-          ? 'Slingshot: the lane change is free'
+          ? 'Slingshot: one free lane change. Uses it up.'
           : 'Draft: less wear';
       nodes.push(note);
     }

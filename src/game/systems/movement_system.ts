@@ -8,6 +8,7 @@ import {
   PIT_SPEED,
   DRAFT_FUEL_FACTOR,
   DRAFT_TIRE_FACTOR,
+  SLINGSHOT_POINTS,
   SQUEEZE_TIRE_PER_CAR,
   WING_EFFECTS
 } from '../constants';
@@ -30,9 +31,12 @@ export interface TargetInfo {
   laneChanges?: number;
   // Set only when the car ended its last move tucked in behind a car: its tire and fuel cost carry the draft discount.
   drafted?: true;
-  // Set only on a slingshot: a lane change of a car that has been tucked in long enough, whose surcharge was waived.
+  // Set only on a slingshot: a lane change that costs less because the car has been tucked in long enough. Playing it
+  // uses the slingshot up (#345).
   slingshot?: true;
-  // Set only on a slingshot that would be out of reach with the surcharge: the draft is what opens this move.
+  // Set only on a slingshot that also carries the car a cell further than straight on (not on worn or empty resources).
+  slingshotCell?: true;
+  // Set only on a slingshot that would be out of reach at the full price: the draft is what opens this move.
   slingshotOnly?: true;
 }
 
@@ -41,8 +45,10 @@ interface MovementOptions {
   box?: number;
   // The car ended its last move tucked in behind a car (not where it stands now: the leader has moved on by then).
   drafted?: boolean;
-  // ... and has done so for DRAFT_SLINGSHOT_TURNS moves in a row: a lane change skips the +1 surcharge.
+  // ... and has done so for DRAFT_SLINGSHOT_TURNS moves in a row: a lane change is a slingshot.
   slingshotReady?: boolean;
+  // The slingshot also gives a cell: worn or empty tires and an empty tank do not lower the car's cap.
+  slingshotCell?: boolean;
 }
 
 interface MovementCostRates {
@@ -275,13 +281,17 @@ export function computeValidTargets(
     return computePitLaneTargets(trackIndex, startCell, occupied, maxSteps, options, costs);
   }
 
-  const routes = searchRoutes(trackIndex, startCell, occupied, maxSteps);
+  // Drafting: the car ended its last move tucked in behind a car (see draftSystem).
+  const drafted = options.drafted === true;
+  const slingshotReady = drafted && options.slingshotReady === true;
+  const slingshotCell = slingshotReady && options.slingshotCell === true;
+
+  // A slingshot is priced under its route, which may cost more than the car has: search that much further.
+  const reach = slingshotCell ? maxSteps + SLINGSHOT_POINTS : maxSteps;
+  const routes = searchRoutes(trackIndex, startCell, occupied, reach);
   // Fewest steps per cell, in discovery order.
   const dist = new Map<string, number>([[startCellId, 0]]);
   for (const [id, route] of routes) dist.set(id, route.minSteps);
-
-  // Drafting: the car ended its last move tucked in behind a car (see draftSystem).
-  const drafted = options.drafted === true;
 
   const targets = new Map<string, TargetInfo>();
   for (const [cellId, d] of dist.entries()) {
@@ -309,16 +319,16 @@ export function computeValidTargets(
       if (d !== 1) continue;
     }
     const steps = route?.steps ?? d;
-    let moveSpend = route?.price ?? computeMoveSpend(d, startCell.laneIndex, cell.laneIndex);
-    // Slingshot: after enough moves in a row ended tucked in, a route with a lane change skips the +1 surcharge. The
-    // walk itself is still paid.
+    const fullPrice = route?.price ?? computeMoveSpend(d, startCell.laneIndex, cell.laneIndex);
+    // Slingshot (#345): a move into the next lane skips the point of its lane change, a surcharge or a step to the side,
+    // and gets a cell on top. A move that gets no cell (out and back, or a car slowed by its tires or tank) only skips a
+    // surcharge.
+    const extraCell =
+      slingshotCell && route !== undefined && cell.laneIndex !== startCell.laneIndex;
     const slingshot =
-      drafted &&
-      options.slingshotReady === true &&
-      route !== undefined &&
-      route.laneChanges >= 1 &&
-      moveSpend > steps;
-    if (slingshot) moveSpend -= 1;
+      extraCell || (slingshotReady && route !== undefined && route.price > route.steps);
+    const discount = extraCell ? SLINGSHOT_POINTS : slingshot ? 1 : 0;
+    const moveSpend = Math.max(1, fullPrice - discount);
     if (moveSpend > maxSteps) continue;
 
     const info: TargetInfo = {
@@ -331,7 +341,8 @@ export function computeValidTargets(
     if (drafted) info.drafted = true;
     if (slingshot) {
       info.slingshot = true;
-      if (moveSpend + 1 > maxSteps) info.slingshotOnly = true;
+      if (extraCell) info.slingshotCell = true;
+      if (fullPrice > maxSteps) info.slingshotOnly = true;
     }
     targets.set(cellId, info);
   }

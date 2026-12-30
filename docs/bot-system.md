@@ -37,10 +37,10 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 | -------------------- | ---------- | ----------- | --------- | ---------- | -------- | ----- | ----- | -------------------------------- | -------------------------------------------------------------- |
 | balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 0     | 0     | 0 / 0                            | the pre-personality Normal bot                                 |
 | Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 4     | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-7 on medium), risks tire        |
-| Steady               | 1          | 48          | 1         | -3         | 0        | 0     | 0     | 0 / 0                            | even spend, inner lane, few lane changes                       |
-| Racer                | 1          | 2           | 0.7       | +2         | 30       | 7     | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
+| Steady               | 1          | 48          | 1         | 0          | 0        | 0     | 0     | 0 / 0                            | even spend, inner lane                                         |
+| Racer                | 1          | 2           | 0.7       | +2         | 30       | 5     | 10    | 0 / 0                            | hunts positions, passes with lane changes, hates queuing       |
 | Defender             | 1          | 2           | 1.2       | -8         | 0        | 0     | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
-| Strategist (pit)     | 1          | 2           | 0.8       | 0          | 0        | 0     | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
+| Strategist (pit)     | 1          | 2           | 0.6       | 0          | 0        | 0     | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
 | Adaptive (Hard only) | 1          | 0           | 0.9       | 0          | 0        | 0     | 0     | 0 / 0                            | Hard's own taste, see below                                    |
 
 - `wearWeight` multiplies a move's tire+fuel cost; `shareWeight` is the points per point the remaining moves' even
@@ -402,8 +402,8 @@ suggested setup does not pick because the bots count a stop as dearer than it is
 
 ## Drafting (issues #55 and #98)
 
-Bots see the draft through the targets' `tireCost`, `fuelCost` and `moveSpend` (the slingshot is just a cheaper
-pass); there is no separate "tuck in" term yet. `wearPerCell` and `bestSetup` do not price the discount, which is small.
+Bots see the draft through the targets' `tireCost`, `fuelCost` and `moveSpend` (the slingshot is just a cheaper,
+longer pass); there is no separate "tuck in" term yet. `wearPerCell` and `bestSetup` do not price the discount, which is small.
 `tools/bot_bench.ts` prints **overtakes per race** (position swaps in the standings) to watch for trains.
 
 Since #98 the tow is judged at the END of a move (see `docs/movement-spec.md`), so bots get it constantly without
@@ -419,6 +419,29 @@ the teens. With `--laps 5,8,12 --seeds 4`:
 
 The Hard < Normal < Easy < Autopilot ordering holds, and `--setups` still passes the wing gate (no setup dominates; hard
 medium now wins a race length too).
+
+### The slingshot that gives a cell (#345)
+
+The bots do not plan for a slingshot: they take it when the longer or cheaper lane change scores best, which it does about
+nine times in ten for a cell only it reaches. Three style numbers moved with the rule, because the styles drifted apart: on
+the small oval the best and the worst were 1.03 places apart (210 races, seeds 1 to 6), over the bound of 0.9.
+
+- Steady no longer minds a lane change (`laneChange` -3 to 0): it left the extra cells to the others.
+- Strategist values the inner lane less (`innerLane` 0.8 to 0.6): it was the best by 0.7 places.
+- Racer minds a queue less (`queue` 7 to 5): a tow is now worth more. It also saves tires: of 8 Normal cars over 16 laps of the
+  small oval 23.5% run dry (360 races), against 26.1% without this change and 24.2% before the rule.
+
+The spread is then 0.52 on the small oval and 1.03 on the big one (0.42 and 1.91 before the rule). Before and after, races of 11
+Normal bots (60 a column) and the four levels against each other (192 races a track, laps 5/8/12):
+
+|                                             | small, 5 laps | small, 8  | small, 12  | big, 5    | big, 8    | big, 12   |
+| ------------------------------------------- | ------------- | --------- | ---------- | --------- | --------- | --------- |
+| Overtakes a race                            | 73 / 113      | 108 / 169 | 161 / 183  | 183 / 283 | 198 / 242 | 244 / 293 |
+| Lead changes a race                         | 0.8 / 7.1     | 2.6 / 5.9 | 8.9 / 13.4 | 10 / 31   | 8 / 23    | 14 / 30   |
+| Leader at the start of the last lap wins, % | 100 / 63      | 83 / 88   | 78 / 78    | 97 / 30   | 97 / 92   | 85 / 87   |
+
+Average place, small oval: Hard 1.24 / 1.20, Normal 1.76 / 1.80, Easy 2.99 / 2.99. Big oval: Hard 1.22 / 1.34, Normal 1.78 / 1.66,
+Easy 3.00 / 3.00. Autopilot is last in all.
 
 ## The pace plan and the setup search (#148)
 
@@ -451,7 +474,7 @@ personality numbers in this section were measured before #297 unless they say so
 - **Personalities** do not dominate (no one wins 30% or more of the 5-car races), but the spread is wider than it was
   before the resource model (about 0.2): the best (Pusher, 2.75) and the worst (Racer, 3.50) are 0.75 places apart,
   because Racer avoids queueing behind a car and so gives up the tow's saving. The test bound is 0.9, and the
-  win-rate cap 35% (30.5% measured).
+  win-rate cap 35% (30.5% measured). For the numbers since #345 see "The slingshot that gives a cell" above.
 - **Known gaps** (#311, each an `it.fails` test named `KNOWN GAP`, which goes red when it closes), on `oval16_3lanes`: the
   Defender alone on the track never leaves lane 3, and the scripted strategist is second from last on the grid in 74 of 227
   3-lap races (149 before #297). Four others closed with #297: every compound is the fastest at some length for a lone car,
@@ -460,6 +483,6 @@ personality numbers in this section were measured before #297 unless they say so
   55% fuel, and never pushing past).
 - **The scripted strategist since #297** (on the suggested setup, 960 seeds): over 3 laps it places 2.54 and wins 125 of 234
   from pole; over 5 laps 2.04, and it wins 234 of 234 from pole; over 8 laps 2.53. It never stops, so over 12 laps it is
-  last.
+  last. Since the slingshot gives a cell (#345) it places 2.41 over 5 laps and wins 117 of 234 from pole.
 - **Known, left open:** no stop at 8 laps on the small oval (hard tires last); `--setups` against three Normal bots (not the
   lone-car gate) is noisy.

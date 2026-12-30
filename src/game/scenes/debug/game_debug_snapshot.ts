@@ -86,6 +86,7 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     ...(info.laneChanges ? { laneChanges: info.laneChanges } : {}),
     ...(info.drafted ? { drafted: true } : {}),
     ...(info.slingshot ? { slingshot: true } : {}),
+    ...(info.slingshotCell ? { slingshotCell: true } : {}),
     ...(info.slingshotOnly ? { slingshotOnly: true } : {})
   }));
 

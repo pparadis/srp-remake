@@ -152,6 +152,20 @@ const HAND: { name: string; start: string; cars: string[]; move: string; edit?: 
     edit: { draftTurns: 2 }
   },
   {
+    name: 'slingshot with a step to the side, 5 points left, a car 6 cells ahead (#345)',
+    start: 'Z02_L2_00',
+    cars: ['Z08_L2_00'],
+    move: 'Z08_L1_00',
+    edit: { draftTurns: 2, budgetLeft: 5 }
+  },
+  {
+    name: 'slingshot on worn tires: no cell (#345)',
+    start: 'Z02_L2_00',
+    cars: ['Z08_L2_00'],
+    move: 'Z08_L3_00',
+    edit: { draftTurns: 2, tire: 20 }
+  },
+  {
     name: 'pack of four in the next lane, passed by the free lane (#102)',
     start: 'Z16_L2_00',
     cars: ['Z18_L1_00', 'Z19_L1_00', 'Z20_L1_00', 'Z21_L1_00'],

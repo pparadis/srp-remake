@@ -215,8 +215,18 @@ describe('RaceSession: the marker of a target', () => {
 
   it('tells an ordinary move, a slingshot, a push past a car and the way into the pits apart', () => {
     const inTow = markers({ cellId: 'Z05_L1_00', draftTurns: 2 }, { cellId: 'Z07_L1_00' });
-    expect(inTow.get('Z06_L1_00')).toEqual({ shape: 'move', tow: true, risk: 'none' });
+    expect(inTow.get('Z06_L1_00')).toEqual({
+      shape: 'move',
+      tow: true,
+      risk: 'none',
+      plusOne: false
+    });
     expect(inTow.get('Z06_L2_00')).toMatchObject({ shape: 'slingshot', tow: false });
+    // "+1" only on the cells the slingshot opens: the last ones it reaches, not one that was in reach anyway (#345)
+    const plusOne = [...inTow].filter(([, m]) => m.plusOne);
+    expect(plusOne.some(([id]) => id.includes('_L2_'))).toBe(true);
+    expect(plusOne.every(([, m]) => m.shape === 'slingshot')).toBe(true);
+    expect(inTow.get('Z06_L2_00')!.plusOne).toBe(false);
     // two cars side by side leave only the way straight through
     const session = solo({ botCars: 2 });
     const [me, a, b] = session.cars as [Car, Car, Car];
@@ -227,7 +237,7 @@ describe('RaceSession: the marker of a target', () => {
     const [push, info] = [...session.validTargets].find(([, t]) => t.squeezePassed)!;
     expect(session.markerOf(session.cellMap.get(push)!, info).shape).toBe('push');
     const pit = markers({ cellId: 'Z20_L1_00', tire: 1 }, { cellId: 'Z05_L1_00' });
-    expect(pit.get('PIT_00')).toEqual({ shape: 'pit', tow: false, risk: 'none' });
+    expect(pit.get('PIT_00')).toEqual({ shape: 'pit', tow: false, risk: 'none', plusOne: false });
   });
 
   it('gives no warning in the pit lane, which is driven for free, however low the car', () => {
@@ -673,17 +683,20 @@ describe('RaceSession: solo', () => {
     me.setup.compound = 'medium';
     session.recomputeTargets();
     session.drainFeel();
-    // 8 cells into lane 2 cost 9 without the slingshot: past the 8-move cap, so only the draft opens it
-    const only = [...session.validTargets].find(([, t]) => t.slingshotOnly);
+    // the furthest cell of lane 2 costs 10 without the slingshot: past the 8-move cap, so only the draft opens it
+    const only = [...session.validTargets].find(
+      ([id, t]) => t.slingshotOnly && t.moveSpend === 8 && id.includes('_L2_')
+    );
     expect(only).toBeDefined();
     expect(session.selectTarget(only![0])).toBe(true);
     expect(hud(session).selection).toMatchObject({
       slingshot: true,
-      slingshotOnly: true,
+      slingshotCell: true,
       moveSpend: 8
     });
 
     expect(session.applyLocal({ type: 'move', targetCellId: only![0] })).toBe(true);
+    expect(hud(session).cars.find((c) => c.carId === me.carId)).toMatchObject({ draftTurns: 0 });
     expect(session.drainFeel().filter((e) => e.type === 'slingshot')).toHaveLength(1);
     expect(session.logLines.filter((line) => /^You .*slingshot$/.test(line.text))).toHaveLength(1);
     expect(session.drainFeel().filter((e) => e.type === 'slingshot')).toHaveLength(0);
