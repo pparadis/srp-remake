@@ -754,7 +754,7 @@ body[data-screen='race'] #statusLine {
   text-align: center;
 }
 
-#hud.is-picking .hud-infield > :not(.hud-turnbar) {
+#hud.is-picking:not(.is-floating) .hud-infield > :not(.hud-turnbar) {
   visibility: hidden;
 }
 
@@ -1712,6 +1712,11 @@ span.hud-crit::before {
 
 #hud .hud-actions button {
   pointer-events: auto;
+}
+
+/* in the middle of the board now: an off button lets a pan, a pinch or the wheel through */
+#hud .hud-actions button:disabled {
+  pointer-events: none;
 }
 
 /* the results and the replay bar have the buttons that count there; a lap toast would lie on the results */
