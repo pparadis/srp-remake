@@ -1,6 +1,6 @@
 // The standard race measurements (#371): the same races on two versions of the code, one markdown table.
 // `npm run measure -- [before] [after] [--full] [--columns S5,B8]`; before and after are git refs or checkout
-// directories (default: main and this checkout). Each side runs on its own `src/` and tracks; the measuring code and
+// directories (default: origin/main and this checkout). Each side runs on its own `src/` and tracks; the measuring code and
 // its drivers are the ones of this checkout, copied next to them.
 import { execFileSync, fork } from 'node:child_process';
 import {
@@ -63,9 +63,10 @@ function snapshot(source: string, dir: string): string {
   return name;
 }
 
-function play(dir: string, job: string[]): Promise<Samples> {
+function play(dir: string, job: string[], signal: AbortSignal): Promise<Samples> {
   return new Promise((resolve, reject) => {
-    const child = fork(join(dir, 'tools', 'measure.ts'), ['--job', ...job]);
+    const child = fork(join(dir, 'tools', 'measure.ts'), ['--job', ...job], { signal });
+    child.on('error', reject);
     let samples: Samples | null = null;
     child.on('message', (message) => (samples = message as Samples));
     child.on('exit', (code) =>
@@ -80,44 +81,47 @@ async function main(): Promise<void> {
   const at = args.indexOf('--columns');
   const keys = at >= 0 ? must(args[at + 1], 'columns').split(',') : COLUMNS.map((c) => c.key);
   const refs = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
-  const sources = [refs[0] ?? 'main', refs[1] ?? here];
+  const sources = [refs[0] ?? 'origin/main', refs[1] ?? here];
   const tmp = mkdtempSync(join(tmpdir(), 'srp-measure-'));
-  try {
-    const dirs = [join(tmp, 'before'), join(tmp, 'after')];
-    const names = sources.map((s, i) => snapshot(s, must(dirs[i], 'dir')));
-    const sides: [Samples[], Samples[]] = [keys.map(() => ({})), keys.map(() => ({}))];
-    // each job fills its slot when done; the rows are put back in order after
-    const results: Samples[] = [];
-    const jobs = dirs.flatMap((dir, side) =>
-      keys.flatMap((key, column) => GROUPS.map((group) => ({ dir, side, key, column, group })))
-    );
-    let next = 0;
-    const worker = async () => {
-      while (next < jobs.length) {
-        const i = next++;
-        const job = must(jobs[i], 'job');
-        results[i] = await play(job.dir, [job.key, job.group, mode]);
-      }
-    };
-    await Promise.all(Array.from({ length: availableParallelism() }, worker));
-    jobs.forEach((job, i) =>
-      Object.assign(must(sides[job.side]?.[job.column], 'column'), results[i])
-    );
-    const size = SIZES[mode];
-    console.log(
-      [
-        `**${names[0]} → ${sources[1] === here ? 'this checkout' : names[1]}**, ${mode} run. S = small oval, B = big oval, with the laps.`,
-        '',
-        table(keys, sides),
-        '',
-        `Bold: the difference is larger than the noise (±: two standard errors of the difference, same seeds). About one cell in twenty can be bold by chance.`,
-        `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; driving styles ${size.styles * 5}; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
-        '',
-        ...DRIVERS.map((d) => `- **${d.name}:** ${d.does}.`)
-      ].join('\n')
-    );
-  } finally {
+  // On any way out, a failed job and Ctrl-C too: stop the workers and take the copies away.
+  const stop = new AbortController();
+  process.on('exit', () => {
+    stop.abort();
     rmSync(tmp, { recursive: true, force: true });
-  }
+  });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(1));
+  const dirs = [join(tmp, 'before'), join(tmp, 'after')];
+  const names = sources.map((s, i) => snapshot(s, must(dirs[i], 'dir')));
+  const sides: [Samples[], Samples[]] = [keys.map(() => ({})), keys.map(() => ({}))];
+  // each job fills its slot when done; the rows are put back in order after
+  const results: Samples[] = [];
+  const jobs = dirs.flatMap((dir, side) =>
+    keys.flatMap((key, column) => GROUPS.map((group) => ({ dir, side, key, column, group })))
+  );
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const i = next++;
+      const job = must(jobs[i], 'job');
+      results[i] = await play(job.dir, [job.key, job.group, mode], stop.signal);
+    }
+  };
+  await Promise.all(Array.from({ length: availableParallelism() }, worker));
+  jobs.forEach((job, i) =>
+    Object.assign(must(sides[job.side]?.[job.column], 'column'), results[i])
+  );
+  const size = SIZES[mode];
+  console.log(
+    [
+      `**${names[0]} → ${sources[1] === here ? 'this checkout' : names[1]}**, ${mode} run. S = small oval, B = big oval, with the laps.`,
+      '',
+      table(keys, sides),
+      '',
+      `Bold: the difference is larger than the noise (±: two standard errors of the difference, same seeds). About one cell in twenty can be bold by chance.`,
+      `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; driving styles ${size.styles * 5}; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
+      '',
+      ...DRIVERS.map((d) => `- **${d.name}:** ${d.does}.`)
+    ].join('\n')
+  );
   console.error(`${((performance.now() - started) / 1000).toFixed(0)} s`);
 }

@@ -256,7 +256,7 @@ backend `seed.contract.test.ts`. The base behaviours that still hold:
 ## Standard measurements
 
 `npm run measure -- [before] [after] [--full] [--columns S5,B8]` (`tools/measure.ts`, #371) plays the same races on two
-versions of the code (git refs or checkout directories; default `main` and this checkout) and prints one markdown table:
+versions of the code (git refs or checkout directories; default `origin/main` and this checkout) and prints one markdown table:
 both ovals at 5, 8 and 12 laps, the race numbers of 11 Normal bots, the bot levels, the driving styles and the win rate
 of each scripted driver (`tools/scripted_drivers.ts`), with the noise and a mark on real differences. A proposal or PR
 that changes rules or bots shows this table. Quick is about a minute and only finds big changes; the full run, for the
