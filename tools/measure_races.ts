@@ -156,7 +156,7 @@ function driverWins(ctx: RaceContext, driver: Driver, laps: number, seed: number
 }
 
 // The seeds that put car 1 on each grid slot equally often: with equal pace the slot decides the race.
-function evenSeeds(races: number, cars: number): number[] {
+export function evenSeeds(races: number, cars: number): number[] {
   const perSlot = new Map<number, number>();
   const seeds: number[] = [];
   for (let seed = 1; seeds.length < Math.ceil(races / cars) * cars; seed += 1) {

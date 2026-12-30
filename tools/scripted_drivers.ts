@@ -134,7 +134,7 @@ export const DRIVERS: Driver[] = [
   },
   {
     name: 'Soft tires flat out',
-    does: 'soft tires, the biggest move every turn, towards the inside; pits when it must',
+    does: 'soft tires and the high wing, the biggest move every turn, towards the inside; pits when it must',
     setup: (suggested) => ({ ...suggested, compound: 'soft', wing: 'high' }),
     act: (ctx, state) => habit(ctx, state, { flatOut: true })
   }

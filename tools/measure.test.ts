@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import track from '../public/tracks/oval16_3lanes.json';
 import { createRaceContext } from '../src/game/race/race_engine';
+import { gridSlots } from '../src/game/systems/bot_style';
 import type { TrackData } from '../src/game/types/track';
-import { compare, GROUPS, measure, table } from './measure_races';
+import { compare, evenSeeds, GROUPS, measure, table } from './measure_races';
 
 describe('the standard measurements (#371)', () => {
   it('marks only a difference larger than the noise of the same races', () => {
@@ -18,6 +19,13 @@ describe('the standard measurements (#371)', () => {
     expect(table(['S5'], [side([1, 2]), side([3, 4])])).toContain(
       '| Lead changes a race | **1.5 → 3.5** ±0.0 |'
     );
+  });
+
+  it('starts a scripted driver from each grid slot equally often, so 25% is even', () => {
+    const slots = evenSeeds(40, 4).map((seed) => gridSlots(seed, 4)[0]);
+    expect([0, 1, 2, 3].map((slot) => slots.filter((s) => s === slot).length)).toEqual([
+      10, 10, 10, 10
+    ]);
   });
 
   it('gives the same numbers twice', () => {
