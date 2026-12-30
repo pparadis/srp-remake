@@ -82,6 +82,9 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
    `flock /tmp/srp-remake-heavy.lock <command>`, with environment variables before `flock`. Keep a measuring run to
    about a minute.
 6. Whoever plans the work does not run two tasks that edit the same files at the same time.
+   A big change to what the player sees is split before anyone starts (more PRs are fine): each PR changes one thing the
+   owner can see and try on its preview and can go live by itself, one after the other where they share files. An author
+   whose PR grows past that stops and splits it.
 7. Final report: the result first, then the PR number and check status, what was not checked, and what the owner must
    decide. A question that does not block goes to the pinned issue "Open questions for the owner" (#321) through the
    coordinator, so it is not lost in a report.
