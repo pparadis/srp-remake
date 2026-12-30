@@ -414,7 +414,7 @@ diagram.
 ### `slingshot`
 
 **You see.** After two moves in a row ending in a tow: "Slingshot ready". The lane changes it helps are yellow diamonds with
-the price you really pay, and a small "+1" marks a cell you reach only thanks to it. The card says "Slingshot: free lane
+the price you really pay, and a small "+1" marks a cell of the next lane you reach only thanks to it. The card says "Slingshot: free lane
 change, one cell further. Uses it up."
 
 **The rule.**
