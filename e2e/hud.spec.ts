@@ -63,6 +63,7 @@ for (const size of [
     await quickRace(page, { bots: 10, laps: 1 });
     await expect(page.getByTestId('hud-feed')).toHaveAttribute('open', ''); // the feed starts open = largest HUD
     await expect(tid(page, 'hud-standing-row')).toHaveCount(11);
+    await expect(tid(page, 'tower-car')).toHaveCount(11);
     await expect(tid(page, 'status-line')).toBeHidden();
 
     const track = await page.evaluate(async () => {
@@ -72,7 +73,9 @@ for (const size of [
       const ys = pts.map((p) => p.y);
       return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
     });
-    for (const id of ['hud-card', 'hud-standings', 'hud-feed']) {
+    // the full table opens too, in the column of the feed
+    await tid(page, 'hud-drawer-toggle').click();
+    for (const id of ['hud-card', 'hud-tower', 'hud-standings', 'hud-feed', 'hud-drawer-toggle']) {
       const box = (await tid(page, id).boundingBox())!;
       const apart =
         box.x + box.width <= track.l ||

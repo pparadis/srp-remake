@@ -241,6 +241,34 @@ describe('hud', () => {
     expect(root.querySelector('[data-testid="hud-standing-row"]')!.textContent).toContain('Fin');
   });
 
+  it('the tower says for each plate what its row of the table shows, and has the lap in bulbs', () => {
+    const cars = [
+      car(3, { isBot: true, style: 'Racer', lap: 2, progress: 40, state: 'PITTING' }),
+      car(2, { name: 'Zoe', lap: 2, progress: 35 }),
+      car(1, { isBot: true, progress: 5, state: 'DNF' })
+    ];
+    renderHud(root, snap({ cars, toPlay: [2, 1] }));
+    const labels = () =>
+      [...root.querySelectorAll('[data-testid="tower-car"]')].map((el) =>
+        el.getAttribute('aria-label')
+      );
+    expect(labels()).toEqual([
+      'P1: Car 3 · Racer, Lap 2 / 2, in the pits, has played this round',
+      'P2: Zoe, your car, Lap 2 / 2, gap +5, playing now',
+      'P3: Car 1, Lap 1 / 2, gap +1L, out of the race'
+    ]);
+    const lap = root.querySelector('[data-testid="tower-lap"]')!;
+    expect(lap.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    // nobody's car (a race only watched): the leader's lap
+    renderHud(
+      root,
+      snap({ cars: [car(3, { finished: true, lap: 2 })], myCarId: null, finished: true })
+    );
+    expect(text(root, 'hud-lap')).toBe('Finished');
+    expect(lap.classList.contains('is-finished')).toBe(true);
+    expect(labels()).toEqual(['P1: Car 3, Finished']);
+  });
+
   it('shows tooltip, debug text and feed only when given', () => {
     renderHud(root, snap());
     expect(root.querySelector('[data-testid="hud-tooltip"]')).toHaveProperty('hidden', true);
@@ -509,7 +537,7 @@ describe('hud', () => {
     expect(text(root, 'hud-banner')).toBe('Pit exit blocked - push out (-7% tire per car) or skip');
   });
 
-  it('a picked target shows its card beside the cell; Move here and Cancel ask the scene', () => {
+  it('a picked target shows its card in the infield, or beside the cell once zoomed in; Move here and Cancel ask the scene', () => {
     const card = () => root.querySelector<HTMLElement>('[data-testid="hud-select"]')!;
     renderHud(root, snap());
     expect(card().hidden).toBe(true);
@@ -529,8 +557,9 @@ describe('hud', () => {
     root.getBoundingClientRect = () => new DOMRect(0, 20, 874, 288);
     Object.defineProperty(card(), 'offsetWidth', { value: 400 });
     Object.defineProperty(card(), 'offsetHeight', { value: 110 });
-    renderHud(root, snap({ selection: pick }));
+    renderHud(root, snap({ selection: pick, zoomedIn: true }));
     expect(card().hidden).toBe(false);
+    expect(root.classList.contains('is-picking')).toBe(true);
     expect(text(root, 'hud-select-info')).toBe('Move 6 - tire 80% → 76% - fuel 90% → 87%');
     expect(text(root, 'hud-select-confirm')).toBe('Move here');
     const inScreen = () => {
@@ -544,6 +573,12 @@ describe('hud', () => {
     };
     // the cell is 80 px down the HUD, too near the top for the card above it: it stands at the side
     expect(inScreen().left + 400).toBeLessThan(700);
+    // the whole track again: the infield is style.css's to place, nothing of the old spot stays
+    renderHud(root, snap({ selection: pick }));
+    expect(card().getAttribute('style')).toBeNull();
+    expect(root.classList.contains('is-floating')).toBe(false);
+    renderHud(root, snap({ selection: pick, smallInfield: true })); // a tablet held upright
+    expect(inScreen().left).toBeGreaterThan(0);
 
     const commands: string[] = [];
     const listener = (event: Event) =>
@@ -554,7 +589,7 @@ describe('hud', () => {
     window.removeEventListener('srp:hud-command', listener);
     expect(commands).toEqual(['confirm-move', 'cancel-move']);
 
-    renderHud(root, snap({ selection: { ...pick, x: 100, y: 300, isPit: true } }));
+    renderHud(root, snap({ selection: { ...pick, x: 100, y: 300, isPit: true }, zoomedIn: true }));
     expect(text(root, 'hud-select-confirm')).toBe('Pit here');
     // near the bottom: above the cell
     expect(inScreen().top + 110).toBeLessThan(280);
@@ -612,7 +647,7 @@ describe('hud', () => {
     expect(rows()).toEqual([['No moves yet']]);
   });
 
-  it('a click on a standings row asks the scene to follow that car, All cars to follow none', () => {
+  it('a click on a standings row or a plate of the tower asks the scene to follow that car, All cars to follow none', () => {
     const commands: unknown[] = [];
     const listener = (event: Event) => commands.push((event as CustomEvent).detail);
     window.addEventListener('srp:hud-command', listener);
@@ -621,10 +656,12 @@ describe('hud', () => {
     root
       .querySelector<HTMLElement>('[data-testid="hud-standing-row"][data-car-id="3"] td')!
       .click();
+    root.querySelector<HTMLElement>('[data-testid="tower-car"][data-car-id="1"]')!.click();
     root.querySelector<HTMLButtonElement>('[data-testid="hud-follow-clear"]')!.click();
     window.removeEventListener('srp:hud-command', listener);
     expect(commands).toEqual([
       { type: 'follow-car', carId: 3 },
+      { type: 'follow-car', carId: 1 },
       { type: 'follow-car', carId: null }
     ]);
   });

@@ -71,7 +71,7 @@ menu (`SetupPanel`), which edits a setup with `setup_edit.ts`:
 ### Drafting on screen
 
 The rules are [`drafting`](features.md#drafting) and [`slingshot`](features.md#slingshot) (#83, #93, #98). The car card shows "In the tow 1/2" and then "In the tow - slingshot ready"; on a phone
-a short chip just under the top bar says it instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
+a short chip in the infield says it instead ("» DRAFT 1/2", gold "» SLINGSHOT"; `.hud-draft-short`), which pulses once when it appears and when the count goes up (none under `prefers-reduced-motion`).
 
 On the board:
 
@@ -126,7 +126,7 @@ several turns), so the scene animates the difference:
 - Input (`register_camera_gestures.ts`): two fingers pinch (the world point under them stays under them), one finger on the
   empty board pans once it has moved past the tap slop (a press on a car or a button never pans, and a tap still selects a
   target at any zoom), the wheel zooms about the pointer, a double tap on the empty board fits again, and so does the
-  `Fit` button (a canvas button next to Skip, shown only while zoomed in).
+  `Fit` button (next to Skip, shown only while zoomed in).
 - Follow: when the player's car is on turn again and has moved since it was last centred, the camera brings it to the
   middle of the free area, as far as the pan limit allows (`RaceScene.maybeFollowMyCar`). Solo has no "your turn
   begins" event (the bots play inside the refresh), hence the cell test. Only while zoomed in.
@@ -145,7 +145,7 @@ several turns), so the scene animates the difference:
   of two server states, round the cars as they stood). Drawn faint and without a fade under `prefers-reduced-motion`,
   and not at all in the e2e build (screenshots) unless `?anim`. The `C` key hides both with the targets.
 - `window.__srp.overlays()` (test hook) returns the preview and the trails as drawn.
-- **Following a car (issue #135):** click a car's row in the standings, or tap its car on the board, to follow it: the
+- **Following a car (issue #135):** click a car's plate on the number tower or its row in the standings, or tap its car on the board, to follow it: the
   race feed shows only its lines ("Race feed · Car 3"), a panel lists its moves over its last lap (lap, cells, move
   points, tire and fuel used, pit stops) and the board draws that lap as a faint white line with a dot where each move
   ended. Click or tap it again, or "All cars", to stop. A tap near one of your own targets still picks the target.

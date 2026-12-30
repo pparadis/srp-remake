@@ -7,7 +7,7 @@ description: Debug tools guide: F and C overlays, Copy debug, the sandbox (?sand
 
 - In‑game debug:
   - Press `F` to toggle forwardIndex overlay (also shows full cell debug text in the HUD); `C` toggles cars+moves.
-  - The race screen's Menu button (under the car card, in the top bar on a phone, #348) holds the next two, the sound and
+  - The race screen's Menu button (at the end of the wall under the track, in the top bar on a phone, #348) holds the next two, the sound and
     the frame rate. A toast says that a copy worked.
   - “Copy debug” button copies a JSON snapshot with car + movement context.
   - “Copy bot debug” button copies structured bot decision traces.

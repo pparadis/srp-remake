@@ -53,15 +53,27 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   with the colors. A token is a container of [frame and car, turned with the road] and [number, upright]; the tail of the
   car stays free for a driver mark (#347). The track is drawn from `pitArea` (`rendering/pit_area.ts`), as distances from the lane-1
   line, so its edges are true curves and a car in lane 3 is clear of the kerb (`track_edges.test.ts`).
-- The HUD (car card, turn banner, standings, hover tooltip, race feed, results table) is DOM, not canvas:
+- The HUD (car card, number tower, turn banner, standings, hover tooltip, race feed, results table) is DOM, not canvas:
   `src/ui/hud.ts` renders the `srp:hud` snapshot that `RaceSession.hudSnapshot()` builds (`RaceScene.emitHud()`
   sends it). Add HUD data to the snapshot there; keep `hud.ts` free of Phaser. The car setup menu, on the grid and at a pit stop, is DOM too
   (`src/ui/setup_panel.ts`, #159: a modal over the HUD that scrolls on a short screen with its buttons stuck in view,
   starts under the top bar on a phone, and shows a copy of the turn timer, `.turn-timer-copy`; its edits are
   `src/game/systems/setup_edit.ts`). There are no buttons in the canvas: Setup, Skip turn and Fit are `.hud-actions`
-  under the board, and `hud-menu` (under the car card, in the phone's top bar) holds the sound, the three Copy debug
+  in the infield, and `hud-menu` (at the end of the wall, in the phone's top bar) holds the sound, the three Copy debug
   tools, the frame rate and the keys. They send a `HudCommand` (`srp:hud-command`), and the snapshot says what they offer
   (`canSkip`, `canSetup`, `zoomedIn`).
+- The number tower (#348, `src/ui/tower.ts`) is the standings: one plate (`carPlate`) per car, the leader on top, at the left
+  on every screen. Rows and their light-bulb numbers stand still; `renderTower` moves the plate buttons between them and
+  animates each from the row it had (`translateY` in whole rows, so all rows must keep the same height and no gap;
+  `composite: 'add'`, so a swap during a swap does not jump; none under `prefers-reduced-motion`). DOM order is the
+  standings order, for the keyboard and a screen reader. A plate's label and title say what its row of the table does
+  (`carLabel`). Signs: sky edge = yours, amber pointer = on turn, dim bulbs = has played, white edge = followed, and a mark
+  on the end of the plate for pits (P), out (x) and finished (checkers). A new mark for bots (#347) goes on the left end.
+  The full table (names, styles, laps, gaps) opens with the Standings button, on a phone with the feed and the chat.
+- In the infield (#348): `.hud-infield` holds the banner, the timer, the car's status chips and the buttons, and the card of
+  a picked move takes their place. `RaceScene.placeInfieldPanel` writes where that is (`infieldBox` in `pit_area.ts`) to
+  `--infield-x/y/w/h`. Zoomed in, or with an infield under 80 px high (`smallInfield`), `#hud.is-floating` puts them at the
+  bottom of the board and the card beside its cell. On a phone the infield is about 90 px high: a new line there needs room.
 - The look (#348): the paints are `PALETTE` in `src/game/palette.ts` (canvas, `paint('red')`) and the same custom
   properties in `style.css`; `palette.test.ts` compares the two and checks every text pair at 4.5:1. A new color is a
   paint, not a hex value. Pages are sky blue with white cards, race panels are navy; `--ink`, `--edge`, `--alarm` and so
@@ -82,16 +94,16 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   screen while they show. Phaser can stay at the old size after a phone rotation (its `orientationchange` handler eats
   the size change), so `keepGameSizeInSync` (`src/game/game_size.ts`) re-applies the container's size to the game. The
   race screen is landscape-only (portrait shows `hud-rotate`). Under `(max-height: 500px)`
-  (`COMPACT_HUD_QUERY` in `src/ui/layout.ts`, same query in `style.css`) the car card is a top bar, standings and the
-  feed sit in a drawer (`hud-drawer-toggle`). That bar is one line, 34 px, from 640 px wide: a container query on
+  (`COMPACT_HUD_QUERY` in `src/ui/layout.ts`, same query in `style.css`) the car card is a top bar beside the tower (else
+  a white wall under the track), the standings table and the feed sit in a drawer (`hud-drawer-toggle`). That bar is one line, 34 px, from 640 px wide: a container query on
   `.hud-left` drops the name and the meter bars, never a number, and the car's status (tow, pit advice, PITTING, out of
-  fuel) is chips under it (`.hud-status`). Safari leaves a `flex-basis` out when it sizes the bar: give a part a `width`.
+  fuel) is chips in the infield (`.hud-status`). Safari leaves a `flex-basis` out when it sizes the bar: give a part a `width`.
   Try a layout in WebKit too (`npx playwright install webkit`, not in CI). Each HUD panel says where it takes
   room from the track with the `--hud-dock` CSS property; `RaceScene.centerTrack()` fits the track to what is left
-  (`hudGutters`). Tap to move: a tap on the board (no drag) picks the nearest target in reach
+  (`hudGutters`, which keeps clear of the notch and the home bar too). Tap to move: a tap on the board (no drag) picks the nearest target in reach
   (`RaceSession.selectTarget`, cleared on every turn change); the HUD card's Move here / Cancel send
   `srp:hud-command`, and Move here goes through the same path as a drop (`resolvePlayerDragDrop`). Drag still works.
-  Both cards of a move (dragged or hovered, and tapped) are placed by `placeMoveCard` (`hud.ts`, `placeCard` in
+  The card of a move (dragged or hovered, and the tapped one while `is-floating`) is placed by `placeMoveCard` (`hud.ts`, `placeCard` in
   `layout.ts`) from their real size: always whole inside the safe area and under the top bar, then off the moves
   (`HudSnapshot.movesAt`) and the buttons, then near the cell. Do not place one with CSS offsets.
   Copying a cell id on press only happens with the F overlay on. `e2e/mobile.spec.ts` covers it. Add to Home Screen:
@@ -111,7 +123,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   The engine has no log of its own; `HudSnapshot.log` carries `{ text, kind, mine }` and `hud.ts` styles by kind. The feed
   starts open except in the compact (phone) layout. A rule or resource that should be said goes in `feedLines`, with a case in
   `race_feed.test.ts`.
-- Follow a car (#135): a click on its standings row (`srp:hud-command` `follow-car`) or a tap on its token
+- Follow a car (#135): a click on its plate or its standings row (`srp:hud-command` `follow-car`) or a tap on its token
   (`RaceScene.tapBoard`: a target in reach wins, and the token the player may drag is never followed) calls
   `RaceSession.followCar` (again: stop; "All cars" too). The session keeps 500 feed lines and shows the last 30, only the
   followed car's (`carId`) while one is followed. It also keeps each car's last 24 moves (`CarMove`: cells, move points,

@@ -6,6 +6,7 @@ import indexHtml from '../../index.html?raw';
 import track from '../../public/tracks/oval16_3lanes.json';
 import type { TrackData } from '../game/types/track';
 import { RaceSession } from '../game/race/race_session';
+import { sortCarsByProgress } from '../game/systems/ordering_system';
 import { mountHud, renderHud, renderResults } from './hud';
 
 const TRACK = track as unknown as TrackData;
@@ -93,6 +94,27 @@ describe('race session -> HUD', () => {
     const lines = [...tid('hud-feed-list').children].map((li) => li.textContent);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.every((line) => line!.startsWith('Car 2'))).toBe(true);
+  });
+
+  it("the tower has the engine's order all race long, one plate a row, as the table does", () => {
+    const session = newSession(6, 2);
+    const orders = new Set<string>();
+    for (let turn = 0; turn < 60 && !session.finished; turn += 1) {
+      session.recomputeTargets();
+      render(session);
+      const standings = sortCarsByProgress(session.race.cars, session.cellMap, {
+        turnOrder: session.race.turn.order,
+        trackIndex: session.ctx.trackIndex
+      }).map((c) => String(c.carId));
+      const plates = [...tid('tower-list').children].map((row) =>
+        [...row.querySelectorAll('button')].map((b) => b.dataset.carId).join()
+      );
+      expect(plates).toEqual(standings);
+      expect(all('hud-standing-row').map((row) => row.dataset.carId)).toEqual(standings);
+      orders.add(plates.join());
+      playMyTurn(session);
+    }
+    expect(orders.size).toBeGreaterThan(3);
   });
 
   it('a car behind the line reads lap 0/N in the standings, pole 1/N', () => {

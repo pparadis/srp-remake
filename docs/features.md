@@ -740,8 +740,8 @@ ones replay to.
 
 ### `leader-first`
 
-**You see.** The banner says when you play: "you play next", "you play in 3". Cars that have played are dimmed in the
-standings.
+**You see.** The banner says when you play: "you play next", "you play in 3". Cars that have played have
+dim bulbs on the number tower, and are dimmed in the standings.
 
 **The rule.**
 

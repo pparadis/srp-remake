@@ -102,6 +102,18 @@ describe('hudGutters', () => {
     expect(hudGutters(hud, new DOMRect(0, 0, 844, 390)).bottom).toBe(53);
   });
 
+  it('keeps clear of the notch and the home bar, the padding of the HUD, where no panel does', () => {
+    const hud = createHud();
+    hud.style.padding = '0 47px 21px 47px';
+    panel(hud, { x: 0, y: 0, w: 127, h: 340 }, 'left'); // the tower, its paint under the notch
+    expect(hudGutters(hud, new DOMRect(0, 0, 844, 340), 4)).toEqual({
+      left: 131,
+      right: 47,
+      top: 0,
+      bottom: 21
+    });
+  });
+
   it('measures from the canvas, not the page', () => {
     const hud = createHud();
     panel(hud, { x: 30, y: 20, w: 200, h: 100 }, 'left');

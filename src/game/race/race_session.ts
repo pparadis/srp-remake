@@ -90,6 +90,7 @@ export interface HudView {
   showCarsAndMoves: boolean;
   showForwardIndex: boolean;
   zoomedIn?: boolean;
+  smallInfield?: boolean;
   /** Page coordinates of a cell (the hover tooltip is placed there). */
   cellScreenPos: (cellId: string) => { x: number; y: number } | null;
 }
@@ -1017,6 +1018,7 @@ export class RaceSession {
       canSkip: this.canSkip(),
       canSetup: this.canSetup(),
       zoomedIn: view.zoomedIn ?? false,
+      smallInfield: view.smallInfield ?? false,
       carsMoving: this.moving,
       cars: ordered.map((car) => this.hudCar(car)),
       ...(this.sandbox ? { sandbox: this.editing ? ('edit' as const) : ('play' as const) } : {}),

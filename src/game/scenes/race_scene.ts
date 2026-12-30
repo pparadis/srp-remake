@@ -49,6 +49,7 @@ import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
 import { drawTrack as drawTrackGraphics } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
+import { infieldBox, pitArea } from './rendering/pit_area';
 import { roadPath } from './rendering/road_path';
 import {
   centerOn,
@@ -64,7 +65,7 @@ import { registerCameraGestures } from './input/register_camera_gestures';
 import { carColor } from '../systems/spawn_system';
 import { registerRaceSceneInputHandlers } from './input/register_race_scene_input_handlers';
 import { registerSandboxInputHandlers } from './input/register_sandbox_input_handlers';
-import { hudGutters } from '../../ui/layout';
+import { hudGutters, isCompactHud } from '../../ui/layout';
 import type { HudCommand } from '../../ui/hud';
 import { validateMoveAttempt } from '../systems/move_validation_system';
 import { resolvePlayerDragDrop } from './turns/resolve_player_drag_drop';
@@ -170,6 +171,7 @@ export class RaceScene extends Phaser.Scene {
   private viewTween: Phaser.Tweens.Tween | null = null;
   /** The HUD was last told that the player has zoomed in (its Fit button shows). */
   private fitShown = false;
+  private smallInfield = false;
   // The preview of the move the player is about to make, and the last move of each car (docs/strategy-and-feel.md).
   private gPreview!: Phaser.GameObjects.Graphics;
   private gTow!: Phaser.GameObjects.Graphics;
@@ -1154,7 +1156,7 @@ export class RaceScene extends Phaser.Scene {
     const h = this.scale.height;
     const hud = document.getElementById('hud');
     const css = hud
-      ? hudGutters(hud, this.game.canvas.getBoundingClientRect())
+      ? hudGutters(hud, this.game.canvas.getBoundingClientRect(), isCompactHud() ? 4 : 10)
       : { left: 0, right: 0, top: 0, bottom: 0 };
     const gl = css.left * s;
     const gr = css.right * s;
@@ -1162,7 +1164,7 @@ export class RaceScene extends Phaser.Scene {
     const bottom = css.bottom * s;
     const zoom = Phaser.Math.Clamp(
       Math.min((w - gl - gr) / (maxX - minX), (h - top - bottom) / (maxY - minY)),
-      0.4 * s,
+      0.3 * s, // the big oval beside the tower on a small phone
       s
     );
     this.fit = {
@@ -1179,7 +1181,27 @@ export class RaceScene extends Phaser.Scene {
       bottom,
       scale: s
     };
+    if (hud) this.placeInfieldPanel(hud, this.fit);
     this.applyView();
+  }
+
+  // Tells style.css where the infield of the fitted track is on the page: "Your turn" and the buttons stand there (#348).
+  private placeInfieldPanel(hud: HTMLElement, fit: Fit) {
+    const view = viewOf(fit, FITTED);
+    const box = infieldBox(pitArea(this.track));
+    const place = {
+      x: (box.x - view.cx) * view.zoom + fit.w / 2,
+      y: (box.y - view.cy) * view.zoom + fit.h / 2,
+      w: box.w * view.zoom,
+      h: box.h * view.zoom
+    };
+    const small = place.h / fit.scale < 80; // "Your turn", a chip and the buttons
+    const changed = small !== this.smallInfield;
+    this.smallInfield = small;
+    if (changed) this.emitHud();
+    for (const [name, value] of Object.entries(place)) {
+      hud.style.setProperty(`--infield-${name}`, `${Math.round(value / fit.scale)}px`);
+    }
   }
 
   // The camera for the fit and the player's view; the HUD shows its Fit button once the player has zoomed in.
@@ -1584,6 +1606,7 @@ export class RaceScene extends Phaser.Scene {
     const snapshot = this.session.hudSnapshot({
       hoverCell: this.hoverCell,
       zoomedIn: this.fitShown,
+      smallInfield: this.smallInfield,
       showCarsAndMoves: this.showCarsAndMoves,
       showForwardIndex: this.showForwardIndex,
       cellScreenPos: (cellId) => this.cellScreenPos(cellId)
