@@ -61,8 +61,9 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 2. After a merge, whoever merged runs `gh pr list --json number,mergeStateStatus` and reports any PR that now
    conflicts (`DIRTY`) and puts it back to draft.
    Whoever merged (the coordinator, if the owner did) also updates the plans: remove `in-progress` from what is closed,
-   tick the step in the roadmap (#346) and the PR's parent plan, and search open issues (`gh issue list --state open
---search "<text>"`) for the plan number and removed or renamed names. Fix facts only; what a plan wants is the owner's.
+   tick the step in the roadmap (#346) and the PR's parent plan, and search open issues for the plan number and for
+   removed or renamed names (`gh issue list --state open --search "<text>"`). Fix facts only; what a plan wants is
+   the owner's.
 3. By default you do not review or merge your own PR, and a merge needs the owner's go-ahead. The owner can say
    otherwise for a PR, a kind of work (dependency updates, say) or a whole plan: the coordinator states that in the
    task, and it covers what the owner named and nothing more. The reviewer reads the code, does not rely on the
