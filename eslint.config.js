@@ -203,6 +203,18 @@ export default [
     }
   },
   {
+    // Playwright loads a config and a reporter by their default export.
+    files: ['tools/screens/playwright.config.ts', 'tools/screens/reporter.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        noPrivateIdentifier,
+        noConstEnum,
+        topLevelFunctionDeclaration
+      ]
+    }
+  },
+  {
     files: ['backend/**/*.{js,ts,mjs,cjs}'],
     languageOptions: {
       globals: {

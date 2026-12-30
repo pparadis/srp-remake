@@ -174,6 +174,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - CI runs the full suite and the 2 shards (about 2.5 min). Watch it with `gh run watch` (or `gh run watch <id>`).
 - The e2e (`--mode test`) build caps the game at 10 fps (`src/game/index.ts`); `npm run probe:cpu` measures the browser CPU
   seconds of a variant (see `tools/cpuProbe.mjs`).
+- For a change a player sees, also run `npm run check:screens` (under the heavy lock; the race-hud guide says how) and
+  look at the pictures.
 
 ## Common Tasks
 

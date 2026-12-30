@@ -37,6 +37,7 @@ coverage/
 
 # Playwright
 playwright-report/
+tools/screens/out/
 test-results/
 .claude/worktrees/
 .neon
