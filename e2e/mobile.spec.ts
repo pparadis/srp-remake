@@ -450,7 +450,7 @@ test('phone: the card of a picked move stays clear of the top bar, in the screen
     expect(card.y + card.height, label).toBeLessThanOrEqual(320);
   }
   // zoomed in, the infield is not where it was: a panel again, beside the cell
-  await page.mouse.move(320, 160);
+  await page.mouse.move(600, 160);
   await page.mouse.wheel(0, -500);
   await expect(tid(page, 'hud-fit')).toBeVisible();
   await expect(tid(page, 'hud-select')).not.toHaveCSS('box-shadow', 'none');
