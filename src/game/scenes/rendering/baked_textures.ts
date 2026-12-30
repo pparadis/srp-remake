@@ -45,7 +45,7 @@ function bake(
 export type MarkerShape =
   /** an ordinary move: a white circle */
   | 'move'
-  /** the tow makes its lane change free: a yellow diamond */
+  /** a lane change the slingshot makes cheaper: a yellow diamond */
   | 'slingshot'
   /** straight past the cars ahead, for tire: an arrow along the road */
   | 'push'
@@ -184,6 +184,28 @@ export function warningTexture(scene: Phaser.Scene): string {
     ctx.lineTo(0, 0.4);
     ctx.moveTo(0, 3);
     ctx.lineTo(0, 3.01);
+    ctx.stroke();
+  });
+}
+
+/** Only the slingshot reaches this cell: a "+1" at the marker's lower right, drawn like the "!". */
+export function plusOneTexture(scene: Phaser.Scene): string {
+  return bakeCentred(scene, 'marker-plus-one', (ctx) => {
+    ctx.translate(11, 9.5);
+    ctx.beginPath();
+    ctx.roundRect(-7.5, -5.5, 15, 11, 5.5);
+    ctx.fillStyle = PALETTE.navy;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = PALETTE.amber;
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(0, 0);
+    ctx.moveTo(-2.5, -2.5);
+    ctx.lineTo(-2.5, 2.5);
+    ctx.moveTo(2, -1.8);
+    ctx.lineTo(3.8, -3);
+    ctx.lineTo(3.8, 3);
     ctx.stroke();
   });
 }

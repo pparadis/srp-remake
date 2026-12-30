@@ -6,6 +6,7 @@ import { must } from '../../must';
 import {
   bakeFactor,
   markerTexture,
+  plusOneTexture,
   towTexture,
   warningTexture,
   type MarkerShape
@@ -21,6 +22,8 @@ export interface TargetMarker {
   tow: boolean;
   /** The move leaves the tire under 10% or the fuel under 20% (low), or none of one (empty). */
   risk: 'none' | 'low' | 'empty';
+  /** In reach only thanks to the slingshot. */
+  plusOne: boolean;
   /** Picked with a tap: Move here is next. */
   picked: boolean;
   cost: string;
@@ -30,6 +33,7 @@ interface Marker {
   tow: Phaser.GameObjects.Image;
   plate: Phaser.GameObjects.Image;
   warning: Phaser.GameObjects.Image;
+  plusOne: Phaser.GameObjects.Image;
   cost: Phaser.GameObjects.Text;
 }
 
@@ -50,7 +54,7 @@ export class TargetMarkers {
   /** Shows `markers`; whatever was shown before is hidden or reused. */
   show(markers: readonly TargetMarker[]): void {
     markers.forEach((m, i) => {
-      const { tow, plate, warning, cost } = (this.pool[i] ??= this.make());
+      const { tow, plate, warning, plusOne, cost } = (this.pool[i] ??= this.make());
       tow.setPosition(m.x, m.y).setRotation(m.angle).setVisible(m.tow);
 
       const key = markerTexture(this.scene, {
@@ -65,6 +69,7 @@ export class TargetMarkers {
         .setRotation(m.shape === 'push' ? m.angle : 0)
         .setVisible(true);
       warning.setPosition(m.x, m.y).setVisible(m.risk !== 'none');
+      plusOne.setPosition(m.x, m.y).setVisible(m.plusOne);
 
       const color = m.picked ? '#ffffff' : PALETTE.navy;
       if (cost.style.color !== color) cost.setColor(color);
@@ -90,6 +95,7 @@ export class TargetMarkers {
       tow: image(towTexture(this.scene), 10),
       plate: image('__DEFAULT', 11),
       warning: image(warningTexture(this.scene), 47),
+      plusOne: image(plusOneTexture(this.scene), 47),
       cost: this.scene.add
         .text(0, 0, '', {
           fontFamily: UI_FONT,

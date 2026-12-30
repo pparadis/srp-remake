@@ -39,6 +39,7 @@ interface Reach {
   /** the car ended the move 1-2 cells behind a car */
   endedTucked: number;
   slingshots: number;
+  slingshotOnly: number; // ... that end where only the slingshot reaches
   squeezes: number;
   /** ... played although the car had a normal move on the track (#331) */
   squeezesByChoice: number;
@@ -75,6 +76,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     inTow: 0,
     endedTucked: 0,
     slingshots: 0,
+    slingshotOnly: 0,
     squeezes: 0,
     squeezesByChoice: 0,
     pitOrSkips: 0,
@@ -125,6 +127,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
         reach.moves += 1;
         if (towBefore) reach.inTow += 1;
         if ((car.draftTurns ?? 0) >= 1) reach.endedTucked += 1;
+        if (info.slingshotOnly) reach.slingshotOnly += 1;
         if (info.squeezePassed) reach.squeezes += 1;
         if (info.squeezePassed && !maySkip) reach.squeezesByChoice += 1;
         if ((info.laneChanges ?? 0) >= 2) reach.multiLaneChange += 1;
@@ -164,7 +167,7 @@ describe.each([
     console.log(
       `${name}: reach over ${reach.races} races, ${reach.moves} moves: ` +
         `in tow ${pct(reach.inTow, reach.moves).toFixed(1)}%, ended tucked ${pct(reach.endedTucked, reach.moves).toFixed(1)}%, ` +
-        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race, squeezes ${(reach.squeezes / reach.races).toFixed(1)}/race (${reach.squeezesByChoice} of ${reach.squeezes} by choice), only a push or the pit entry ${reach.pitOrSkips}, ` +
+        `slingshots ${(reach.slingshots / reach.races).toFixed(1)}/race (${(reach.slingshotOnly / reach.races).toFixed(1)} to a cell only it reaches), squeezes ${(reach.squeezes / reach.races).toFixed(1)}/race (${reach.squeezesByChoice} of ${reach.squeezes} by choice), only a push or the pit entry ${reach.pitOrSkips}, ` +
         `multi lane change ${reach.multiLaneChange}, passes 2+ cars ${reach.passesTwoOrMore}, lane changes ${pct(reach.laneChanges, reach.moves).toFixed(1)}%, ` +
         `pit stops ${(reach.pitStops / reach.races).toFixed(1)}/race`
     );
@@ -182,6 +185,11 @@ describe.each([
       'moves that ended tucked in, %'
     ).toBeGreaterThanOrEqual(10);
     expect(reach.slingshots / reach.races, 'slingshots per race').toBeGreaterThanOrEqual(1);
+    // the extra cell of #345: 5.5 a race on the small oval, 13.6 on the big one
+    expect(
+      reach.slingshotOnly / reach.races,
+      'slingshots per race to a cell only they reach'
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('a car with other moves pushes past the one ahead now and then, not all the time (#331) [squeeze]', () => {

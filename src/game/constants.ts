@@ -140,7 +140,7 @@ export const FUEL_LOAD_STEP = 5;
  * A car ends a move in the slipstream when it lands within `DRAFT_RANGE` cells directly
  * behind another car in its lane. While drafting, the next move applies `DRAFT_FUEL_FACTOR`
  * and `DRAFT_TIRE_FACTOR` to wear. After `DRAFT_SLINGSHOT_TURNS` consecutive drafted moves
- * a lane change skips its +1 move point surcharge (the slingshot), whether the car it followed is still there or not.
+ * a lane change is a slingshot (#345), whether the car it followed is still there or not. Playing one uses it up.
  */
 export const DRAFT_RANGE = 2;
 /** Fuel wear multiplier while in a tow (< 1 = cheaper). */
@@ -149,6 +149,8 @@ export const DRAFT_FUEL_FACTOR = 0.8;
 export const DRAFT_TIRE_FACTOR = 0.9;
 /** Consecutive tow turns needed to unlock the slingshot lane-change. */
 export const DRAFT_SLINGSHOT_TURNS = 2;
+/** Move points a slingshot into the next lane saves: the lane change itself, and one cell more. */
+export const SLINGSHOT_POINTS = 2;
 
 /**
  * Tire (percent) a squeeze, "push past" on screen, costs per car passed, on top of the wear of its cells (#331,

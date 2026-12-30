@@ -39,7 +39,8 @@ export interface Car {
   moveCycle: MoveCycle;
   // True once the car has played a turn; the grid setup (compound, wing) can only change before that.
   setupLocked?: boolean;
-  // Consecutive turns this car has begun in a draft (see draftSystem): the slingshot needs DRAFT_SLINGSHOT_TURNS.
+  // Consecutive turns this car has begun in a draft (see draftSystem): the slingshot needs DRAFT_SLINGSHOT_TURNS, and
+  // playing it starts the count again.
   draftTurns?: number;
   // Slingshot moves this car has played (a counter, so a client can tell from two states that one just landed).
   slingshots?: number;

@@ -4,7 +4,8 @@
 //     --base https://pparadis.github.io/srp-remake/pr-preview/pr-342/
 //
 // --cars: one cell per car, car 1 first. A car put in its own pit box has had its service.
-// Optional: --player (the player's car number, 1), --budget (its move points left), --lap (laps every car has
+// Optional: --player (the player's car number, 1), --budget (its move points left), --tow (its
+// moves in a row that ended in a tow, 0; 2 opens the slingshot), --lap (laps every car has
 // completed, 1), --laps (race length, 5), --track (oval16_3lanes), --base (the live game). To edit the position first,
 // press E on the page.
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ const { values } = parseArgs({
     cars: { type: 'string' },
     player: { type: 'string', default: '1' },
     budget: { type: 'string' },
+    tow: { type: 'string', default: '0' },
     lap: { type: 'string', default: '1' },
     laps: { type: 'string', default: '5' },
     track: { type: 'string', default: 'oval16_3lanes' },
@@ -52,8 +54,11 @@ state.cars.forEach((car, i) => {
   const refused = editCar(ctx, state, car.carId, {
     cellId: car.cellId,
     lapCount: Number(values.lap),
-    ...(i + 1 === player && values.budget !== undefined
-      ? { budgetLeft: Number(values.budget) }
+    ...(i + 1 === player
+      ? {
+          draftTurns: Number(values.tow),
+          ...(values.budget !== undefined ? { budgetLeft: Number(values.budget) } : {})
+        }
       : {})
   });
   if (refused) throw new Error(refused);

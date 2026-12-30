@@ -10,8 +10,8 @@ const ctx = createRaceContext(track as unknown as TrackData);
 
 // The seed decides the personalities, the grid and the play order. These are the acceptance tests of
 // the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
-// The spread bound is 0.9: a tow saves fuel and tire, and Racer (queue 7) avoids queueing behind a car, so it gives some of
-// that saving up. Pulling it further in (queue 4) also strengthens Normal and takes Hard's lead away (#148, #297).
+// The spread bound is 0.9, measured 0.52 (0.72 on other seeds): a tow saves fuel and tire and opens the slingshot, and Racer
+// (queue 5) avoids queueing behind a car, so it gives some of that up (#148, #297, #345).
 describe('personalities do not dominate', () => {
   // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
   // so every personality also starts from every grid slot.
@@ -73,22 +73,33 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
 
   it('does not win all 5-lap races (it won 100 % from pole before the seeded grid)', () => {
     expect(winRate).toBeLessThan(0.5);
-    // 2.04 over 960 races, 1.88 to 2.44 in blocks of 48; always winning from second on the grid too would make it 1.77
+    // 2.41 over 960 races since #345, 2.25 to 2.67 in blocks of 48 (2.04 before)
     expect(avgPlace).toBeGreaterThan(1.8);
   });
 
-  it('is still decided largely by where the grid puts it: pole wins', () => {
-    const pole = fiveLaps.filter((f) => f.grid === 0);
-    expect(pole.length).toBeGreaterThan(5);
-    expect(pole.every((f) => f.place === 1)).toBe(true); // 234 of 234 over 960 races
+  // Pole won all 234 of 960 races until the slingshot gave a cell (#345, the owner's choice): 117 of 234 since, 43 to 55 %
+  // in blocks of 240. Leading must stay worth more than an even share (25 %), and must not decide the race again.
+  const wide = Array.from({ length: 240 }, (_slot, i) => i + 1).map((seed) =>
+    playBenchRace(ctx, ['scripted', 'normal', 'normal', 'normal'], 5, seed)
+  );
+
+  it('[slingshot] wins from pole more often than an even share over 5 laps, but not every time', () => {
+    const pole = wide.flatMap((r) => r.finishers).filter((f) => f.slot === 0 && f.grid === 0);
+    expect(pole.length).toBeGreaterThan(40);
+    const wins = pole.filter((f) => f.place === 1).length / pole.length;
+    expect(wins).toBeGreaterThan(0.3);
+    expect(wins).toBeLessThan(0.7);
   });
 
   it('wins some of the 5-lap races', () => {
-    expect(winRate).toBeGreaterThan(0.05); // measured 27 %
+    // 8 % here, 12 % over 960 races (27 % before #345); a block of 48 has 2 to 16 of its poles, so use the wide sample
+    expect(wide.filter((r) => r.finishers[0]!.slot === 0).length / wide.length).toBeGreaterThan(
+      0.05
+    );
   });
 
   it('finishes better than third on average over 5 laps', () => {
-    expect(avgPlace).toBeLessThan(3.0); // measured 1.92
+    expect(avgPlace).toBeLessThan(3.0); // measured 2.25
   });
 
   // #283: before the worn tires these won 80, 60 and 82 % of 240 races, on tires that were empty for the last turns.
@@ -110,7 +121,7 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
         const { finishers } = playBenchRace(ctx, [...lineup], 5, seed, undefined, [soft]);
         return finishers[0]!.slot === 0;
       });
-      expect(wins.length / seeds.length).toBeLessThanOrEqual(0.25); // 0 of 240
+      expect(wins.length / seeds.length).toBeLessThanOrEqual(0.25); // 4 of 240 since #345, 0 before
     }
   );
 

@@ -870,7 +870,7 @@ describe('drafting turns and the slingshot [drafting] [slingshot]', () => {
     expect(towed.fuelCost).toBeLessThan(plain.fuelCost);
   });
 
-  it('two moves in a row that end tucked in open the slingshot: a lane change without its surcharge', () => {
+  it('two moves in a row that end tucked in open the slingshot: a lane change without its surcharge, and a cell', () => {
     const state = draftRace();
     const car1 = state.cars[0]!;
     expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z06_L1_00' }).ok).toBe(true); // 2 behind car 2
@@ -885,8 +885,15 @@ describe('drafting turns and the slingshot [drafting] [slingshot]', () => {
     const offered = [...computeTargets(ctx, state, car1).values()];
     const slingshots = offered.filter((t) => t.slingshot);
     expect(slingshots.length).toBeGreaterThan(0);
-    // a lane change that cost its cells plus 1 now costs the cells
-    for (const t of slingshots) expect(t).toMatchObject({ drafted: true, moveSpend: t.distance });
+    const full = computeTargets(ctx, state, { ...car1, draftTurns: 1 });
+    for (const [id, t] of computeTargets(ctx, state, car1)) {
+      if (!t.slingshot) continue;
+      expect(t.drafted).toBe(true);
+      // 2 points less than without it, never under 1; cells without a full price are out of reach at it
+      const price = full.get(id)?.moveSpend;
+      if (price) expect(t.moveSpend).toBe(Math.max(1, price - 2));
+      else expect(t.slingshotOnly).toBe(true);
+    }
     // a same-lane move has no surcharge to waive
     expect(computeTargets(ctx, state, car1).get('Z08_L1_00')?.slingshot).toBeUndefined();
   });
@@ -933,8 +940,68 @@ describe('drafting turns and the slingshot [drafting] [slingshot]', () => {
     expect(result).toMatchObject({ ok: true, moveSpend: info.moveSpend });
     expect(tire - car1.tire).toBeCloseTo(info.tireCost, 9);
     expect(fuel - car1.fuel).toBeCloseTo(info.fuelCost, 9);
-    expect(car1.moveCycle.spent[0]).toBe(3);
+    expect(car1.moveCycle.spent[0]).toBe(2);
     expect(car1.slingshots).toBe(1);
+    expect(car1.draftTurns).toBe(0); // used up
+  });
+
+  it('a slingshot is used up: ending it tucked in is the first move of a new run (#345)', () => {
+    const state = draftRace();
+    const car1 = state.cars[0]!;
+    car1.draftTurns = 5;
+    state.cars[2]!.cellId = 'Z09_L2_00';
+    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z08_L2_00' }).ok).toBe(true);
+    expect(car1.slingshots).toBe(1);
+    expect(car1.draftTurns).toBe(1);
+  });
+
+  it('a slingshot is kept by a move that gains nothing from it (#345)', () => {
+    const state = draftRace();
+    const car1 = state.cars[0]!;
+    car1.draftTurns = 2;
+    expect(applyAction(ctx, state, { type: 'move', targetCellId: 'Z07_L1_00' }).ok).toBe(true);
+    expect(car1.draftTurns).toBe(3);
+    // worn tires: a step to the side has no surcharge to waive
+    const worn = draftRace();
+    const slow = worn.cars[0]!;
+    Object.assign(slow, { cellId: 'Z20_L3_00', draftTurns: 2, tire: 20 });
+    worn.cars[2]!.cellId = 'Z25_L2_00';
+    expect(applyAction(ctx, worn, { type: 'move', targetCellId: 'Z24_L2_00' }).ok).toBe(true);
+    expect(slow.slingshots ?? 0).toBe(0);
+    expect(slow.draftTurns).toBe(3);
+  });
+
+  it.each([
+    { car: 'fresh tires', edit: { tire: 25 }, extra: true },
+    { car: 'worn tires', edit: { tire: 24.9 }, extra: false },
+    { car: 'empty tires', edit: { tire: 0 }, extra: false },
+    { car: 'an empty tank', edit: { fuel: 0 }, extra: false }
+  ])('$car: the slingshot gives a cell past the cap: $extra (#345)', ({ edit, extra }) => {
+    const state = draftRace();
+    const car1 = state.cars[0]!;
+    Object.assign(car1, { draftTurns: 2 }, edit);
+    state.cars[1]!.cellId = 'Z20_L1_00';
+    const cap = resources.moveCap(car1);
+    const changes = [...computeTargets(ctx, state, car1)]
+      .filter(([id]) => ctx.cellMap.get(id)!.laneIndex === 2)
+      .map(([, t]) => t);
+    expect(Math.max(...changes.map((t) => t.distance)) > cap).toBe(extra);
+    expect(Math.max(...changes.map((t) => t.moveSpend!))).toBe(cap);
+    expect(changes.some((t) => t.slingshotCell)).toBe(extra);
+  });
+
+  it('5 points left and a car 6 cells ahead: the slingshot ends level with it, on both sides (#345)', () => {
+    const state = humans();
+    const [c1, c2, c3] = state.cars as [Car, Car, Car];
+    Object.assign(c1, { cellId: 'Z02_L2_00', draftTurns: 2 });
+    Object.assign(c2, { cellId: 'Z08_L2_00' });
+    Object.assign(c3, { cellId: 'Z20_L3_00' });
+    c1.moveCycle = { index: 4, spent: [resources.cycleBudget(c1) - 5, 0, 0, 0, 0] };
+    const price = (id: string) => computeTargets(ctx, state, c1).get(id)?.moveSpend;
+    expect([price('Z08_L1_00'), price('Z08_L3_00')]).toEqual([5, 5]);
+    expect([price('Z09_L1_00'), price('Z09_L3_00')]).toEqual([undefined, undefined]);
+    c1.draftTurns = 1;
+    expect([price('Z08_L1_00'), price('Z08_L3_00')]).toEqual([undefined, undefined]);
   });
 
   it('a drafted move that is not a slingshot is not counted as one', () => {

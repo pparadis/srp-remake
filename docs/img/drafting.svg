@@ -3,7 +3,7 @@
 <rect x="0" y="0" width="840" height="1315" fill="#0b0f14"/>
 <text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Drafting: the tow and the slingshot</text>
 <text x="40" y="70" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Tucked in: 2 cells or fewer behind a car in your own lane, judged at the end of a move.</text>
-<text x="40" y="88" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Once: the next move wears less. Twice in a row: the next lane change is free.</text>
+<text x="40" y="88" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Once: the next move wears less. Twice in a row: one lane change is free and goes a cell further.</text>
 <rect x="40" y="108" width="760" height="325.2" rx="10" fill="#111821" stroke="#2a3642"/>
 <text x="60" y="136" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Where you are tucked in</text>
 <text x="60" y="154" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">The number is the gap to the car ahead. Not in the next lane, not further back.</text>
@@ -222,10 +222,12 @@
 <text x="460" y="1175.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">3-cell lane change</text>
 <text x="60" y="1210.4" fill="#e6edf3" font-size="12" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Run 2: tucked in twice in a row: the slingshot</text>
 <text x="60" y="1228.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">4-cell move in your lane: fuel 1.1 (tow discount)</text>
-<rect x="60" y="1236.4" width="166.5" height="36" rx="4" fill="#59636e" />
-<text x="143.3" y="1259.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3 cells</text>
+<rect x="60" y="1236.4" width="110" height="36" rx="4" fill="#59636e" />
+<text x="115" y="1259.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2 cells</text>
+<rect x="173" y="1236.4" width="53.5" height="36" rx="4" fill="url(#hatch)" stroke="#59636e" stroke-dasharray="4 3"/>
+<text x="199.8" y="1259.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">free</text>
 <rect x="229.5" y="1236.4" width="53.5" height="36" rx="4" fill="url(#hatch)" stroke="#5aa9ff" stroke-dasharray="4 3"/>
 <text x="256.3" y="1259.4" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">+0</text>
-<text x="301" y="1261.4" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 3</text>
-<text x="460" y="1261.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">3-cell lane change: slingshot, surcharge waived</text>
+<text x="301" y="1261.4" fill="#5fd38a" font-size="18" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">= 2</text>
+<text x="460" y="1261.4" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">3-cell lane change: one cell and the change free</text>
 </svg>

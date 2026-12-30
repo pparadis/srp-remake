@@ -80,18 +80,19 @@ On the board:
   says you are in the tow): blue while counting, gold when the slingshot is open
   (`RaceSession.draftLinks()`, `RaceScene.drawTow()`; redrawn on a turn change and hidden while cars glide).
 - **Targets** (`RaceSession.markerOf`, drawn by `target_markers.ts`): each is one marker with its price, told by its shape as
-  well as its color. A white circle is an ordinary move, a yellow diamond a slingshot (the lane change is free), a pink arrow
-  along the road a push past a car, a purple square the way into the pits. Two marks can come with it: three blue
-  streaks behind it when the move ends in a tow (1-2 behind a car in its lane, `endsTucked`), and the red "!" of a low
-  tire or fuel. The picked one is larger and red.
+  well as its color. A white circle is an ordinary move, a yellow diamond a slingshot, a pink arrow
+  along the road a push past a car, a purple square the way into the pits. Three marks can come with it: three blue
+  streaks behind it when the move ends in a tow (1-2 behind a car in its lane, `endsTucked`), the red "!" of a low
+  tire or fuel at the upper right, and "+1" at the lower right of a cell that only the slingshot reaches. The picked one is
+  larger and red.
 - **Cars:** nobody is faded. Your car always has a thin blue frame, filled and pulsing when it is your turn (still under
   `prefers-reduced-motion`); online, a rival on turn has a dashed white one.
-- **Tooltip and tap card:** "Draft: less wear", "Ends in the tow: less wear next move", "Slingshot: the lane change is
-  free" or "Slingshot: only in reach thanks to the draft".
+- **Tooltip and tap card:** "Draft: less wear", "Ends in the tow: less wear next move", "Slingshot: free lane
+  change, one cell further. Uses it up." or, where it gives no cell, "Slingshot: one free lane change. Uses it up."
 
 Moments (`feel_events.ts`, the local car only, never on the first snapshot): "In the tow: less wear" (a blue toast and a
 soft sound) when a move ends tucked in, "Slingshot ready" when the run reaches 2, and "Slingshot!" when one is played
-(`Car.slingshots` going up). The feed says "Car N slingshots." (the engine log solo; online the session reads it from
+(`Car.slingshots` going up; the chip then starts again). The feed says "Car N slingshots." (the engine log solo; online the session reads it from
 the counter in the server state). The data comes from `RaceSession.hudSnapshot()` (`drafting`, `draftTurns`).
 
 ## Cars on the board move like cars (issue #85)

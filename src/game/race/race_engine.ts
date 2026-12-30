@@ -253,7 +253,8 @@ export function computeTargets(
     {
       box: car.carId,
       drafted,
-      slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS
+      slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS,
+      slingshotCell: resources.moveCap(car) === resources.moveCap({ ...car, tire: 100, fuel: 100 })
     },
     costs
   );
@@ -399,7 +400,10 @@ export function applyAction(
       applyMove(car, fromCell, targetCell, check.info, check.moveSpend, ctx.trackIndex.pitLineFwd);
       car.setupLocked = true;
       moveSpend = check.moveSpend;
-      if (check.info.slingshot) car.slingshots = (car.slingshots ?? 0) + 1;
+      if (check.info.slingshot) {
+        car.slingshots = (car.slingshots ?? 0) + 1;
+        car.draftTurns = 0; // used up (#345): this move is the first of a new run when it ends tucked in
+      }
     } else {
       if (!check.isPitStop) return { ok: false, reason: 'not_pit_box' };
       if (!resources.isValidSetup(action.setup)) return { ok: false, reason: 'invalid_setup' };

@@ -72,14 +72,14 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     paceWeight: 12,
     paceReserve: -0.06
   },
-  // even spend (7 a move on hard tires: the share weight outweighs a cell of progress), inner lane, few lane changes
+  // even spend (7 a move on hard tires: the share weight outweighs a cell of progress), inner lane. It avoided lane
+  // changes (-3) until the slingshot made them pay (#345): it then left the extra cells to the others and came last.
   steady: {
     ...BASE,
     key: 'steady',
     label: 'Steady',
     shareWeight: 48,
     innerLane: 1,
-    laneChange: -3,
     paceWeight: 45,
     paceReserve: 0.06
   },
@@ -90,9 +90,9 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     label: 'Racer',
     innerLane: 0.7,
     overtake: 30,
-    // at 10 it gave up too much tow and finished last (4.0 of 5) on the big oval (#297); at 6 or less the Normal bots
-    // catch up with Hard and miss more stops over 8 laps there
-    queue: 7,
+    // the more it shuns a queue, the more tow it gives up: at 10 it finished last (4.0 of 5) on the big oval (#297). It was 7
+    // until a tow was worth a slingshot with a cell (#345); at 5 Hard keeps its lead and fewer cars run dry
+    queue: 5,
     block: 10,
     laneChange: 2
   },
@@ -105,8 +105,9 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     laneChange: -8,
     block: 14
   },
-  // plain Normal, but stops earlier or later than the rest
-  strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.8 }
+  // plain Normal, but stops earlier or later than the rest. At an inner lane of 0.8 it was the best by 0.7 places once the
+  // slingshot gave a cell (#345)
+  strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.6 }
 };
 
 // What Hard adds to its personality: it reads the field instead of only its own plan. It does not mind a car right ahead:

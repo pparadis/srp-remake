@@ -1161,21 +1161,28 @@ describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
       wing: 'medium' as const
     }
   };
-  // `drafted`: the car ended its last move tucked in behind a car (the engine's draftTurns >= 1); `ready`: twice in a row.
+  // `drafted`: the car ended its last move tucked in behind a car (the engine's draftTurns >= 1); `ready`: twice in a row;
+  // `slowed`: worn or empty tires, or an empty tank, lower its cap.
   // Where the other cars stand now does not matter: the leader has moved on by the time the car's turn comes.
   const targets = (
     start: string,
     others: string[],
-    tow: { drafted?: boolean; ready?: boolean } = {}
+    tow: { drafted?: boolean; ready?: boolean; slowed?: boolean } = {},
+    points = 9
   ) =>
     computeValidTargets(
       idx,
       start,
       new Set([start, ...others]),
-      9,
-      { drafted: tow.drafted ?? false, slingshotReady: tow.ready ?? false },
+      points,
+      {
+        drafted: tow.drafted ?? false,
+        slingshotReady: tow.ready ?? false,
+        slingshotCell: !tow.slowed
+      },
       costs
     );
+  const open = { drafted: true, ready: true };
 
   it('wears less on a move that starts in the tow: fuel x0.8, tire x0.9', () => {
     const plain = targets('Z05_L1_00', []).get('Z06_L1_00')!;
@@ -1219,54 +1226,86 @@ describe('drafting costs and the slingshot [drafting] [slingshot]', () => {
     for (const t of pit.values()) expect(t.drafted).toBeUndefined();
   });
 
-  it('the slingshot waives the lane-change surcharge of a car tucked in twice in a row', () => {
+  it('a slingshot into the next lane saves the lane change and one cell (#345)', () => {
     // 3 cells and a lane change: 3 cells + 1 surcharge
     const notReady = targets('Z05_L1_00', [], { drafted: true }).get('Z08_L2_00')!;
-    const ready = targets('Z05_L1_00', [], { drafted: true, ready: true }).get('Z08_L2_00')!;
+    const ready = targets('Z05_L1_00', [], open).get('Z08_L2_00')!;
     expect(notReady).toMatchObject({ moveSpend: 4 });
     expect(notReady.slingshot).toBeUndefined();
-    expect(ready).toMatchObject({ moveSpend: 3, distance: 3, slingshot: true });
+    expect(ready).toMatchObject({
+      moveSpend: 2,
+      distance: 3,
+      slingshot: true,
+      slingshotCell: true
+    });
   });
 
-  it('flags a slingshot that only the waiver puts in reach', () => {
-    // Z08_L2_00 costs 3 with the slingshot, 4 without: in reach only thanks to the tow when 3 moves are left
-    const tight = computeValidTargets(
-      idx,
-      'Z05_L1_00',
-      new Set(['Z05_L1_00']),
-      3,
-      { drafted: true, slingshotReady: true },
-      costs
-    );
-    expect(tight.get('Z08_L2_00')).toMatchObject({
-      moveSpend: 3,
+  it('a slingshot that starts with a step to the side costs the same: a point less than straight on (#345)', () => {
+    // Z20_L3 is on a straight, where the way into lane 2 starts with a step to the side: 4 cells ahead (Z24_L3 is
+    // level with Z23_L2) is 5 cells
+    const straight = targets('Z20_L3_00', [], open).get('Z24_L3_00')!;
+    const plain = targets('Z20_L3_00', [], { drafted: true }).get('Z23_L2_00')!;
+    const sling = targets('Z20_L3_00', [], open).get('Z23_L2_00')!;
+    expect(straight.moveSpend).toBe(4);
+    expect(plain).toMatchObject({ moveSpend: 5, distance: 5 });
+    expect(sling).toMatchObject({ moveSpend: 3, distance: 5, slingshot: true });
+  });
+
+  it('a slingshot goes one cell further than straight on, and wears the cells it drives (#345)', () => {
+    const reach = targets('Z02_L2_00', [], open, 5);
+    expect(reach.get('Z07_L2_00')).toMatchObject({ distance: 5, moveSpend: 5 });
+    expect(reach.has('Z08_L2_00')).toBe(false);
+    // 20 fuel a cell, 6 cells at the rate of a 5-point move (x0.85) in the tow (x0.8)
+    expect(reach.get('Z08_L3_00')).toMatchObject({
+      distance: 6,
+      moveSpend: 5,
+      slingshotOnly: true,
+      fuelCost: 81.6
+    });
+    expect(reach.has('Z09_L3_00')).toBe(false);
+  });
+
+  it('a car slowed by its tires or tank gets no cell: the slingshot only waives a surcharge (#345)', () => {
+    const slowed = { ...open, slowed: true };
+    const waived = targets('Z05_L1_00', [], slowed, 3).get('Z08_L2_00')!;
+    expect(waived).toMatchObject({ moveSpend: 3, slingshot: true, slingshotOnly: true });
+    expect(waived.slingshotCell).toBeUndefined();
+    // a step to the side has no surcharge: full price, and the slingshot is not used
+    const side = targets('Z20_L3_00', [], slowed).get('Z23_L2_00')!;
+    expect(side.moveSpend).toBe(5);
+    expect(side.slingshot).toBeUndefined();
+  });
+
+  it('flags a slingshot that the full price puts out of reach', () => {
+    // Z08_L2_00 costs 2 with the slingshot, 4 without
+    expect(targets('Z05_L1_00', [], open, 3).get('Z08_L2_00')).toMatchObject({
+      moveSpend: 2,
       slingshot: true,
       slingshotOnly: true
     });
-    expect(
-      targets('Z05_L1_00', [], { drafted: true, ready: true }).get('Z08_L2_00')!.slingshotOnly
-    ).toBeUndefined();
-    const notReady = computeValidTargets(
-      idx,
-      'Z05_L1_00',
-      new Set(['Z05_L1_00']),
-      3,
-      { drafted: true },
-      costs
-    );
-    expect(notReady.has('Z08_L2_00')).toBe(false);
+    expect(targets('Z05_L1_00', [], open).get('Z08_L2_00')!.slingshotOnly).toBeUndefined();
+    expect(targets('Z05_L1_00', [], { drafted: true }, 3).has('Z08_L2_00')).toBe(false);
   });
 
   it('there is no slingshot without the tow, however ready the counter is', () => {
-    const t = targets('Z05_L1_00', [], { ready: true }).get('Z08_L2_00')!;
-    expect(t.moveSpend).toBe(4);
-    expect(t.slingshot).toBeUndefined();
+    const ready = targets('Z05_L1_00', [], { ready: true });
+    expect(ready).toEqual(targets('Z05_L1_00', []));
+    expect(ready.get('Z08_L2_00')).toMatchObject({ moveSpend: 4 });
   });
 
-  it('the slingshot does not touch a same-lane move', () => {
-    const t = targets('Z05_L1_00', [], { drafted: true, ready: true }).get('Z06_L1_00')!;
+  it('the slingshot gives no cell in the own lane: straight on is untouched, out and back only 1 point cheaper', () => {
+    const t = targets('Z05_L1_00', [], open).get('Z06_L1_00')!;
     expect(t.moveSpend).toBe(1);
     expect(t.slingshot).toBeUndefined();
+    const round = (tow: Parameters<typeof targets>[2]) =>
+      targets('Z05_L1_00', ['Z06_L1_00'], tow).get('Z09_L1_00')!;
+    expect(round({ drafted: true })).toMatchObject({ laneChanges: 2 });
+    expect(round(open)).toMatchObject({
+      laneChanges: 2,
+      slingshot: true,
+      moveSpend: round({ drafted: true }).moveSpend! - 1
+    });
+    expect(round(open).slingshotCell).toBeUndefined();
   });
 });
 
