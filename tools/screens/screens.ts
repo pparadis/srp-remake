@@ -222,6 +222,8 @@ async function sideCells(page: Page, track: string) {
 /** The card of a move, tapped and dragged, to the move nearest each edge of the screen from four places. */
 async function cards(shot: Shot, track: string) {
   const { page } = shot;
+  // some thirty cards, at one picture each: 2 minutes are not enough on a big window with software WebGL
+  shot.info.setTimeout(300_000);
   await position(shot, track, {});
   const sides = await sideCells(page, track);
   for (const [side, cellId] of Object.entries(sides)) {
