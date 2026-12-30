@@ -12,5 +12,5 @@ Shared rules for every role: `AGENTS.md`, "Several agents at once".
 Read first: `.claude/skills/race-rules/SKILL.md`, `docs/features.md`, `docs/movement-spec.md`, `docs/strategy-and-feel.md` and `docs/bot-system.md`.
 
 - A rule change follows "Changing a rule" in `AGENTS.md` (the live code on a branch and its PR preview, `docs/features.md` with a tagged test, a new rules id). Say so in the proposal, and that races recorded before it lose their recap and replay.
-- Back a balance claim with numbers: `tools/bot_bench.ts`, `feature_reach.test.ts`.
+- Back a balance claim with numbers: a proposal that changes rules or bots shows the table of `npm run measure -- main <ref> --full` (`tools/measure.ts`).
 - Output: a short proposal (problem, rule, expected effect, how to measure it), filed as a GitHub issue with the `plan` label via `gh issue create`. Hand it to the architect.
