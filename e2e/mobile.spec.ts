@@ -189,7 +189,7 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
     await expect(tid(page, 'hud-draft-long'), label).toBeHidden();
     await expect
       .poll(async () => (await tid(page, 'hud-card').boundingBox())!.height, label)
-      .toBe(plain[i]);
+      .toBeCloseTo(plain[i]!, 2); // the browser rounds the same height differently at times (34 or 34.0000038)
     const chip = (await tid(page, 'hud-draft').boundingBox())!;
     const toggle = (await tid(page, 'hud-drawer-toggle').boundingBox())!;
     expect(
@@ -412,7 +412,12 @@ test('phone: the top bar keeps its longest numbers on one line, none over anothe
         cutName: el('hud-name').scrollWidth > el('hud-name').clientWidth
       };
     });
-    expect(bar, `at ${width}`).toEqual({ height: 34, wrapped: [], over: [], cutName: false });
+    expect(bar, `at ${width}`).toEqual({
+      height: expect.closeTo(34, 2),
+      wrapped: [],
+      over: [],
+      cutName: false
+    });
   }
 });
 
@@ -618,7 +623,7 @@ test('phone held upright: the lobby settings and buttons wrap inside the card, n
       for (const id of ids) {
         const box = (await tid(page, id).boundingBox())!;
         expect(box.x + box.width, `${id} at ${width}`).toBeLessThanOrEqual(card.x + card.width);
-        expect(box.height, `${id} at ${width}`).toBe(height);
+        expect(box.height, `${id} at ${width}`).toBeCloseTo(height, 2);
       }
       // Safari draws its own select, shorter than the Laps field, unless this is off
       await expect(tid(page, 'lobby-bots')).toHaveCSS('appearance', 'none');
