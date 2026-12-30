@@ -71,9 +71,15 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   on the end of the plate for pits (P), out (x) and finished (checkers). A new mark for bots (#347) goes on the left end.
   The full table (names, styles, laps, gaps) opens with the Standings button, on a phone with the feed and the chat.
 - In the infield (#348): `.hud-infield` holds the banner, the timer, the car's status chips and the buttons, and the card of
-  a picked move takes their place. `RaceScene.placeInfieldPanel` writes where that is (`infieldBox` in `pit_area.ts`) to
-  `--infield-x/y/w/h`. Zoomed in, or with an infield under 80 px high (`smallInfield`), `#hud.is-floating` puts them at the
-  bottom of the board and the card beside its cell. On a phone the infield is about 90 px high: a new line there needs room.
+  a picked move takes their place (`is-picking`). `RaceScene.writeInfield` writes where that is (`infieldBox` in
+  `pit_area.ts`) to `--infield-x/y/w/h/kerb`. A button never lies on a cell a player can pick: `placeInfieldPanel` (`layout.ts`)
+  measures the texts and buttons as they are now, and when they do not fit (`fitsInfield`) `is-low` puts them at the bottom of
+  the board, where a zoomed board has them too (`is-floating` is either); the track makes room if they would lie on it
+  (`trackBottom`). It runs on every `renderHud` and fit; what changes the panel without a snapshot (the turn timer in
+  `main.ts`) sends `srp:hud-resized`. A card that does not fit, or would lie on a move, stands beside its cell. On a phone
+  the infield is about 90 px high: a new line there needs room.
+- Narrow windows (up to 1000 px, `DRAWER_QUERY` in `layout.ts` and `style.css`): the standings, the feed and the chat are a
+  drawer as on a phone, so the big oval has room beside the tower on a tablet held upright.
 - The look (#348): the paints are `PALETTE` in `src/game/palette.ts` (canvas, `paint('red')`) and the same custom
   properties in `style.css`; `palette.test.ts` compares the two and checks every text pair at 4.5:1. A new color is a
   paint, not a hex value. Pages are sky blue with white cards, race panels are navy; `--ink`, `--edge`, `--alarm` and so
@@ -103,7 +109,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   (`hudGutters`, which keeps clear of the notch and the home bar too). Tap to move: a tap on the board (no drag) picks the nearest target in reach
   (`RaceSession.selectTarget`, cleared on every turn change); the HUD card's Move here / Cancel send
   `srp:hud-command`, and Move here goes through the same path as a drop (`resolvePlayerDragDrop`). Drag still works.
-  The card of a move (dragged or hovered, and the tapped one while `is-floating`) is placed by `placeMoveCard` (`hud.ts`, `placeCard` in
+  The card of a move (dragged or hovered, and the tapped one while it is not `is-picking`) is placed by `placeMoveCard` (`hud.ts`, `placeCard` in
   `layout.ts`) from their real size: always whole inside the safe area and under the top bar, then off the moves
   (`HudSnapshot.movesAt`) and the buttons, then near the cell. Do not place one with CSS offsets.
   Copying a cell id on press only happens with the F overlay on. `e2e/mobile.spec.ts` covers it. Add to Home Screen:
@@ -121,7 +127,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   two race states into `{ text, kind, carId }` lines (move, pass, lap, pit, warn, finish, info). Solo calls it after each
   action (`RaceSession.addFeed`, with a clone of the state before) and online after each server state, so both say the same.
   The engine has no log of its own; `HudSnapshot.log` carries `{ text, kind, mine }` and `hud.ts` styles by kind. The feed
-  starts open except in the compact (phone) layout. A rule or resource that should be said goes in `feedLines`, with a case in
+  starts open except in the compact (phone) layout, and is in the drawer in a narrow window. A rule or resource that should be said goes in `feedLines`, with a case in
   `race_feed.test.ts`.
 - Follow a car (#135): a click on its plate or its standings row (`srp:hud-command` `follow-car`) or a tap on its token
   (`RaceScene.tapBoard`: a target in reach wins, and the token the player may drag is never followed) calls

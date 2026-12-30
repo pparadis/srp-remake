@@ -755,8 +755,8 @@ body[data-screen='race'] #statusLine {
 }
 
 /* ---- In the infield: what is going on, what your car is up to, and the buttons ----
-   RaceScene says where that is (`placeInfieldPanel`), for the whole track. `is-floating`: zoomed in, or an infield too
-   low for them (a tablet held upright); they stand at the bottom. */
+   RaceScene says where that is (`writeInfield`), for the whole track. `is-floating`: zoomed in, or they do not fit there
+   (`placeInfieldPanel` in layout.ts measures them); they stand at the bottom. `is-picking`: a move's card has their place. */
 #hud .hud-infield {
   position: absolute;
   left: var(--infield-x, 30%);
@@ -772,11 +772,11 @@ body[data-screen='race'] #statusLine {
   text-align: center;
 }
 
-#hud.is-picking:not(.is-floating) .hud-infield > :not(.hud-turnbar) {
+#hud.is-picking .hud-infield > :not(.hud-turnbar) {
   visibility: hidden;
 }
 
-#hud.is-picking:not(.is-floating) .hud-turnbar {
+#hud.is-picking .hud-turnbar {
   position: absolute;
   left: 100%;
   top: 50%;
@@ -850,6 +850,11 @@ body[data-screen='race'] #statusLine {
 
 #hud.is-floating .hud-banner b {
   font-size: 18px;
+}
+
+/* "Pit exit blocked" is read whole */
+#hud.is-floating .hud-banner.is-boxed {
+  min-width: 180px;
 }
 
 /* The wall under the track: your car, and the menu at its end. */
@@ -1444,7 +1449,7 @@ span.hud-crit::before {
   color: var(--amber);
 }
 
-/* Phone drawer: a dot on the Standings button while a message waits in the closed drawer */
+/* Drawer: a dot on the Standings button while a message waits in the closed drawer */
 #hud .hud-drawer-dot {
   display: inline-block;
   width: 10px;
@@ -1606,8 +1611,8 @@ span.hud-crit::before {
   z-index: 6;
 }
 
-/* in the infield, on the grass; beside the cell as a panel when the board is zoomed in (hud.ts) */
-#hud:not(.is-floating) .hud-select {
+/* in the infield, on the grass; beside the cell as a panel when it does not fit or the board is zoomed in (hud.ts) */
+#hud.is-picking .hud-select {
   left: calc(var(--infield-x, 30%) + var(--infield-w, 40%) / 2);
   top: calc(var(--infield-y, 40%) + var(--infield-h, 20%) / 2);
   transform: translate(-50%, -50%);
@@ -2508,6 +2513,33 @@ body[data-screen='home'] #screen-home {
   }
 }
 
+/* ---- The drawer ----
+   A phone, and a window too narrow for the tower, a track and a column (DRAWER_QUERY in src/ui/layout.ts): the standings
+   table, the race feed and the chat are behind the Standings button, over the track, which gets their width. */
+@media (max-height: 500px), (max-width: 1000px) {
+  #hud .hud-right {
+    display: none;
+    width: 270px;
+    pointer-events: auto;
+    --hud-dock: none;
+  }
+
+  #hud.is-drawer-open .hud-right {
+    display: flex;
+    /* inside the scrolling column, or the edge would be cut off */
+    padding: 2px;
+    margin: -2px;
+  }
+
+  #hud .hud-right > * {
+    box-shadow: 0 0 0 2px var(--steel);
+  }
+
+  #hud .hud-drawer-toggle.is-following {
+    box-shadow: 0 0 0 3px var(--sky);
+  }
+}
+
 /* ---- Race screen on a phone ----
    Compact layout (src/ui/layout.ts COMPACT_HUD_QUERY): a phone in landscape. The car card becomes a top bar, the
    standings table and the race feed move into a drawer. --hud-dock tells RaceScene.centerTrack() which panels take room
@@ -2787,7 +2819,7 @@ body[data-screen='home'] #screen-home {
   }
 
   /* what is left after the move is in the line above it */
-  #hud:not(.is-floating) .hud-select .hud-tooltip-rate {
+  #hud.is-picking .hud-select .hud-tooltip-rate {
     display: none;
   }
 
@@ -2805,28 +2837,9 @@ body[data-screen='home'] #screen-home {
     width: auto;
   }
 
-  #hud .hud-drawer-toggle.is-following {
-    box-shadow: 0 0 0 3px var(--sky);
-  }
-
   #hud .hud-right {
-    display: none;
     top: calc(44px + env(safe-area-inset-top));
-    width: 270px;
     max-height: calc(100% - 52px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    pointer-events: auto;
-    --hud-dock: none;
-  }
-
-  #hud.is-drawer-open .hud-right {
-    display: flex;
-    /* inside the scrolling column, or the edge would be cut off */
-    padding: 2px;
-    margin: -2px;
-  }
-
-  #hud .hud-right > * {
-    box-shadow: 0 0 0 2px var(--steel);
   }
 
   /* the results take the whole screen: nothing of the bar on top of them but the menu */

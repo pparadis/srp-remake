@@ -2,6 +2,7 @@
 import indexHtml from '../index.html?raw';
 import oval from '../public/tracks/oval16_3lanes.json';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DRAWER_QUERY } from './ui/layout';
 import track from '../public/tracks/oval16_3lanes.json';
 import {
   applyAction,
@@ -1141,6 +1142,15 @@ describe('main multiplayer screens', () => {
         send('chat.message', chatMessage(4, 'host-player-id', 'Host', 'new 2'));
         expect(tid('hud-chat-unread').hidden).toBe(false);
         expect(tid('hud-chat-unread').textContent).toBe(' (2)');
+        // on a desktop the chat is on the screen; in a drawer the closed drawer's button has the dot
+        expect(tid('hud-drawer-dot').hidden).toBe(true);
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === DRAWER_QUERY }));
+        window.dispatchEvent(new Event('resize'));
+        expect(tid('hud-drawer-dot').hidden).toBe(false);
+        tid('hud-drawer-toggle').click();
+        expect(tid('hud-drawer-dot').hidden).toBe(true);
+        expect(tid('hud-chat-unread').hidden).toBe(false); // not read yet
+        vi.stubGlobal('matchMedia', undefined);
 
         const details = tid('hud-chat') as HTMLDetailsElement;
         details.open = true;

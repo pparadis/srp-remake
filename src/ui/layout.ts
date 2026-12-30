@@ -9,6 +9,62 @@ export function isCompactHud(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(COMPACT_HUD_QUERY).matches;
 }
 
+/**
+ * The screens where the standings table, the race feed and the chat are a drawer behind the Standings button, over the
+ * track: the compact ones, and those too narrow for the tower, a track and a column. Keep it in step with `src/style.css`.
+ */
+export const DRAWER_QUERY = `${COMPACT_HUD_QUERY}, (max-width: 1000px)`;
+
+export function hasDrawer(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DRAWER_QUERY).matches;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * Whether something `needed` large can stand in the middle of the infield with no button on a cell: it may lie on the
+ * `kerb` above and below, where the lanes and the pit boxes begin.
+ */
+export function fitsInfield(needed: Size, infield: Size & { kerb: number }): boolean {
+  return needed.width <= infield.width && needed.height <= infield.height + 2 * infield.kerb;
+}
+
+/** The infield of the fitted track as RaceScene wrote it on `hud`; null before it has (and in jsdom). */
+export function infieldOf(hud: HTMLElement): (Size & { kerb: number }) | null {
+  const read = (name: string) =>
+    Number(hud.style.getPropertyValue(`--infield-${name}`).replace('px', ''));
+  const height = read('h');
+  return height > 0 ? { width: read('w'), height, kerb: read('kerb') } : null;
+}
+
+/**
+ * Puts "Your turn", the chips and the buttons in the infield when they fit there as they are now, else at the bottom of
+ * the board (`is-low`), where they stand on a zoomed board too (`is-zoomed`). `is-floating`: at the bottom, whatever the
+ * reason. Call it when the texts, the buttons or the infield change.
+ */
+export function placeInfieldPanel(hud: HTMLElement) {
+  const infield = infieldOf(hud);
+  const panel = hud.querySelector('.hud-infield');
+  hud.classList.remove('is-floating'); // measured as it stands in the infield
+  let low = false;
+  if (infield && panel) {
+    const parts = [...panel.children]
+      .filter((el) => getComputedStyle(el).position !== 'absolute')
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.height > 0);
+    if (parts.length > 0) {
+      const top = Math.min(...parts.map((r) => r.top));
+      const height = Math.max(...parts.map((r) => r.bottom)) - top;
+      low = !fitsInfield({ width: Math.max(...parts.map((r) => r.width)), height }, infield);
+    }
+  }
+  hud.classList.toggle('is-low', low);
+  hud.classList.toggle('is-floating', low || hud.classList.contains('is-zoomed'));
+}
+
 export interface Box {
   left: number;
   top: number;
@@ -27,7 +83,7 @@ export interface KeepClear {
  * to the point as possible (above it when that is equal: a finger covers what is below).
  */
 export function placeCard(
-  size: { width: number; height: number },
+  size: Size,
   area: Box,
   at: { x: number; y: number },
   keepClear: readonly KeepClear[]

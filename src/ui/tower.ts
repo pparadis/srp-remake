@@ -70,6 +70,32 @@ function towerPlate(carId: number): HTMLButtonElement {
 }
 
 /**
+ * Calls `follow` with the car whose plate was pressed. A swap between the press and the release moves the plate away from
+ * under the pointer: the browser then clicks on the car that took its row, or on nothing.
+ */
+export function onPlatePress(list: HTMLElement, follow: (carId: number) => void) {
+  const plateOf = (event: Event) =>
+    (event.target as Element).closest<HTMLElement>('.tower-car') ?? undefined;
+  let pressed: { plate: HTMLElement; place: string | undefined } | null = null;
+  let done = false;
+  list.addEventListener('pointerdown', (event) => {
+    const plate = plateOf(event);
+    pressed = plate ? { plate, place: plate.dataset.place } : null;
+    done = false;
+  });
+  list.addEventListener('pointerup', () => {
+    if (!pressed || pressed.plate.dataset.place === pressed.place) return;
+    done = true;
+    follow(Number(pressed.plate.dataset.carId));
+  });
+  list.addEventListener('click', (event) => {
+    const plate = plateOf(event);
+    // a click of the keyboard has no `detail`
+    if (plate && !(done && event.detail > 0)) follow(Number(plate.dataset.carId));
+  });
+}
+
+/**
  * Puts the plates of `list` (an `ol`) in the order of `s.cars`. The rows and their numbers stand still and the plates move
  * between them, each from the row it had, however many change at once or however many turns a server state skipped.
  * `label` is what a screen reader says for a car, and the text that shows under a mouse.

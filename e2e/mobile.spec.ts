@@ -137,11 +137,11 @@ test("phone: tap a rival's car to follow it, tap it again to stop", async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('phone: the draft shows as a chip in the top bar without making it taller, down to an iPhone SE', async ({
+test('phone: the draft shows as a chip in the infield, on no cell, and the top bar stays as high, down to an iPhone SE', async ({
   page
 }) => {
   const errors = collectErrors(page);
-  // The top bar is one line to the pixel at 844 px (an SE already wraps it to two): measure it without the chip first.
+  // The top bar is one line: measure it without the chip first.
   await page.goto('/?sandbox&seed=0');
   await tid(page, 'home-quick').click();
   await setLobbySettings(page, { bots: 2, laps: 3 });
@@ -162,6 +162,7 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
   const at: Record<number, string> = { 1: 'Z05_L1_00', 2: 'Z07_L1_00', 3: 'Z20_L3_00' };
   const position = {
     ...snap,
+    play: true, // "Your turn", not the sandbox's longer line
     raceLaps: 3,
     activeCarId: 1,
     cars: snap.cars.map((car) => ({
@@ -191,11 +192,20 @@ test('phone: the draft shows as a chip in the top bar without making it taller, 
       .poll(async () => (await tid(page, 'hud-card').boundingBox())!.height, label)
       .toBeCloseTo(plain[i]!, 2); // the browser rounds the same height differently at times (34 or 34.0000038)
     const chip = (await tid(page, 'hud-draft').boundingBox())!;
-    const toggle = (await tid(page, 'hud-drawer-toggle').boundingBox())!;
-    expect(
-      chip.x + chip.width,
-      `${label} chip ${JSON.stringify(chip)} toggle ${JSON.stringify(toggle)}`
-    ).toBeLessThanOrEqual(toggle.x);
+    const under = await page.evaluate(async (box) => {
+      const data = await (await fetch('/tracks/oval16_3lanes.json')).json();
+      return (data.cells as { id: string }[])
+        .map((c) => c.id)
+        .filter((id) => {
+          const p = window.__srp!.cellScreenPos(id)!;
+          const beside = p.x < box.x || p.x > box.x + box.width;
+          return !beside && p.y > box.y && p.y < box.y + box.height;
+        });
+    }, chip);
+    expect(under, `${label} chip ${JSON.stringify(chip)}`).toEqual([]);
+    const track = await trackBox(page);
+    expect(chip.y, `${label} between the straights`).toBeGreaterThan(track.t);
+    expect(chip.y + chip.height, label).toBeLessThan(track.b);
   }
   // the board marks the slingshot targets; one of them is in reach only thanks to the draft
   const targets = await page.evaluate(() => window.__srp!.state().movement.validTargets);

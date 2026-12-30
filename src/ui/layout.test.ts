@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hudGutters, isCompactHud, placeCard } from './layout';
+import {
+  DRAWER_QUERY,
+  fitsInfield,
+  hudGutters,
+  isCompactHud,
+  placeCard,
+  placeInfieldPanel
+} from './layout';
 import styles from '../style.css?raw';
 import indexHtml from '../../index.html?raw';
 
@@ -118,6 +125,53 @@ describe('hudGutters', () => {
     const hud = createHud();
     panel(hud, { x: 30, y: 20, w: 200, h: 100 }, 'left');
     expect(hudGutters(hud, new DOMRect(20, 20, 1000, 700)).left).toBe(220);
+  });
+});
+
+describe('the panel in the infield', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it.each([
+    // what it needs, the infield, the kerb, and whether it fits: measured in the real page
+    ['a phone, your turn with a chip', 200, 85, 263, 90, 5, true],
+    ['the notch at both sides takes the kerb too', 200, 85, 242, 83, 4, true],
+    ['a phone, all chips at once', 200, 108, 263, 90, 5, false],
+    ['1280x720, small oval, a chip', 200, 133, 384, 131, 7, true],
+    ['1280x720, small oval, all chips', 300, 159, 384, 131, 7, false],
+    ['900x700, small oval, as it was: 81 px passed for enough', 200, 106, 237, 81, 4, false],
+    ['640x560, big oval, a chip', 200, 133, 268, 119, 2, false],
+    ['the timer and Skip their turn, wider than the infield', 265, 80, 237, 90, 5, false]
+  ])('%s', (_case, width, height, w, h, kerb, fits) => {
+    expect(fitsInfield({ width, height }, { width: w, height: h, kerb })).toBe(fits);
+  });
+
+  it('goes to the bottom of the board for the texts it has now, and comes back; a zoomed board keeps it there', () => {
+    const hud = createHud();
+    const infield = document.createElement('div');
+    infield.className = 'hud-infield';
+    hud.append(infield);
+    panel(infield, { x: 300, y: 200, w: 200, h: 65 });
+    panel(infield, { x: 320, y: 306, w: 160, h: 0 }); // no chip: takes no room
+    panel(infield, { x: 320, y: 272, w: 160, h: 34 });
+    const classes = () => ['is-low', 'is-floating'].map((name) => hud.classList.contains(name));
+    placeInfieldPanel(hud);
+    expect(classes()).toEqual([false, false]); // no infield known yet
+    hud.style.cssText = '--infield-w: 293px; --infield-h: 100px; --infield-kerb: 5px';
+    placeInfieldPanel(hud); // 106 px
+    expect(classes()).toEqual([false, false]);
+    panel(infield, { x: 320, y: 313, w: 160, h: 27 }); // a chip
+    placeInfieldPanel(hud);
+    expect(classes()).toEqual([true, true]);
+    infield.lastElementChild!.remove();
+    placeInfieldPanel(hud);
+    expect(classes()).toEqual([false, false]);
+    hud.classList.add('is-zoomed');
+    placeInfieldPanel(hud);
+    expect(classes()).toEqual([false, true]);
+  });
+
+  it('style.css has the drawer on the same screens as the scripts', () => {
+    expect(styles).toContain(`@media ${DRAWER_QUERY} {`);
   });
 });
 

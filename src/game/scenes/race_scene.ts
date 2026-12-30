@@ -49,13 +49,15 @@ import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
 import { drawTrack as drawTrackGraphics } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
-import { infieldBox, pitArea } from './rendering/pit_area';
+import { infieldBox, KERB_WIDTH, pitArea } from './rendering/pit_area';
 import { roadPath } from './rendering/road_path';
 import {
   centerOn,
   FITTED,
+  fitTrack,
   panBy,
   pinchTo,
+  trackBottom,
   viewOf,
   wheelTo,
   type Fit,
@@ -65,7 +67,7 @@ import { registerCameraGestures } from './input/register_camera_gestures';
 import { carColor } from '../systems/spawn_system';
 import { registerRaceSceneInputHandlers } from './input/register_race_scene_input_handlers';
 import { registerSandboxInputHandlers } from './input/register_sandbox_input_handlers';
-import { hudGutters, isCompactHud } from '../../ui/layout';
+import { hudGutters, isCompactHud, placeInfieldPanel } from '../../ui/layout';
 import type { HudCommand } from '../../ui/hud';
 import { validateMoveAttempt } from '../systems/move_validation_system';
 import { resolvePlayerDragDrop } from './turns/resolve_player_drag_drop';
@@ -171,7 +173,8 @@ export class RaceScene extends Phaser.Scene {
   private viewTween: Phaser.Tweens.Tween | null = null;
   /** The HUD was last told that the player has zoomed in (its Fit button shows). */
   private fitShown = false;
-  private smallInfield = false;
+  /** The top of the HUD's texts and buttons on the page while they stand at the bottom of the board. */
+  private panelAt: number | null = null;
   // The preview of the move the player is about to make, and the last move of each car (docs/strategy-and-feel.md).
   private gPreview!: Phaser.GameObjects.Graphics;
   private gTow!: Phaser.GameObjects.Graphics;
@@ -335,6 +338,7 @@ export class RaceScene extends Phaser.Scene {
     const removeWindowListeners = () => {
       window.removeEventListener('srp:toggle-cars-moves', this.onExternalToggleCarsMoves);
       window.removeEventListener('srp:hud-command', this.onHudCommand);
+      window.removeEventListener('srp:hud-resized', this.onHudResized);
       window.removeEventListener('srp:backend-lobby-state', this.onBackendLobbyState);
       window.removeEventListener('srp:backend-turn-applied', this.onBackendTurnApplied);
       window.removeEventListener('srp:sandbox-command', this.onSandboxCommand);
@@ -359,6 +363,7 @@ export class RaceScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, stopGoverning);
     window.addEventListener('srp:toggle-cars-moves', this.onExternalToggleCarsMoves);
     window.addEventListener('srp:hud-command', this.onHudCommand);
+    window.addEventListener('srp:hud-resized', this.onHudResized);
     window.addEventListener('srp:backend-lobby-state', this.onBackendLobbyState);
     window.addEventListener('srp:backend-turn-applied', this.onBackendTurnApplied);
     if (this.sandbox) window.addEventListener('srp:sandbox-command', this.onSandboxCommand);
@@ -1147,62 +1152,76 @@ export class RaceScene extends Phaser.Scene {
     const ys = this.track.cells.map((c) => c.pos.y);
     if (xs.length === 0 || ys.length === 0) return;
     const pad = 20; // curbs
-    const [minX, maxX] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
-    const [minY, maxY] = [Math.min(...ys) - pad, Math.max(...ys) + pad];
+    const box = {
+      minX: Math.min(...xs) - pad,
+      maxX: Math.max(...xs) + pad,
+      minY: Math.min(...ys) - pad,
+      maxY: Math.max(...ys) + pad
+    };
     // The canvas has `s` pixels per CSS pixel (hidpi.ts): sizes in CSS pixels are multiplied by it, and the camera
     // zoom is in canvas pixels per world unit.
     const s = renderScale();
-    const w = this.scale.width;
-    const h = this.scale.height;
+    const canvas = { w: this.scale.width, h: this.scale.height, scale: s };
     const hud = document.getElementById('hud');
+    const page = this.game.canvas.getBoundingClientRect();
     const css = hud
-      ? hudGutters(hud, this.game.canvas.getBoundingClientRect(), isCompactHud() ? 4 : 10)
+      ? hudGutters(hud, page, isCompactHud() ? 4 : 10)
       : { left: 0, right: 0, top: 0, bottom: 0 };
-    const gl = css.left * s;
-    const gr = css.right * s;
-    const top = css.top * s;
-    const bottom = css.bottom * s;
-    const zoom = Phaser.Math.Clamp(
-      Math.min((w - gl - gr) / (maxX - minX), (h - top - bottom) / (maxY - minY)),
-      0.3 * s, // the big oval beside the tower on a small phone
-      s
-    );
-    this.fit = {
-      zoom,
-      bx: (minX + maxX) / 2,
-      by: (minY + maxY) / 2,
-      bw: maxX - minX,
-      bh: maxY - minY,
-      w,
-      h,
-      gl,
-      gr,
-      top,
-      bottom,
-      scale: s
-    };
-    if (hud) this.placeInfieldPanel(hud, this.fit);
+    const fitWith = (bottom: number) =>
+      fitTrack(box, canvas, {
+        left: css.left * s,
+        right: css.right * s,
+        top: css.top * s,
+        bottom: bottom * s
+      });
+    this.fit = fitWith(css.bottom);
+    if (hud) {
+      this.writeInfield(hud, this.fit);
+      placeInfieldPanel(hud);
+      this.panelAt = this.lowPanelTop(hud);
+      // the panel stands at the bottom of the board: the track makes room when it would lie on it
+      if (this.panelAt !== null && trackBottom(this.fit) / s > this.panelAt - page.top) {
+        this.fit = fitWith(page.bottom - this.panelAt + 5);
+      }
+    }
     this.applyView();
   }
 
-  // Tells style.css where the infield of the fitted track is on the page: "Your turn" and the buttons stand there (#348).
-  private placeInfieldPanel(hud: HTMLElement, fit: Fit) {
+  // Tells the HUD where the infield of the fitted track is on the page: "Your turn" and the buttons stand there (#348).
+  private writeInfield(hud: HTMLElement, fit: Fit) {
     const view = viewOf(fit, FITTED);
     const box = infieldBox(pitArea(this.track));
     const place = {
       x: (box.x - view.cx) * view.zoom + fit.w / 2,
       y: (box.y - view.cy) * view.zoom + fit.h / 2,
       w: box.w * view.zoom,
-      h: box.h * view.zoom
+      h: box.h * view.zoom,
+      kerb: KERB_WIDTH * view.zoom
     };
-    const small = place.h / fit.scale < 80; // "Your turn", a chip and the buttons
-    const changed = small !== this.smallInfield;
-    this.smallInfield = small;
-    if (changed) this.emitHud();
     for (const [name, value] of Object.entries(place)) {
       hud.style.setProperty(`--infield-${name}`, `${Math.round(value / fit.scale)}px`);
     }
   }
+
+  // The top of the texts and buttons when they do not fit in the infield and stand at the bottom of the board, else null.
+  private lowPanelTop(hud: HTMLElement): number | null {
+    if (!hud.classList.contains('is-low')) return null;
+    const panel = hud.querySelector('.hud-infield');
+    return panel ? Math.round(panel.getBoundingClientRect().top) : null;
+  }
+
+  // Other texts or buttons may have moved the panel between the infield and the bottom of the board.
+  private readonly refitForPanel = () => {
+    const hud = document.getElementById('hud');
+    if (this.fit && hud && this.lowPanelTop(hud) !== this.panelAt) this.centerTrack();
+  };
+
+  // The turn timer came or went (main.ts), which no snapshot of the race says.
+  private readonly onHudResized = () => {
+    const hud = document.getElementById('hud');
+    if (hud) placeInfieldPanel(hud);
+    this.refitForPanel();
+  };
 
   // The camera for the fit and the player's view; the HUD shows its Fit button once the player has zoomed in.
   private applyView() {
@@ -1606,7 +1625,6 @@ export class RaceScene extends Phaser.Scene {
     const snapshot = this.session.hudSnapshot({
       hoverCell: this.hoverCell,
       zoomedIn: this.fitShown,
-      smallInfield: this.smallInfield,
       showCarsAndMoves: this.showCarsAndMoves,
       showForwardIndex: this.showForwardIndex,
       cellScreenPos: (cellId) => this.cellScreenPos(cellId)
@@ -1614,6 +1632,7 @@ export class RaceScene extends Phaser.Scene {
     if (!snapshot) return;
     if (this.pitBoxesDrawn !== this.pitBoxOwners()) this.drawTrack();
     window.dispatchEvent(new CustomEvent('srp:hud', { detail: snapshot }));
+    this.refitForPanel();
     if (this.sandbox) {
       window.dispatchEvent(
         new CustomEvent('srp:sandbox', { detail: this.session.sandboxSnapshot() })

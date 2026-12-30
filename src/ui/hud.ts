@@ -11,8 +11,16 @@ import { must } from '../game/must';
 import { roundWear, wornTireCap } from '../game/systems/resource_system';
 import type { PitAdvice, StintEstimate } from '../game/systems/strategy';
 import type { FeedKind } from '../game/systems/race_feed';
-import { isCompactHud, placeCard, type Box, type KeepClear } from './layout';
-import { bulbs, renderTower } from './tower';
+import {
+  fitsInfield,
+  infieldOf,
+  isCompactHud,
+  placeCard,
+  placeInfieldPanel,
+  type Box,
+  type KeepClear
+} from './layout';
+import { bulbs, onPlatePress, renderTower } from './tower';
 import { withValues } from './values';
 
 export interface HudCar {
@@ -112,8 +120,6 @@ export interface HudSnapshot {
   canSkip?: boolean;
   canSetup?: boolean;
   zoomedIn?: boolean;
-  /** The fitted track's infield is too low for the texts and buttons that stand there. */
-  smallInfield?: boolean;
   /** The board still plays earlier moves (cars gliding): the race is ahead of it and input waits. */
   carsMoving: boolean;
   /** All cars in standings order. */
@@ -245,8 +251,8 @@ export function mountHud(root: HTMLElement) {
   root.innerHTML = TEMPLATE;
   // The feed is the record of what the others did: open by default, except on a phone, where the drawer holds it (#92).
   if (!isCompactHud()) (q(root, 'hud-feed') as HTMLDetailsElement).open = true;
-  // The full table of names, laps and gaps, one tap away. Compact layout (a phone in landscape): the race feed and the
-  // chat are in that drawer too.
+  // The full table of names, laps and gaps, one tap away. On a phone or a narrow window the race feed and the chat are in
+  // that drawer too (DRAWER_QUERY).
   const toggle = q(root, 'hud-drawer-toggle');
   toggle.addEventListener('click', () => {
     const open = root.classList.toggle('is-drawer-open');
@@ -289,12 +295,11 @@ export function mountHud(root: HTMLElement) {
     q(root, 'hud-menu-toggle').focus();
   });
   // Follow a car (#135): a click on its plate or its standings row (rebuilt on every render), All cars to stop.
-  for (const id of ['tower-list', 'hud-standings']) {
-    q(root, id).addEventListener('click', (event) => {
-      const row = (event.target as Element).closest<HTMLElement>('[data-car-id]');
-      if (row) send({ type: 'follow-car', carId: Number(row.dataset.carId) });
-    });
-  }
+  onPlatePress(q(root, 'tower-list'), (carId) => send({ type: 'follow-car', carId }));
+  q(root, 'hud-standings').addEventListener('click', (event) => {
+    const row = (event.target as Element).closest<HTMLElement>('[data-car-id]');
+    if (row) send({ type: 'follow-car', carId: Number(row.dataset.carId) });
+  });
   q(root, 'hud-follow-clear').addEventListener('click', () =>
     send({ type: 'follow-car', carId: null })
   );
@@ -643,10 +648,7 @@ function carLabel(car: HudCar, place: number, s: HudSnapshot): string {
 
 export function renderHud(root: HTMLElement, s: HudSnapshot) {
   const me = s.cars.find((c) => c.carId === s.myCarId);
-  // zoomed in, or an infield too low for the texts and buttons: they float over the board
-  const floating = Boolean(s.zoomedIn || s.smallInfield);
-  root.classList.toggle('is-floating', floating);
-  root.classList.toggle('is-picking', Boolean(s.selection));
+  root.classList.toggle('is-zoomed', Boolean(s.zoomedIn));
   const banner = q(root, 'hud-banner');
   // "Your turn - drag your car": what is going on in large letters, then the rest under it (style.css hides the dash)
   const [, title = '', dash = '', rest = ''] = /^(.*?)( - )(.*)$/.exec(bannerText(s)) ?? [
@@ -693,7 +695,7 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     const draft = q(root, 'hud-draft');
     const ready = me.draftTurns >= DRAFT_SLINGSHOT_TURNS;
     draft.hidden = !me.drafting;
-    // the long line on the card, the short chip in the phone's top bar (style.css picks one)
+    // the long chip, and the short one of a phone (style.css picks one)
     const run = Math.min(me.draftTurns, DRAFT_SLINGSHOT_TURNS);
     q(draft, 'hud-draft-long').textContent = ready
       ? 'In the tow - slingshot ready'
@@ -755,14 +757,28 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     renderTooltip(tip, h);
     placeMoveCard(root, tip, h, s.movesAt ?? []);
   }
+  placeInfieldPanel(root); // its texts and buttons are up to date now
   const card = q(root, 'hud-select');
   card.hidden = !s.selection;
+  root.classList.toggle('is-picking', Boolean(s.selection));
   if (s.selection) {
     renderTooltip(q(card, 'hud-select-info'), s.selection);
     q(card, 'hud-select-confirm').textContent = s.selection.isPit ? 'Pit here' : 'Move here';
-    // in the infield (style.css), clear of every move; else beside its cell
-    if (floating) placeMoveCard(root, card, s.selection, s.movesAt ?? []);
-    else card.removeAttribute('style');
+    // In the infield (style.css) when it fits there, clear of every move; else beside its cell. Its width is the infield's
+    // to limit, and it may lie on the pit boxes nobody can pick now: it is gone after the choice.
+    card.removeAttribute('style');
+    const infield = infieldOf(root);
+    const tooHigh =
+      infield &&
+      !fitsInfield({ width: 0, height: card.offsetHeight }, { ...infield, kerb: 3 * infield.kerb });
+    const r = card.getBoundingClientRect();
+    const onMove = (s.movesAt ?? []).some(
+      (p) => p.x > r.left - 9 && p.x < r.right + 9 && p.y > r.top - 9 && p.y < r.bottom + 9
+    );
+    if (root.classList.contains('is-floating') || tooHigh || onMove) {
+      root.classList.remove('is-picking');
+      placeMoveCard(root, card, s.selection, s.movesAt ?? []);
+    }
   }
   const dbg = q(root, 'hud-debug');
   dbg.hidden = s.debugText === null;

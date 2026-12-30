@@ -22,6 +22,41 @@ export interface Fit {
   scale: number;
 }
 
+/** The smallest zoom of the fit: a track smaller than this has cells too close together to pick one. */
+const MIN_FIT_ZOOM = 0.3;
+
+/**
+ * Fits the track's box between what the HUD takes at each side (`gutters`), all in canvas pixels.
+ */
+export function fitTrack(
+  box: { minX: number; maxX: number; minY: number; maxY: number },
+  canvas: { w: number; h: number; scale: number },
+  gutters: { left: number; right: number; top: number; bottom: number }
+): Fit {
+  const { w, h, scale } = canvas;
+  const [bw, bh] = [box.maxX - box.minX, box.maxY - box.minY];
+  const { left: gl, right: gr, top, bottom } = gutters;
+  return {
+    zoom: clamp(Math.min((w - gl - gr) / bw, (h - top - bottom) / bh), MIN_FIT_ZOOM * scale, scale),
+    bx: (box.minX + box.maxX) / 2,
+    by: (box.minY + box.maxY) / 2,
+    bw,
+    bh,
+    w,
+    h,
+    gl,
+    gr,
+    top,
+    bottom,
+    scale
+  };
+}
+
+/** Where the fitted track ends, in canvas pixels from the top. */
+export function trackBottom(fit: Fit): number {
+  return (fit.h + fit.top - fit.bottom + fit.bh * fit.zoom) / 2;
+}
+
 /** The player's view on top of the fit: a zoom factor (1 = fitted) and the pan, in world units from the fitted centre. */
 export interface UserView {
   zoom: number;
