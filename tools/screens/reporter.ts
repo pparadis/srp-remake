@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 
 export interface Found {
@@ -39,7 +40,9 @@ export default class ScreenReporter implements Reporter {
     console.log(`PROBLEM  ${name}  ${seconds}`);
     // a broken run (a timeout, a missing element) rather than a measured problem
     if (problems.length === 0) {
-      console.log(`         did not finish: ${result.error?.message?.slice(0, 600)}`);
+      console.log(
+        `         did not finish: ${stripVTControlCharacters(result.error?.message ?? '').slice(0, 600)}`
+      );
     }
   }
 
