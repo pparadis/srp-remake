@@ -113,9 +113,9 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - The rules themselves are in `docs/features.md`; read the race-rules guide before touching them. Easy to get wrong:
   - The engine is deterministic: no `Math.random` in `src/game` or the backend. Chance comes from the race's `seed`,
     created only at the boundary (server, `src/main.ts`).
-  - Movement is BFS on `next[]`; keep that and `next[]` connectivity unchanged unless explicitly required. Compare cells
-    by lap position (`lapAhead` in `track_index.ts`), never by `forwardIndex`, which repeats on the outer lanes' bends,
-    and never by `zoneIndex`. Laps use `forwardIndex`.
+  - Movement is BFS on `next[]`; keep that and `next[]` connectivity unchanged unless explicitly required. Movement and
+    standings compare cells by lap position (`lapAhead` and `rankPosition` in `track_index.ts`), since `forwardIndex`
+    repeats on the outer lanes' bends; laps and the bots' `progressOf` use `forwardIndex`. Never order by `zoneIndex`.
   - A car's cap, cycle budget and wear come from `resourcesOf(state, trackIndex)`, never from a constant.
   - `Car.lapCount` is the number of COMPLETED laps, in any lane, the pit lane too. A car behind the line starts at -1;
     never show a negative lap.
@@ -183,6 +183,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   (`eslint.config.js`), which must stay at 0 errors; layout is Prettier's (`npm run format:check`). Setup details are in
   the typescript-setup guide.
 - Lint does not check these: an exhaustive `switch` ends in `default` with `x satisfies never`; file names are
-  snake_case (`tools/file_names.test.ts`), even a class's file.
+  snake_case (`tools/file_names.test.ts`), even a class's file (#75). The `.mjs` scripts in `tools/` and the hyphenated e2e
+  specs keep their names.
 - No `!` and no object-literal `as` in `src/` and `backend/src/` (tests and `tools/` are exempt): a lookup that cannot
   miss goes through `must(value, 'what')` (`src/game/must.ts`).

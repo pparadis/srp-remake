@@ -5,6 +5,16 @@ description: Recap and replay guide: the race log and replayRace, raceRecap, the
 
 # Race recap and replay
 
+- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, actions }` (`grid`: a season's reversed grid; `rulesVersion`: the rules id it was played under, see "Changing a rule"), and
+  `replayRace` rebuilds every state from it (the engine is deterministic). The solo session (`raceLog()`, null online
+  and after a sandbox edit) and the server (`ServerRace.log`, never in the public lobby) log each action `applyAction`
+  accepts. A new way to change a race must be a logged action, or the replay tests (`race_log.test.ts`, the session
+  test, `backend/test/race_log.contract.test.ts`) fail.
+- Lazy chunks and deploys: the game, the recap and the replay are lazy chunks with hashed names, and a deploy removes the
+  old ones, so a page loaded before it (an open tab, a home-screen app on an older copy) fails with "Importing a module
+  script failed". Every lazy `import()` in `main.ts` goes through `importFresh` (`src/ui/lazy.ts`): it reloads the page
+  once (the guard is a timestamp in `sessionStorage`), and if the chunk is still missing a moment later it says "A new
+  version was deployed: reload the page." instead of looping. A new lazy import uses it too.
 - `replaySteps` gives each step's before, after and engine
   result; `raceRecap(ctx, log, nameOf)` (`src/game/systems/race_recap.ts`) turns that into the recap data: per car
   (place, grid setup, pit choices, moves with exact move points, passes) and per turn (the feed lines too, from
