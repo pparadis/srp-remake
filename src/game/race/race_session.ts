@@ -25,7 +25,13 @@ import { movePath } from '../systems/move_path';
 import { hasFinishedRace, lapInProgress } from '../systems/lap_progress';
 import { sortCarsByProgress } from '../systems/ordering_system';
 import { carsMovedInOrder, feedLines, type FeedKind, type FeedLine } from '../systems/race_feed';
-import { PERSONALITIES, personalityOf, type PersonalityKey } from '../systems/bot_style';
+import {
+  PERSONALITIES,
+  personalityFor,
+  personalityOf,
+  type Personality,
+  type PersonalityKey
+} from '../systems/bot_style';
 import { finishOrder } from '../systems/race_recap';
 import {
   applyAction,
@@ -947,22 +953,25 @@ export class RaceSession {
     return { cellId, info };
   }
 
+  // Bots only (a human's driver is never shown); a pinned one (a season's, #273) shows as it is; seed 0 is the neutral
+  // baseline, nothing to show.
+  private driverOf(car: Car): Personality | null {
+    if (!car.isBot) return null;
+    if (car.botLevel === 'hard') return PERSONALITIES.adaptive;
+    if (car.style) return personalityFor(car.style);
+    return this.race.seed ? personalityOf(this.race.seed, car.carId) : null;
+  }
+
   private hudCar(car: Car): HudCar {
     const index = this.cars.indexOf(car);
+    const driver = this.driverOf(car);
     return {
       carId: car.carId,
       name: this.nameOf(car),
       color: carColor(index),
       isBot: car.isBot,
-      // Bots only (a human's style is never shown); a pinned style (a season's, #273) shows as it is; seed 0 is the
-      // neutral baseline, nothing to show.
-      ...(car.isBot && car.botLevel === 'hard'
-        ? { style: PERSONALITIES.adaptive.label }
-        : car.isBot && car.style
-          ? { style: PERSONALITIES[car.style as PersonalityKey].label }
-          : car.isBot && this.race.seed
-            ? { style: personalityOf(this.race.seed, car.carId).label }
-            : {}),
+      ...(driver ? { style: driver.label } : {}),
+      ...(driver?.line ? { styleLine: driver.line } : {}),
       lap: lapInProgress(car.lapCount, this.raceLaps),
       finished: hasFinishedRace(car.lapCount, this.raceLaps),
       // the display's own measure (lap position, as the standings): the bots keep progressOf, which they are tuned on

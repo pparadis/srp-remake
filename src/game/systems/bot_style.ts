@@ -1,19 +1,18 @@
-// Driver personalities: parameter sets for the Normal scorer and the stop plan (botSystem, botPlan).
+// The bots' drivers (#347): parameter sets for the Normal scorer (botSystem), one habit each that a player can see.
 // A race carries an integer seed; `personalityOf(seed, carId)` is a pure function of the two, so the
 // same seed always gives the same grid of drivers. Seed 0 is the neutral baseline (everyone
 // "balanced", a Normal bot with no taste but the tow). Humans and the autopilot never get one.
 // Documented in docs/bot-system.md; this table is the single source of the numbers.
 import { must } from '../must';
 
-export type PersonalityKey =
-  'balanced' | 'adaptive' | 'pusher' | 'steady' | 'racer' | 'defender' | 'strategist';
+export type PersonalityKey = 'balanced' | 'adaptive' | 'shadow' | 'loner' | 'roamer';
 
 export interface Personality {
   key: PersonalityKey;
   // Shown next to the bot's name in the standings.
   label: string;
-  // Multiplies the tire+fuel cost of a move (below 1: takes risks on tire).
-  wearWeight: number;
+  // What to expect of it, shown when the player follows the car.
+  line?: string;
   // Points per point the remaining moves' even share of the cycle budget shrinks (0 = front-loads).
   shareWeight: number;
   // How much of the inner lane's value (LANE_SPAN) the driver sees: the lane is shorter, so every
@@ -23,108 +22,101 @@ export interface Personality {
   laneChange: number;
   // Points per car passed by the move.
   overtake: number;
-  // Points for ending in the tow of a car: it saves wear and opens the slingshot (#39).
+  // Points for ending in the tow of a car: it saves wear and opens the slingshot (#39). Negative: stays out of it.
   tow: number;
-  // Bonus for ending in the lane of a rival close behind (blocks it).
-  block: number;
-  // Cells added to the gain of a stop, and to the window of passes it may be taken in (+ = earlier).
-  pitGain: number;
-  pitWindow: number;
-  // Pace plan (bot_plan sustainablePace): points lost per move point above the pace the car can keep to the flag,
-  // and the share of the distance it keeps in hand when working that pace out (negative: counts on running low).
-  paceWeight: number;
-  paceReserve: number;
 }
 
 const BASE: Personality = {
   key: 'balanced',
   label: 'Balanced',
-  wearWeight: 1,
   shareWeight: 2,
   innerLane: 0,
   laneChange: 0,
   overtake: 0,
-  tow: 2,
-  block: 0,
-  pitGain: 0,
-  pitWindow: 0,
-  paceWeight: 30,
-  paceReserve: 0
+  tow: 2
 };
 
-// The table. The pit strategist's sign comes from the seed (pitSide): early + / late -.
 export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   balanced: BASE,
   // Hard's own taste, not drawn from the seed: no quirks, front-loads the cycle, values the inner lane
   // (measured: Hard with a seeded quirky style lost its edge over Normal; with an inner lane of 0.6 it only ties it,
   // #148).
   adaptive: { ...BASE, key: 'adaptive', label: 'Adaptive', shareWeight: 0, innerLane: 0.9 },
-  // front-loads the cycle (8-8-8-8-3 on hard tires), takes tire risks, will pass when it is cheap
-  pusher: {
+  // The even spending is a habit to see, and what holds it level: the tow alone made it the best by 2 places.
+  shadow: {
     ...BASE,
-    key: 'pusher',
-    label: 'Pusher',
-    wearWeight: 0.5,
+    key: 'shadow',
+    label: 'Shadow',
+    line: 'Sits in your tow, then slings past.',
+    shareWeight: 90,
+    innerLane: 0.15,
+    laneChange: 1,
+    overtake: 22,
+    tow: 17
+  },
+  // The inner lane pays for the tow it does without.
+  loner: {
+    ...BASE,
+    key: 'loner',
+    label: 'Loner',
+    line: 'Hates traffic: pulls out and passes.',
     shareWeight: 0,
-    innerLane: 0.6,
-    overtake: 8,
-    tow: 1.2,
-    paceWeight: 12,
-    paceReserve: -0.06
+    innerLane: 1.85,
+    laneChange: 0,
+    overtake: 20,
+    tow: -8
   },
-  // spends more evenly than the rest (8-8-8-6-5 on hard tires), inner lane. It avoided lane
-  // changes (-3) until the slingshot made them pay (#345): it then left the extra cells to the others and came last.
-  steady: {
+  // Living on the outside costs a turn in 50 and came last by 3 places: it changes lanes all the time instead.
+  roamer: {
     ...BASE,
-    key: 'steady',
-    label: 'Steady',
-    shareWeight: 12,
-    innerLane: 1,
-    paceWeight: 45,
-    paceReserve: 0.06
-  },
-  // hunts positions: passes with lane changes, accepts the +1 lane change cost
-  racer: {
-    ...BASE,
-    key: 'racer',
-    label: 'Racer',
-    innerLane: 0.7,
-    overtake: 14,
-    block: 10,
-    laneChange: 2
-  },
-  // holds the inner lane and sits in the lane of a rival close behind
-  defender: {
-    ...BASE,
-    key: 'defender',
-    label: 'Defender',
-    innerLane: 1.2,
-    block: 14
-  },
-  // plain Normal, but stops earlier or later than the rest. At an inner lane of 0.8 it was the best by 0.7 places once the
-  // slingshot gave a cell (#345)
-  strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.6 }
+    key: 'roamer',
+    label: 'Roamer',
+    line: 'Goes flat out and uses the whole track.',
+    shareWeight: 10,
+    innerLane: 0.4,
+    laneChange: 8,
+    overtake: 23,
+    tow: 6
+  }
 };
 
+// The five styles before #347, as championships and saved races still name them, and a server or a page of that time.
+const OLD_STYLES: Record<string, PersonalityKey> = {
+  steady: 'shadow',
+  defender: 'shadow',
+  racer: 'loner',
+  strategist: 'loner',
+  pusher: 'roamer'
+};
+
+/** The driver of a stored or sent key: an old style is the new driver nearest to it, an unknown key drives neutral. */
+export function personalityFor(key: string): Personality {
+  const now = OLD_STYLES[key] ?? key;
+  return Object.values(PERSONALITIES).find((p) => p.key === now) ?? PERSONALITIES.balanced;
+}
+
+/**
+ * The key to send to a page: one opened before #347 breaks on a new name, and every page reads the old one.
+ * shortcut: the old names stay on the wire, send the key itself once no page from before #347 can be open.
+ */
+export function sentStyle<T extends string>(key: T): T {
+  // The type is the reader's: `personalityFor` takes both kinds.
+  return (Object.keys(OLD_STYLES).find((old) => OLD_STYLES[old] === key) ?? key) as T;
+}
+
 // What Hard adds to its personality: it reads the field instead of only its own plan, and goes for the tow harder.
-export const HARD_ADAPT = { overtake: 14, tow: 5, block: 0, innerLane: 0.3 } as const;
+export const HARD_ADAPT = { overtake: 14, tow: 5, innerLane: 0.3 } as const;
 // Points between the inner and the outer lane at innerLane = 1: the geometry alone, about 0.6 cells a lane a move. The
 // tire price of a lane is already in the score (#268).
 export const LANE_SPAN = 12;
-// A rival counts for blocking when it is this many cells behind.
-export const BLOCK_RANGE = 6;
+// Points lost per move point above the pace the car can keep to the flag (bot_plan `sustainablePace`).
+export const PACE_WEIGHT = 30;
 
 // Easy: seeded noise on every score (points, 10 = one cell), and the chance it ignores its style.
 export const EASY_NOISE = 25;
 export const EASY_IGNORE_STYLE = 0.3;
 
-export const SEEDED_STYLES: PersonalityKey[] = [
-  'pusher',
-  'steady',
-  'racer',
-  'defender',
-  'strategist'
-];
+export const SEEDED_STYLES: PersonalityKey[] = ['shadow', 'loner', 'roamer'];
 
 // FNV-style integer mix (no Math.random anywhere in the engine).
 function mix(...parts: number[]): number {
@@ -140,40 +132,23 @@ function mix(...parts: number[]): number {
   return h >>> 0;
 }
 
-// A shuffled deck of the five styles per block of five cars: within a block everyone differs,
-// beyond it styles repeat, and each car's style is uniform over seeds.
 export function personalityOf(seed: number, carId: number): Personality {
-  return personalityFor(styleKeyOf(seed, carId), seed, carId);
+  return PERSONALITIES[styleKeyOf(seed, carId)];
 }
 
-// The style `personalityOf` gives a car: a shuffled deck per block of cars, so no two of a block share one.
+// The drivers of a race are one shuffled deck, dealt over and over: any three cars in a row are three different drivers,
+// and each car's driver is uniform over seeds.
 export function styleKeyOf(seed: number, carId: number): PersonalityKey {
   if (!seed) return 'balanced';
-  const block = Math.floor((carId - 1) / SEEDED_STYLES.length);
   const deck = [...SEEDED_STYLES];
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = mix(seed, block, i) % (i + 1);
-    swap(deck, i, j);
-  }
-  return must(deck[(carId - 1) % SEEDED_STYLES.length], 'style in the deck');
+  for (let i = deck.length - 1; i > 0; i -= 1) swap(deck, i, mix(seed, 0, i) % (i + 1));
+  return must(deck[(carId - 1) % deck.length], 'style in the deck');
 }
 
 function swap<T>(items: T[], i: number, j: number) {
   const held = must(items[i], 'item to swap');
   items[i] = must(items[j], 'item to swap');
   items[j] = held;
-}
-
-// A given style for a car; the pit strategist's early/late side still comes from the seed.
-export function personalityFor(key: PersonalityKey, seed: number, carId: number): Personality {
-  if (key !== 'strategist') return PERSONALITIES[key];
-  const early = mix(seed, carId, 99) % 2 === 0;
-  return {
-    ...PERSONALITIES.strategist,
-    // cells of gain and of pass window: early +12 / +14, late -12 / -5
-    pitGain: early ? 12 : -12,
-    pitWindow: early ? 14 : -5
-  };
 }
 
 // Uniform [0, 1) from integers: the seeded dice of Easy.

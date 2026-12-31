@@ -56,7 +56,7 @@ export interface RaceSeat {
   ownerId: string;
   // Difficulty of a bot seat; "normal" when omitted. Ignored for humans.
   botLevel?: BotLevel;
-  // Bench/test override of the seed-derived personality.
+  // The driver a championship (or a test) pins on the car, instead of the seed's.
   style?: PersonalityKey | undefined;
 }
 
@@ -466,7 +466,7 @@ export function decideBotAction(
         : !car.isBot
           ? PERSONALITIES.balanced
           : car.style
-            ? personalityFor(car.style as PersonalityKey, state.seed, car.carId)
+            ? personalityFor(car.style)
             : personalityOf(state.seed, car.carId),
     adapt: level === 'hard',
     seed: state.seed,

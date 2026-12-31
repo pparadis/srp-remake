@@ -23,11 +23,11 @@ import {
   type BotPlanContext
 } from './bot_plan';
 import {
-  BLOCK_RANGE,
   EASY_IGNORE_STYLE,
   EASY_NOISE,
   HARD_ADAPT,
   LANE_SPAN,
+  PACE_WEIGHT,
   PERSONALITIES
 } from './bot_style';
 import type { TargetInfo } from './movement_system';
@@ -215,7 +215,7 @@ export function evaluateEasyTargets(
     plan && from && from.laneIndex !== PIT_LANE ? sustainablePace(car, from, plan) : Infinity;
   trace.candidates.forEach((c, i) => {
     const overPace = Math.max(0, (c.info.moveSpend ?? c.info.distance) - pace);
-    c.score -= overPace * PERSONALITIES.balanced.paceWeight;
+    c.score -= overPace * PACE_WEIGHT;
     // `follows` is only true when `plan`, `cellMap` and `from` exist
     if (follows && plan && cellMap) {
       const cell = cellMap.get(c.cellId);
@@ -257,7 +257,7 @@ function fieldScore(
 ): number {
   if (!from || !cell || cell.laneIndex === PIT_LANE || from.laneIndex === PIT_LANE) return 0;
   const style = plan.style ?? PERSONALITIES.balanced;
-  const extra = adapt ? HARD_ADAPT : { overtake: 0, tow: 0, block: 0, innerLane: 0 };
+  const extra = adapt ? HARD_ADAPT : { overtake: 0, tow: 0, innerLane: 0 };
   const len = plan.spineLen;
   let score = 0;
   score +=
@@ -265,8 +265,6 @@ function fieldScore(
     (OUTER_MAIN_LANE - 1);
   if (cell.laneIndex !== from.laneIndex) score += style.laneChange;
   const overtake = style.overtake + extra.overtake;
-  const block = style.block + extra.block;
-  let blockGap = Infinity;
   let inTow = false;
   for (const r of plan.rivals ?? []) {
     const ahead = (r.fwd - from.forwardIndex + len) % len;
@@ -274,11 +272,8 @@ function fieldScore(
     if (r.lane !== cell.laneIndex) continue;
     const gapAhead = (r.fwd - cell.forwardIndex + len) % len;
     if (gapAhead > 0 && gapAhead <= DRAFT_RANGE) inTow = true;
-    const behind = (cell.forwardIndex - r.fwd + len) % len;
-    if (behind > 0 && behind < blockGap) blockGap = behind;
   }
   if (inTow) score += style.tow + extra.tow;
-  if (blockGap <= BLOCK_RANGE) score += (block * (BLOCK_RANGE + 1 - blockGap)) / BLOCK_RANGE;
   return score;
 }
 
@@ -335,7 +330,7 @@ export function evaluateNormalTargets(
   }
   const wear = wearPerCell(car.setup, resources);
   const style = plan?.style ?? PERSONALITIES.balanced;
-  // The largest move size the car can keep to the flag: each point above it costs style.paceWeight.
+  // The largest move size the car can keep to the flag: each point above it costs PACE_WEIGHT.
   const pace = plan && from && !inPitLane ? sustainablePace(car, from, plan) : fullCap;
 
   let selectedCellId: string | null = null;
@@ -346,7 +341,7 @@ export function evaluateNormalTargets(
     const cell = cellMap.get(cellId);
     // Progress along the track (forwardIndex), not cells walked.
     const gain = forwardGain(from, cell, info.distance, plan);
-    let score = gain * 10 - (info.tireCost + info.fuelCost) * style.wearWeight;
+    let score = gain * 10 - (info.tireCost + info.fuelCost);
     // A resource that will run out before the flag is worth more than a point per unit, but only
     // the part of a move's cost above what the same stretch of the lap costs on average is a real saving or waste
     // (lane, move size, tow); the average itself, bends included, is paid for any progress.
@@ -373,7 +368,7 @@ export function evaluateNormalTargets(
     // remaining moves (no room for a lane change or a gap).
     // (pit-lane moves are priced into the stop decision itself).
     if (cell?.laneIndex !== PIT_LANE) {
-      score -= Math.max(0, (info.moveSpend ?? info.distance) - pace) * style.paceWeight;
+      score -= Math.max(0, (info.moveSpend ?? info.distance) - pace) * PACE_WEIGHT;
     }
     if (movesLeft > 1 && cell?.laneIndex !== PIT_LANE) {
       const spend = info.moveSpend ?? info.distance;

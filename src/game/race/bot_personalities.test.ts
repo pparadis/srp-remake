@@ -1,58 +1,105 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
+import bigOval from '../../../public/tracks/oval32_3lanes.json';
+import { parseTrack } from '../../validation/track_schema';
 import { personalityOf, SEEDED_STYLES, type PersonalityKey } from '../systems/bot_style';
 import type { CarSetup } from '../types/car';
 import type { TrackData } from '../types/track';
-import { playBenchRace, runBench, statsBy } from './bot_bench';
+import { playBenchRace } from './bot_bench';
 import { createRace, createRaceContext, decideBotAction, applyAction } from './race_engine';
 
 const ctx = createRaceContext(track as unknown as TrackData);
 
-// The seed decides the personalities, the grid and the play order. These are the acceptance tests of
-// the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
-// The spread bound is 0.9, measured 0.56: no style minds a car ahead, since a tow saves fuel and tire and opens the
-// slingshot (#39).
-describe('personalities do not dominate', () => {
-  // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
-  // so every personality also starts from every grid slot.
-  const styles = [...SEEDED_STYLES];
-  const result = runBench(ctx, {
-    lineup: styles.map(() => 'normal' as const),
-    laps: [3, 4, 5, 6, 8, 10, 12],
-    seeds: [1, 2, 3, 4, 5, 6],
-    styles
+// The seed decides the drivers, the grid and the play order. These are the acceptance tests of the three drivers (#347):
+// each shows its habit, a race is enough to tell them apart, and none dominates (numbers: docs/bot-system.md).
+describe('the three drivers', () => {
+  // Whole fields of 11 Normal bots, dealt by the seed, on both ovals, a short race and one with a stop.
+  const columns = [track as unknown as TrackData, parseTrack(bigOval)].flatMap((data) => {
+    const trackCtx = createRaceContext(data);
+    return [5, 12].map((laps) =>
+      Array.from({ length: 60 }, (_slot, i) =>
+        playBenchRace(
+          trackCtx,
+          Array.from({ length: 11 }, () => 'normal' as const),
+          laps,
+          i + 1
+        ).finishers.map((f) => ({ ...f, habits: habitsOf(f.tally) }))
+      )
+    );
   });
-  const byStyle = statsBy(result.results, (f) => f.style);
-  const finishes = styles.map((style) => byStyle.get(style)!.avgFinish);
+  const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+  const cars = columns.flat(2);
+  type Finisher = (typeof cars)[number];
+  const meanOf = (from: Finisher[], style: PersonalityKey, of: (f: Finisher) => number) =>
+    mean(from.filter((f) => f.style === style).map(of));
 
-  it('plays 210 races with every personality in every one', () => {
-    expect(result.races).toBe(210);
-    for (const style of styles) expect(byStyle.get(style)!.races).toBe(210);
+  // All a player can see of a car's moves: how often behind a car, how large, and in which lanes.
+  function habitsOf({ moves, inTow, spent, laneChanges, lanes }: Finisher['tally']) {
+    return [inTow / moves, spent / moves, lanes[1] / moves, lanes[3] / moves, laneChanges / moves];
+  }
+
+  it('each shows its habit on both ovals, over 5 and 12 laps', () => {
+    for (const races of columns) {
+      const field = races.flat();
+      const of = (habit: number) => (style: PersonalityKey) =>
+        meanOf(field, style, (f) => f.habits[habit]!);
+      const [tow, size, inside, , changes] = [0, 1, 2, 3, 4].map(of) as ReturnType<typeof of>[];
+      // the Shadow is behind a car most, the Loner least
+      expect(tow!('shadow')).toBeGreaterThan(tow!('roamer') + 0.03);
+      expect(tow!('roamer')).toBeGreaterThan(tow!('loner') + 0.03);
+      // the Roamer makes larger moves than the Shadow, changes lanes most and is on the inside less than the Loner
+      expect(size!('roamer')).toBeGreaterThan(size!('shadow'));
+      for (const other of ['shadow', 'loner'] as const) {
+        expect(changes!('roamer')).toBeGreaterThan(changes!(other));
+      }
+      expect(inside!('roamer')).toBeLessThan(inside!('loner') - 0.1);
+    }
   });
 
-  // Measured spread between the best and the worst personality: about 0.2 places (1st to 5th is 4). The
-  // bound is twice that: it ignores tuning noise but fails if one style becomes a clear winner or loser.
-  it('keeps the average finish of the best and worst personality within the bound', () => {
-    expect(Math.max(...finishes) - Math.min(...finishes)).toBeLessThan(0.9);
+  it('are told apart from the moves of one race at least 70 % of the time, all lengths together', () => {
+    // Hardest over 5 laps of the small oval, a race of 11 moves a car (docs/bot-system.md).
+    // The nearest average driver, learned from half of the races and asked about the others.
+    const hits: Record<string, number[]> = { shadow: [], loner: [], roamer: [] };
+    for (const races of columns) {
+      const known = races.filter((_race, i) => i % 2 === 1).flat();
+      const centers = SEEDED_STYLES.map((style) => ({
+        style,
+        at: [0, 1, 2, 3, 4].map((h) => meanOf(known, style, (f) => f.habits[h]!))
+      }));
+      const spread = [0, 1, 2, 3, 4].map((h) =>
+        Math.sqrt(
+          mean(
+            known.map((f) => (f.habits[h]! - centers.find((c) => c.style === f.style)!.at[h]!) ** 2)
+          )
+        )
+      );
+      for (const f of races.filter((_race, i) => i % 2 === 0).flat()) {
+        const far = (c: (typeof centers)[number]) =>
+          c.at.reduce((sum, v, h) => sum + ((f.habits[h]! - v) / spread[h]!) ** 2, 0);
+        const guess = centers.reduce((a, b) => (far(b) < far(a) ? b : a)).style;
+        hits[f.style!]!.push(guess === f.style ? 1 : 0);
+      }
+    }
+    const rates = Object.fromEntries(Object.entries(hits).map(([k, v]) => [k, mean(v)]));
+    console.log('drivers told apart from one race:', rates);
+    for (const rate of Object.values(rates)) expect(rate).toBeGreaterThanOrEqual(0.7);
   });
 
-  // With the grid shuffled a fair share is 20 % (measured 17-31 %); the cap leaves a few points over the best.
-  it('lets no personality win more than 35 % of the 5-car races', () => {
-    for (const style of styles) expect(byStyle.get(style)!.winRate).toBeLessThan(0.35);
+  it('finish level: no driver leads or trails on either oval', () => {
+    for (const races of [columns.slice(0, 2), columns.slice(2)]) {
+      const field = races.flat(2);
+      const places = SEEDED_STYLES.map((style) => meanOf(field, style, (f) => f.place));
+      console.log('average place of 11, shadow / loner / roamer:', places);
+      // 0.5 is the goal, docs/bot-system.md has the gap over more races; 60 seeds are noisy to about 0.4.
+      expect(Math.max(...places) - Math.min(...places)).toBeLessThan(1);
+    }
   });
 
-  // Run with the others above, not in the `it`: the bench would count against the 5 s test timeout (#160).
-  const four: PersonalityKey[] = ['pusher', 'steady', 'racer', 'defender'];
-  const fourCar = runBench(ctx, {
-    lineup: four.map(() => 'normal' as const),
-    laps: [3, 5, 8, 12],
-    seeds: [1, 2, 3, 4, 5, 6],
-    styles: four
-  });
-
-  it('also holds in 4-car races with the same line-up of four styles', () => {
-    const stats = statsBy(fourCar.results, (f) => f.style);
-    for (const style of four) expect(stats.get(style)!.winRate).toBeLessThan(0.4);
+  it('no driver wins much more than half of the races', () => {
+    for (const style of SEEDED_STYLES) {
+      const wins = cars.filter((f) => f.place === 1 && f.style === style).length;
+      expect(wins / columns.flat().length).toBeLessThan(0.55);
+    }
   });
 });
 

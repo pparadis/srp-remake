@@ -29,6 +29,12 @@ describe('the standard measurements (#371)', () => {
     expect(table(['S5'], [side([1, 2]), side([3, 4])])).toContain(
       '| Lead changes a race | **1.5 → 3.5** ±0.0 |'
     );
+    // a driver that only one version has
+    expect(
+      table(['S5'], [[{ Old: [1, 2] }], [{ New: [3, 4] }]])
+        .split('\n')
+        .slice(2)
+    ).toEqual(['| Old | 1.50 → – |', '| New | – → 3.50 |']);
   });
 
   it('joins the columns of several machines into the table of one run, in the usual order', () => {
@@ -67,7 +73,7 @@ describe('the standard measurements (#371)', () => {
 
   it('gives the same numbers twice', () => {
     const ctx = createRaceContext(track as unknown as TrackData);
-    const size = { field: 1, levels: 1, styles: 1, drivers: 4 };
+    const size = { field: 1, levels: 1, drivers: 4 };
     const run = () => GROUPS.map((group) => measure(ctx, 3, group, size));
     expect(run()).toEqual(run());
   }, 30_000);

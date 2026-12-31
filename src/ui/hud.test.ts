@@ -211,10 +211,10 @@ describe('hud', () => {
   });
 
   it("shows a bot's style next to its name in the standings, and nothing for a car without one", () => {
-    renderHud(root, snap({ cars: [car(1, { isBot: true, style: 'Racer' }), car(2)] }));
+    renderHud(root, snap({ cars: [car(1, { isBot: true, style: 'Loner' }), car(2)] }));
     const rows = [...root.querySelectorAll('[data-testid="hud-standing-row"]')];
-    expect(rows[0]!.textContent).toContain('Car 1 · Racer');
-    expect(rows[0]!.querySelector('.hud-style')!.textContent).toBe(' · Racer');
+    expect(rows[0]!.textContent).toContain('Car 1 · Loner');
+    expect(rows[0]!.querySelector('.hud-style')!.textContent).toBe(' · Loner');
     expect(rows[1]!.querySelector('.hud-style')).toBeNull();
     expect(rows[1]!.textContent).not.toContain('·');
   });
@@ -243,7 +243,7 @@ describe('hud', () => {
 
   it('the tower says for each plate what its row of the table shows, and has the lap in bulbs', () => {
     const cars = [
-      car(3, { isBot: true, style: 'Racer', lap: 2, progress: 40, state: 'PITTING' }),
+      car(3, { isBot: true, style: 'Loner', lap: 2, progress: 40, state: 'PITTING' }),
       car(2, { name: 'Zoe', lap: 2, progress: 35 }),
       car(1, { isBot: true, progress: 5, state: 'DNF' })
     ];
@@ -253,7 +253,7 @@ describe('hud', () => {
         el.getAttribute('aria-label')
       );
     expect(labels()).toEqual([
-      'P1: Car 3 · Racer, Lap 2 / 2, in the pits, has played this round',
+      'P1: Car 3 · Loner, Lap 2 / 2, in the pits, has played this round',
       'P2: Zoe, your car, Lap 2 / 2, gap +5, playing now',
       'P3: Car 1, Lap 1 / 2, gap +1L, out of the race'
     ]);
@@ -656,8 +656,15 @@ describe('hud', () => {
       'is-following'
     );
 
+    expect(text(root, 'hud-follow-driver')).toBe('');
+
     renderHud(root, snap({ follow: { carId: 1, moves: [] } }));
     expect(rows()).toEqual([['No moves yet']]);
+
+    // a bot's driver, and what to expect of it (#347)
+    const bot = car(1, { isBot: true, style: 'Loner', styleLine: 'Hates traffic.' });
+    renderHud(root, snap({ cars: [bot, car(2)], follow: { carId: 1, moves: [] } }));
+    expect(text(root, 'hud-follow-driver')).toBe('Loner: Hates traffic.');
   });
 
   it('a click on a standings row or a plate of the tower asks the scene to follow that car, All cars to follow none', () => {

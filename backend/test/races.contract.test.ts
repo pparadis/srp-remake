@@ -341,8 +341,8 @@ test('a season race (#273): a log with bot styles and a reversed grid is accepte
   const { app, upload } = await start(t);
   const seats: RaceSeat[] = [
     { isBot: false, ownerId: 'P1' },
-    { isBot: true, ownerId: 'BOT1', botLevel: 'normal', style: 'pusher' },
-    { isBot: true, ownerId: 'BOT2', botLevel: 'normal', style: 'steady' }
+    { isBot: true, ownerId: 'BOT1', botLevel: 'normal', style: 'roamer' },
+    { isBot: true, ownerId: 'BOT2', botLevel: 'normal', style: 'shadow' }
   ];
   const grid = [2, 1, 0];
   const state = createRace(ctx, seats, 2, 9, grid);

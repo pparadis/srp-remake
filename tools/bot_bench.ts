@@ -3,7 +3,7 @@
 // prints win rate, average finishing position (lower is better) and mean decision time per policy,
 // then per personality and per grid slot. `--strategist` instead runs the scripted human baseline
 // (inner lane, 9-8-8-8-7, and the greedy variant) against 3 bots of a level from every grid slot.
-// Lineup entries: hard, normal, easy, autopilot, scripted, greedy; `--styles pusher,steady,...` forces
+// Lineup entries: hard, normal, easy, autopilot, scripted, greedy; `--styles shadow,loner,...` forces
 // a personality per line-up entry (it rotates with the line-up). `--setups [--laps ..] [--seeds N]` sweeps car 1
 // over every compound and wing level at each race length (the balance gate of the wing, issue #48, and of the
 // compounds, #148).

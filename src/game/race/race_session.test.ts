@@ -4,6 +4,7 @@ import type { TrackData } from '../types/track';
 import type { PublicLobby } from '../../net/backend_api';
 import type { Car } from '../types/car';
 import { resourcesOf } from '../systems/resource_system';
+import type { PersonalityKey } from '../systems/bot_style';
 import { stintEstimate } from '../systems/strategy';
 import {
   applyAction,
@@ -724,22 +725,45 @@ describe('RaceSession: solo', () => {
       raceLaps: 2,
       seed: 9,
       names: ['', 'Ada', 'Bo', 'Cy'],
-      styles: ['balanced', 'pusher', 'steady', 'racer'],
+      styles: ['balanced', 'roamer', 'shadow', 'loner'],
       grid: [3, 2, 1, 0]
     });
-    expect(session.cars.map((c) => c.style)).toEqual([undefined, 'pusher', 'steady', 'racer']);
+    expect(session.cars.map((c) => c.style)).toEqual([undefined, 'roamer', 'shadow', 'loner']);
     expect(session.race.turn.order[0]).toBe(4);
     const cars = [...hud(session).cars].sort((a, b) => a.carId - b.carId);
     expect(cars.map((c) => c.name)).toEqual(['You', 'Ada', 'Bo', 'Cy']);
-    expect(cars.map((c) => c.style)).toEqual([undefined, 'Pusher', 'Steady', 'Racer']);
+    expect(cars.map((c) => c.style)).toEqual([undefined, 'Roamer', 'Shadow', 'Loner']);
 
     for (let turn = 0; turn < 120 && !session.finished; turn += 1) playMyTurn(session);
     expect(session.finished).toBe(true);
     const info = session.recapInfo()!;
-    expect(info.log.seats.map((s) => s.style)).toEqual([undefined, 'pusher', 'steady', 'racer']);
+    expect(info.log.seats.map((s) => s.style)).toEqual([undefined, 'roamer', 'shadow', 'loner']);
     expect(info.log.grid).toEqual([3, 2, 1, 0]);
     expect(info.names).toEqual({ 1: 'You', 2: 'Ada', 3: 'Bo', 4: 'Cy' });
     expect(replayRace(session.ctx, info.log).at(-1)).toEqual(session.race);
+  });
+
+  it('a season from before #347: the old styles show and drive as the new drivers, and its race replays', () => {
+    const race = (styles: string[]) => {
+      const session = solo({
+        botCars: 3,
+        raceLaps: 1,
+        seed: 9,
+        styles: styles as PersonalityKey[]
+      });
+      for (let turn = 0; turn < 60 && !session.finished; turn += 1) playMyTurn(session);
+      expect(session.finished).toBe(true);
+      return session;
+    };
+    const old = race(['balanced', 'pusher', 'steady', 'racer']);
+    const cars = [...hud(old).cars].sort((a, b) => a.carId - b.carId);
+    expect(cars.map((c) => c.style)).toEqual([undefined, 'Roamer', 'Shadow', 'Loner']);
+    expect(cars[2]!.styleLine).toBe('Sits in your tow, then slings past.');
+    const log = old.recapInfo()!.log;
+    expect(log.seats.map((s) => s.style)).toEqual([undefined, 'pusher', 'steady', 'racer']);
+    expect(replayRace(old.ctx, log).at(-1)).toEqual(old.race);
+    const now = race(['balanced', 'roamer', 'shadow', 'loner']);
+    expect(log.actions).toEqual(now.recapInfo()!.log.actions);
   });
 
   it('recapInfo().order is the recap places, winner first (#273)', () => {

@@ -222,8 +222,8 @@ export function cellsUntilEmpty(
 }
 
 /**
- * The turns `cells` take a car on the tire and fuel it has, without a stop and with no move above `most`. It slows down at every mark of the worn tires (#283) and crawls once a tire or the tank is empty. `reserve`
- * is the share of the distance the driver keeps in hand (negative: it counts on running low), `tireCells` the same
+ * The turns `cells` take a car on the tire and fuel it has, without a stop and with no move above `most`. It
+ * slows down at every mark of the worn tires (#283) and crawls once a tire or the tank is empty. `tireCells` is the same
  * distance as the tires count it.
  */
 export function driveOn(
@@ -231,13 +231,12 @@ export function driveOn(
   cells: number,
   resources: ResourceRules,
   most: number = MOVE_BUDGET.baseMax,
-  tireCells = cells,
-  reserve = 0
+  tireCells = cells
 ): number {
   const { setup } = car;
   const perCell = wearPerCell(setup, resources);
-  const tirePerCell = (perCell.tire * TIRE_MARGIN * (1 + reserve) * tireCells) / Math.max(1, cells);
-  const fuelPerCell = perCell.fuel * FUEL_MARGIN * (1 + reserve);
+  const tirePerCell = (perCell.tire * TIRE_MARGIN * tireCells) / Math.max(1, cells);
+  const fuelPerCell = perCell.fuel * FUEL_MARGIN;
   let { tire, fuel } = car;
   let left = cells;
   let turns = 0;
@@ -272,13 +271,12 @@ export function fastestPace(
   car: Wearing,
   cells: number,
   resources: ResourceRules,
-  tireCells = cells,
-  reserve = 0
+  tireCells = cells
 ): { size: number; turns: number } {
   const cap = resources.moveCap(car);
   let best = { size: cap, turns: Infinity };
   for (let size: number = MOVE_BUDGET.baseMax; size >= SLOWEST_SIZE; size -= 1) {
-    const turns = driveOn(car, cells, resources, size, tireCells, reserve);
+    const turns = driveOn(car, cells, resources, size, tireCells);
     if (turns < best.turns - 1e-9) best = { size: Math.min(size, cap), turns };
   }
   return best;
@@ -473,9 +471,8 @@ export function cellsToFlag(car: Car, cell: TrackCell, plan: BotPlanContext): nu
 export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext, early = false): boolean {
   const { now, later, never } = turnsLeft(car, cell, plan);
   if (now === Infinity) return false;
-  const { style, rivals = [], spineLen } = plan;
-  // The personality counts in cells.
-  if (now >= never + (style?.pitGain ?? 0) / NORMAL_MOVE_POINTS) return false;
+  const { rivals = [], spineLen } = plan;
+  if (now >= never) return false;
   // On the way to the line from the rows behind it nobody needs a stop yet.
   if ((car.lapCount ?? 0) < 0) return now <= later;
   const fwd = trackFwd(cell, plan.lane1FwdByZone);
@@ -484,7 +481,7 @@ export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext, early
     return gap > 0 && gap < spineLen / 2;
   }).length;
   const queue = QUEUE_TURNS.ahead * ahead + (early ? QUEUE_TURNS.any * rivals.length : 0);
-  return now <= later + queue + (style?.pitWindow ?? 0) / NORMAL_MOVE_POINTS;
+  return now <= later + queue;
 }
 
 // Progress a move makes along the track. Outer lanes have cells that share a forwardIndex, so
@@ -528,7 +525,6 @@ export function sustainablePace(car: Car, cell: TrackCell, plan: BotPlanContext)
   if (laps - fwd <= 0) return cap;
   const { now, later, never } = turnsLeft(car, cell, plan);
   if (Math.min(now, later) < never) return cap;
-  const reserve = plan.style?.paceReserve ?? 0;
   const tireCells = laps - tireAt(fwd, plan);
-  return fastestPace(car, laps - fwd, plan.resources, tireCells, reserve).size;
+  return fastestPace(car, laps - fwd, plan.resources, tireCells).size;
 }

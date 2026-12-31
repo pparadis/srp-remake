@@ -311,13 +311,6 @@ describe('pace plan', () => {
     expect(sustainablePace({ ...short, lapCount: 1, pitServiced: true }, start, plan(5))).toBe(8);
   });
 
-  it('a driver that counts on running low keeps less in hand, one that saves keeps more', () => {
-    const tight = mediumCar({ tire: 80, fuel: 80 });
-    const turns = (reserve: number) => fastestPace(tight, 130, resources, 130, reserve).turns;
-    expect(turns(-0.2)).toBeLessThan(turns(0));
-    expect(turns(0.3)).toBeGreaterThan(turns(0));
-  });
-
   it('searches the fuel load: a lighter tank than a full one for a short race, and never below 40', () => {
     const sprint = bestSetup(28);
     expect(sprint.fuelLoad).toBeGreaterThanOrEqual(40);

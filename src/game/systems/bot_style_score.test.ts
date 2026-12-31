@@ -7,10 +7,8 @@ import {
   decideBotAction,
   type RaceState
 } from '../race/race_engine';
-import { resources } from './test_resources';
 import type { TrackData } from '../types/track';
-import { buildPlanContext, stopIsDue } from './bot_plan';
-import { PERSONALITIES, personalityFor, type PersonalityKey } from './bot_style';
+import type { PersonalityKey } from './bot_style';
 
 const ctx = createRaceContext(track as unknown as TrackData);
 
@@ -66,13 +64,11 @@ const behindAWall = (style: PersonalityKey, level: 'normal' | 'hard' = 'normal')
 };
 
 describe('personality parameters on the Normal scorer', () => {
-  it('the pusher front-loads the cycle (8-8-8-8-3), the steady driver spends it more evenly (8-8-8-6-5)', () => {
-    expect(spends('pusher', 5)).toEqual([8, 8, 8, 8, 3]);
-    expect(spends('steady', 5)).toEqual([8, 8, 8, 6, 5]);
-  });
-
-  it('balanced (seed 0) is the old Normal: the same moves as the pusher on an empty track', () => {
+  it('the neutral bot and the loner front-load the cycle (8-8-8-8-3), the shadow spends it evenly', () => {
     expect(spends('balanced', 5)).toEqual([8, 8, 8, 8, 3]);
+    expect(spends('loner', 5)).toEqual([8, 8, 8, 8, 3]);
+    const shadow = spends('shadow', 5);
+    expect(Math.max(...shadow) - Math.min(...shadow)).toBeLessThanOrEqual(1);
   });
 
   it('an inner-lane driver works its way in from the outer lane', () => {
@@ -81,7 +77,7 @@ describe('personality parameters on the Normal scorer', () => {
       Array.from({ length: 3 }, (_item, i) => ({
         isBot: true,
         ownerId: `B${i}`,
-        style: 'defender' as const
+        style: 'loner' as const
       })),
       5,
       0
@@ -97,30 +93,32 @@ describe('personality parameters on the Normal scorer', () => {
     expect(ctx.cellMap.get(state.cars[2]!.cellId)!.laneIndex).toBe(1);
   });
 
-  it('the pusher and the racer pass the car ahead with a lane change; the lane-loyal ones queue behind it', () => {
-    for (const style of ['pusher', 'racer'] as const) {
-      expect(behindAWall(style).laneIndex).not.toBe(1);
-    }
-    for (const style of ['steady', 'defender'] as const) {
-      expect(behindAWall(style).laneIndex).toBe(1);
-    }
+  // One car 7 cells ahead in the lane of the car, the lanes next to it free.
+  it('the shadow ends its move in the tow of the car ahead, the loner next to it or past it', () => {
+    const tucked = (style: PersonalityKey) => {
+      const state = createRace(
+        ctx,
+        [
+          { isBot: true, ownerId: 'A', style },
+          { isBot: true, ownerId: 'B' }
+        ],
+        5,
+        0
+      );
+      Object.assign(state.cars[0]!, { cellId: 'Z05_L1_00' });
+      Object.assign(state.cars[1]!, { cellId: 'Z12_L1_00' });
+      const applied = applyAction(ctx, state, decideBotAction(ctx, state).action);
+      expect(applied.ok).toBe(true);
+      return (state.cars[0]!.draftTurns ?? 0) > 0;
+    };
+    expect(tucked('shadow')).toBe(true);
+    expect(tucked('loner')).toBe(false);
   });
 
-  it('the pit strategist shifts the stop decision: the early one is due before the late one', () => {
-    const plan = buildPlanContext(ctx.trackIndex, 9, resources);
-    const state = solo('balanced', 9);
-    const car = state.cars[0]!;
-    const cell = ctx.cellMap.get('Z20_L1_00')!;
-    const dueAt = (style: ReturnType<typeof personalityFor>) => {
-      let first: number | null = null;
-      for (let tire = 100; tire >= 0 && first === null; tire -= 1) {
-        if (stopIsDue({ ...car, tire, lapCount: 3 }, cell, { ...plan, style })) first = tire;
-      }
-      return first;
-    };
-    const early = { ...PERSONALITIES.strategist, pitGain: 12, pitWindow: 14 };
-    const late = { ...PERSONALITIES.strategist, pitGain: -12, pitWindow: -5 };
-    expect(dueAt(early)).toBeGreaterThan(dueAt(late) ?? -1);
+  it('the loner and the roamer go around a row of cars at once, the shadow queues behind it', () => {
+    expect(behindAWall('loner').laneIndex).not.toBe(1);
+    expect(behindAWall('roamer').laneIndex).not.toBe(1);
+    expect(behindAWall('shadow').laneIndex).toBe(1);
   });
 });
 

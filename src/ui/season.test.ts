@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isGrid } from '../game/race/race_engine';
+import { mountSeasonPage } from './season_page';
 import {
   SEASON_CALENDAR,
   champion,
@@ -45,11 +46,13 @@ describe('a new season (#273)', () => {
     expect(s.drivers[0]).toEqual({ carId: 1, name: 'You', human: true });
   });
 
-  it('gives every bot its own name, and the first five bots their own style', () => {
+  it('gives every bot its own name, and any three bots in a row three drivers', () => {
     for (let seed = 1; seed <= 100; seed += 1) {
       const bots = newSeason(seed, 10, 'hard').drivers.filter((d) => !d.human);
       expect(new Set(bots.map((d) => d.name)).size).toBe(10);
-      expect(new Set(bots.slice(0, 5).map((d) => d.style)).size).toBe(5);
+      for (let i = 0; i + 3 <= bots.length; i += 1) {
+        expect(new Set(bots.slice(i, i + 3).map((d) => d.style)).size).toBe(3);
+      }
     }
   });
 
@@ -185,6 +188,35 @@ describe('the stored season (#273)', () => {
     expect(loadSeason()).toEqual(s);
     clearSeason();
     expect(loadSeason()).toBeNull();
+  });
+
+  it('a season from before #347 loads, and its table shows each old style as a new driver', () => {
+    const old = played([[2, 1, 3, 4, 5, 6]], 5);
+    const styles = ['pusher', 'steady', 'racer', 'defender', 'strategist'];
+    old.drivers.forEach((d, i) => {
+      if (!d.human) Object.assign(d, { style: styles[i - 1] });
+    });
+    window.localStorage.setItem(SEASON_KEY, JSON.stringify(old));
+    const loaded = loadSeason()!;
+    expect(seasonStandings(loaded)[0]!.points).toBe(25);
+    const root = document.createElement('div');
+    const page = mountSeasonPage(root, {
+      onBack: () => undefined,
+      onOpenRecap: () => undefined,
+      hasRecap: () => false
+    });
+    page.show(loaded, 1);
+    const shown = [...root.querySelectorAll<HTMLElement>('[data-testid="season-row"]')]
+      .sort((a, b) => Number(a.dataset.car) - Number(b.dataset.car))
+      .map((row) => row.querySelector('small')?.textContent);
+    expect(shown).toEqual([
+      undefined,
+      ' · Roamer',
+      ' · Shadow',
+      ' · Loner',
+      ' · Shadow',
+      ' · Loner'
+    ]);
   });
 
   it('loads a broken season as none, and drops it', () => {

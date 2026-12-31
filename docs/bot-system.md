@@ -4,6 +4,45 @@ Bots for the turn-based race: three player-selectable levels (Easy, Normal, Hard
 "autopilot". `decideBotAction(ctx, state, policy?)` in `src/game/race/race_engine.ts` is the one entry point; it plays
 the active car at `policy`, or at the car's own `botLevel` (default Normal) when none is passed.
 
+## The three drivers (#347)
+
+An Easy or Normal bot is one of three drivers. Its name is next to the car's in the standings; tap the car there, or its
+plate on the tower, and the line below shows too.
+
+| Name       | What you read                             | What you see                                                            | What to do                                                |
+| ---------- | ----------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Shadow** | "Sits in your tow, then slings past."     | right behind someone most of the time, in moves of one steady size      | change lane before it has been two turns behind you       |
+| **Loner**  | "Hates traffic: pulls out and passes."    | seldom behind anyone, on the inside whenever that is free               | leave the inside shut: it would rather go round than wait |
+| **Roamer** | "Goes flat out and uses the whole track." | big moves first in each cycle, and a new lane every second move or more | wait: it leaves the inside by itself                      |
+
+Hard bots have no driver: they all drive the same, and read "Adaptive".
+
+What races of 11 Normal bots show (300 seeds a column that were not used for tuning; "told apart" is how often the nearest
+average driver, from the tow, the move size and the lanes of one race alone, is the right one):
+
+|                                     | small, 5 laps      | small, 12          | big, 5             | big, 12            |
+| ----------------------------------- | ------------------ | ------------------ | ------------------ | ------------------ |
+| Average place, Shadow/Loner/Roamer  | 6.52 / 5.65 / 5.84 | 6.01 / 6.42 / 5.57 | 6.34 / 5.48 / 6.19 | 6.34 / 6.13 / 5.52 |
+| Best to worst, five styles → now    | 0.55 → 0.87        | 1.82 → 0.85        | 1.97 → 0.85        | 2.15 → 0.82        |
+| Told apart, Shadow/Loner/Roamer, %  | 68 / 68 / 59       | 78 / 85 / 79       | 87 / 88 / 80       | 84 / 86 / 84       |
+| Turns in a tow, Shadow/Loner/Roamer | 73 / 56 / 67%      | 59 / 39 / 52%      | 75 / 53 / 66%      | 40 / 29 / 36%      |
+| Overtakes a race, main → now        | 105 → 114          | 177 → 205          | 361 → 385          | 311 → 375          |
+| Lead changes a race, main → now     | 5.8 → 5.6          | 14.2 → 14.2        | 31.1 → 24.9        | 31.5 → 25.2        |
+| Slingshots a race, main → now       | 54 → 52            | 77 → 78            | 121 → 118          | 93 → 108           |
+
+With only 4 cars there is less of both: overtakes 23 → 19 and lead changes 6.4 → 5.3 over 5 laps of the small oval, 71 → 56 and
+27 → 20 on the big one. The goals were 70% told apart in every column and 0.5 places. Both were missed in part: every
+set that was easier to tell apart had fewer lead changes. A scripted player who holds the inside (9-8-8-8-7) places 2.98 of 4 over
+5 laps of the small oval (3.35 before) and 3.17 on the big one (3.66), and the same over 8 laps (3.02, 3.03 before).
+
+Known, left open: in a Shadow's hands the hard tire is never the fastest up to 14 laps of the small oval, alone on the track
+(it loses by a turn at 13, where it wins for the other drivers): the even spending gives away what the tire is for.
+
+**Names from before #347.** Championships (in the browser and on the server) and saved races can still name the five old
+styles. `personalityFor(key)` reads them all: steady and defender drive as the Shadow, racer and strategist as the Loner,
+pusher as the Roamer. A saved race replays from its moves, so only the name changes. The server still sends the old names
+(`sentStyle`), because a page opened before the change breaks on a new one.
+
 ## Seed, personalities and the grid
 
 Every race carries an integer `seed` (`RaceState.seed`, `createRace(ctx, seats, laps, seed = 0)`). It is created at
@@ -17,10 +56,9 @@ the boundary, never inside the engine (no `Math.random` in `src/game` or the bac
 
 The seed decides three things, all pure functions in `src/game/systems/bot_style.ts`:
 
-1. **Personality of each bot**: `personalityOf(seed, carId)`. A shuffled deck of the five styles per block of five
-   cars, so the bots of a race differ (cars 1-5 get all five styles, car 6 starts the next deck) and each car's style
-   is uniform over seeds. Humans and the autopilot have none. Seed 0 gives every bot `balanced`, a Normal bot with no
-   taste but the tow.
+1. **Driver of each bot**: `personalityOf(seed, carId)`. One shuffled deck of the three drivers per race, dealt over and
+   over, so any three cars in a row are three different drivers and each car's driver is uniform over seeds. Humans and
+   the autopilot have none. Seed 0 gives every bot `balanced`, a Normal bot with no taste but the tow.
 2. **Grid slot of each car**: `gridSlots(seed, n)[i]` is the starting slot (0 = pole) of car `i + 1`, a seeded
    Fisher-Yates; seed 0 keeps car order. The human is no longer always on pole. `spawnCars` puts the car on the cell of
    its slot and sets its lap count from that cell (front row 0, rows behind the line -1).
@@ -31,20 +69,20 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
    stays `seatIndex + 1`; the server's `activeSeatIndex` is the active car's seat (`activeSeatIndex(state)`), and the
    page takes the order from the server's `turnOrder`.
 
-### Personalities (parameter sets in `PERSONALITIES`, applied inside the Normal scorer and the stop plan)
+### Drivers (parameter sets in `PERSONALITIES`, applied inside the Normal scorer)
 
-| Style (label)        | wearWeight | shareWeight | innerLane | laneChange | overtake | tow | block | pit gain / window                | Character                                                      |
-| -------------------- | ---------- | ----------- | --------- | ---------- | -------- | --- | ----- | -------------------------------- | -------------------------------------------------------------- |
-| balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 2   | 0     | 0 / 0                            | no taste but the tow                                           |
-| Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 1.2 | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-7 on medium), risks tire        |
-| Steady               | 1          | 12          | 1         | 0          | 0        | 2   | 0     | 0 / 0                            | spends more evenly (8-8-8-6-5 on hard), inner lane             |
-| Racer                | 1          | 2           | 0.7       | +2         | 14       | 2   | 10    | 0 / 0                            | hunts positions, passes with lane changes                      |
-| Defender             | 1          | 2           | 1.2       | 0          | 0        | 2   | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
-| Strategist (pit)     | 1          | 2           | 0.6       | 0          | 0        | 2   | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
-| Adaptive (Hard only) | 1          | 0           | 0.9       | 0          | 0        | 2   | 0     | 0 / 0                            | Hard's own taste, see below                                    |
+| Name     | shareWeight | innerLane | laneChange | overtake | tow |
+| -------- | ----------- | --------- | ---------- | -------- | --- |
+| Balanced | 2           | 0         | 0          | 0        | 2   |
+| Shadow   | 90          | 0.15      | +1         | 22       | 17  |
+| Loner    | 0           | 1.85      | 0          | 20       | -8  |
+| Roamer   | 10          | 0.4       | +8         | 23       | 6   |
+| Adaptive | 0           | 0.9       | 0          | 0        | 2   |
 
-- `wearWeight` multiplies a move's tire+fuel cost; `shareWeight` is the points per point the remaining moves' even
-  share of the cycle budget shrinks (a cell of progress is 10 points, so 0 front-loads, and the more, the more even).
+A car's points for running faster than its fuel and tires allow (`PACE_WEIGHT`) are the same for every driver.
+
+- `shareWeight` is the points per point the remaining moves' even share of the cycle budget shrinks (a cell of progress
+  is 10 points, so 0 front-loads, and the more, the more even).
 - `innerLane` is the share of `LANE_SPAN` (12 points) the driver sees between the inner and the outer lane (linear):
   the inner lane has 28 cells a lap against 30 and 32, so every move is worth a little more per lane inward.
   What a move wears is priced apart, through `resourceWeights`. The plan (`wearPerCell`) takes the lap average of the
@@ -52,9 +90,8 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
   stops before a bend has not saved anything. A lap costs almost the same tire in every lane (#297), so cars stay inside:
   over 5 laps with 11 Normal bots, lane 1 gets 71% of the moves on the small oval and lane 3 5%.
 - `overtake` is points per car passed by the move, `tow` the points for ending 1-2 cells behind a car in the same lane
-  ([`drafting`](features.md#drafting): less wear and the slingshot, #39), `block` the bonus (scaled by closeness, within 6 cells) for ending in the
-  lane of a rival behind.
-- Pit gain/window shift `stopIsDue`: cells added to the stop's gain, and to the window of passes it may be taken in.
+  ([`drafting`](features.md#drafting): less wear and the slingshot, #39), below 0 for a driver that keeps out of it, and
+  `laneChange` the points for ending in another lane.
 - Rules, BFS and lap rules are untouched: a personality only re-ranks the legal targets.
 
 ### Difficulty semantics
@@ -259,9 +296,9 @@ if isPitTrigger:
 ## Testing
 
 Tests: `bot_style.test.ts` (`personalityOf`, grid and play-order functions: pure, distribution), `bot_style_score.test.ts`
-(what each parameter does to the scorer, Easy, Hard passing), `bot_system.test.ts` (scoring per level), `bot_plan.test.ts`
+(what each driver does in a position, Easy), `bot_system.test.ts` (scoring per level), `bot_plan.test.ts`
 (plan maths), `race_engine.test.ts` (levels, pit planning), `bot_hard.test.ts`, `bot_levels.test.ts` (ordering, time
-guard), `bot_personalities.test.ts` (no personality dominates, the scripted strategist, seeded determinism) and the
+guard), `bot_personalities.test.ts` (the drivers' habits, telling them apart, their places, the scripted strategist, seeded determinism) and the
 backend `seed.contract.test.ts`. The base behaviours that still hold:
 
 - Bot selects the furthest target when resources are healthy.
@@ -273,7 +310,7 @@ backend `seed.contract.test.ts`. The base behaviours that still hold:
 
 `npm run measure -- [before] [after] [--full] [--columns S5,B8]` (`tools/measure.ts`, #371) plays the same races on two
 versions of the code (git refs or checkout directories; default `origin/main` and this checkout) and prints one markdown table:
-both ovals at 5, 8 and 12 laps, the race numbers of 11 Normal bots, the bot levels, the driving styles and the win rate
+both ovals at 5, 8 and 12 laps, the race numbers of 11 Normal bots, the places of the bots' drivers among them, the bot levels and the win rate
 of each scripted driver (`tools/scripted_drivers.ts`), with the noise and a mark on real differences. A proposal or PR
 that changes rules or bots shows this table. Quick is about a minute and only finds big changes; the full run, for the
 final numbers, takes about 4 minutes on 4 shared cores, so it runs on GitHub: `gh workflow run measure.yml -f
@@ -282,7 +319,7 @@ after=<branch> -f full=true` (`.github/workflows/measure.yml`, one machine per c
 ## Benchmark
 
 ```
-npx tsx tools/bot_bench.ts [--laps 3,5,8] [--seeds 4] [--lineup hard,normal,easy,autopilot] [--styles pusher,steady,...]
+npx tsx tools/bot_bench.ts [--laps 3,5,8] [--seeds 4] [--lineup hard,normal,easy,autopilot] [--styles shadow,loner,...]
 npx tsx tools/bot_bench.ts --strategist [--laps 3,5,8] [--seeds 60] [--level normal|hard]
 ```
 
@@ -295,7 +332,7 @@ begun on an empty tank or tires, and the lanes used. Line-up entries `scripted` 
 from every grid slot against 3 bots.
 
 The ordering Hard < Normal < Easy < Autopilot (average finishing position) is asserted by
-`src/game/race/bot_levels.test.ts`, and `bot_personalities.test.ts` guards that no personality dominates. Run the standard
+`src/game/race/bot_levels.test.ts`, and `bot_personalities.test.ts` guards that the drivers show their habits and finish level. Run the standard
 measurements (above) after touching `bot_system.ts`, `bot_plan.ts` or `bot_hard.ts`.
 
 #### Before and after the worn tires (#283)
@@ -371,12 +408,6 @@ heads-up criterion was dropped.
 The big oval (#175, `--track oval32_3lanes`, 56 cells a lap) keeps the order. Before the lane trade-off, laps 5/8, 4 seeds (32 races):
 Hard 1.50, Normal 1.50, Easy 3.00, Autopilot 4.00 (`bot_levels.test.ts` asserts the order; on the oval, laps 5/8/12, Hard 1.42, Normal 1.58). Bots pit as often on both (4.4 and 4.5 stops in a 12-lap race, 4 and 8 cars mixed).
 
-Personalities, five Normal cars with one style each rotated through all seats (210 races, laps 3/4/5/6/8/10/12, 6 seeds,
-the seed shuffles the grid): strategist 2.84, defender 3.01, pusher 3.04, racer 3.04, steady 3.07 average finish
-(spread 0.23), win rates 17-25 % against a fair 20 %. `bot_personalities.test.ts` bounds the spread at 0.45 places
-(twice the measurement) and the win rate at 30 %. The styles change how a car races (spend pattern, lanes, passes,
-stops) far more than where it finishes: equal pace and the grid decide most races.
-
 The scripted strategist (car 1; the seed gives it a random slot) against 3 Normal bots, 60 seeds:
 
 | Laps | Before (fixed pole, `main`, 16 rotating-slot races) | After: wins | After: avg finish | After, by grid slot 1/2/3/4 |
@@ -399,7 +430,7 @@ of this file.
 ## Future Improvements
 
 - A stop at its real cost (`PIT_STOP_MOVES` in `bot_plan.ts`), with Easy bots that stop too (#39).
-- Lobby setting to pick a personality (the seed decides for now).
+- Lobby setting to pick a driver (the seed decides for now).
 
 ## Implementation Checklist
 
@@ -449,15 +480,9 @@ medium now wins a race length too).
 ### The slingshot that gives a cell (#345)
 
 The bots do not plan for a slingshot: they take it when the longer or cheaper lane change scores best, which it does about
-nine times in ten for a cell only it reaches. Three style numbers moved with the rule, because the styles drifted apart: on
-the small oval the best and the worst were 1.03 places apart (210 races, seeds 1 to 6), over the bound of 0.9.
+nine times in ten for a cell only it reaches. Three numbers of the five styles of that time moved with the rule.
 
-- Steady no longer minds a lane change (`laneChange` -3 to 0): it left the extra cells to the others.
-- Strategist values the inner lane less (`innerLane` 0.8 to 0.6): it was the best by 0.7 places.
-- Racer minds a queue less (`queue` 7 to 5): a tow is now worth more. It also saves tires: of 8 Normal cars over 16 laps of the
-  small oval 23.5% run dry (360 races), against 26.1% without this change and 24.2% before the rule.
-
-The spread is then 0.52 on the small oval and 1.03 on the big one (0.42 and 1.91 before the rule). Before and after, races of 11
+Before and after, races of 11
 Normal bots (60 a column) and the four levels against each other (192 races a track, laps 5/8/12):
 
 |                                             | small, 5 laps | small, 8  | small, 12  | big, 5    | big, 8    | big, 12   |
@@ -472,14 +497,13 @@ Easy 3.00 / 3.00. Autopilot is last in all.
 ## The pace plan and the setup search (#148)
 
 The bots play the resource model of `docs/movement-spec.md`, "Resources" (`resourcesOf(state, trackIndex)`). The bands, the
-personality numbers in this section were measured before #297 unless they say so.
+level numbers in this section were measured before #297 unless they say so.
 
 - **Pace plan** (`sustainablePace` in `bot_plan.ts`): the largest move size (7, 8 or 9) that brings a car to the flag in the
   fewest turns with the tire and fuel it has (`fastestPace`); flat out when a stop is faster than none. The plan keeps 10% of
   the fuel and 4% of the tire in hand (`FUEL_MARGIN`, `TIRE_MARGIN`): an empty tank is a crawl, a worn tire only a slower
   car. Since the worn tires (#283) that is mostly the cap: saving pays when the tank is short. Normal
-  loses `paceWeight` points per move point above it (30 for most styles). `Personality.paceReserve` is the share of the
-  distance kept in hand: `pusher` (weight 12, reserve -0.06) counts on running low, `steady` (45, +0.06) saves early.
+  loses `PACE_WEIGHT` (30) points per move point above it.
   Hard picks it up through the Normal scores.
 - **Setup search** (`bestSetup`): compound x wing x fuel load, each one played through (cycle budget with the heavy
   point, the cap, the worn tires, the pace plan, every stop that pays) with `projectedMoves`, which models partial refuels
@@ -496,10 +520,8 @@ personality numbers in this section were measured before #297 unless they say so
 - **Levels** (4 races x 3 lengths x 8 seeds): Hard < Normal < Easy < Autopilot holds; Hard's edge over Normal is
   small, 0.02-0.08 places (adaptive inner lane 0.9). Do not tune a personality to help one level without
   re-running the ordering: a change that helps one style can lift Normal and take Hard's lead away.
-- **Personalities** do not dominate: on the seeds of `bot_personalities.test.ts` the best and the worst are 0.56 places
-  apart (bound 0.9) and no style wins more than 26% of the 5-car races (cap 35%) or 33% of the 4-car ones (cap 40%).
 - **Known gaps** (#311, each an `it.fails` test named `KNOWN GAP`, which goes red when it closes): none since the bots
-  go for the tow (#39). The last two closed then: the Defender alone on the track works its way in from lane 3, and the
+  go for the tow (#39). The last two closed then: a driver of the inside alone on the track works its way in from lane 3, and the
   scripted strategist on `oval16_3lanes` is never second from last on the grid over 3 laps (0 of 227; 74 before). Four
   others closed with #297: every compound is the fastest at some length for a lone car, the setup search picks the low
   wing, and the strategist wins some 5-lap races and places better than third there. One closed with #283: soft tires

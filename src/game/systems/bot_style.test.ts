@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   gridSlots,
   normalizeSeed,
+  PERSONALITIES,
+  personalityFor,
   personalityOf,
+  sentStyle,
   styleKeyOf,
   SEEDED_STYLES,
   turnOrderOf,
@@ -15,15 +18,16 @@ describe('personalityOf', () => {
     for (let car = 1; car <= 8; car += 1) expect(personalityOf(0, car).key).toBe('balanced');
   });
 
-  it('gives the cars of one race different styles (within a block of five), repeating beyond', () => {
+  it('gives any three cars in a row three different drivers (#347)', () => {
     for (let seed = 1; seed <= 200; seed += 1) {
-      const keys = [1, 2, 3, 4, 5].map((car) => personalityOf(seed, car).key);
-      expect(new Set(keys).size).toBe(5);
-      expect(personalityOf(seed, 6).key).toBeDefined();
+      for (let first = 1; first <= 9; first += 1) {
+        const keys = [0, 1, 2].map((i) => personalityOf(seed, first + i).key);
+        expect(new Set(keys).size).toBe(3);
+      }
     }
   });
 
-  it('is well distributed: every style appears for every car about a fifth of the time', () => {
+  it('is well distributed: every driver appears for every car about a third of the time', () => {
     const seeds = 2000;
     for (const car of [1, 2, 3, 4, 7]) {
       const counts = new Map<string, number>();
@@ -33,21 +37,37 @@ describe('personalityOf', () => {
       }
       for (const key of SEEDED_STYLES) {
         const share = (counts.get(key) ?? 0) / seeds;
-        expect(share).toBeGreaterThan(0.15);
-        expect(share).toBeLessThan(0.25);
+        expect(share).toBeGreaterThan(0.29);
+        expect(share).toBeLessThan(0.38);
       }
     }
   });
 
-  it('lets the pit strategist stop earlier or later depending on the seed', () => {
-    const offsets = new Set<number>();
-    for (let seed = 1; seed <= 300; seed += 1) {
-      for (let car = 1; car <= 5; car += 1) {
-        const p = personalityOf(seed, car);
-        if (p.key === 'strategist') offsets.add(Math.sign(p.pitGain));
-      }
+  it('says in one line what to expect of each driver', () => {
+    for (const key of SEEDED_STYLES) expect(PERSONALITIES[key].line).toBeTruthy();
+  });
+});
+
+describe('the styles before #347', () => {
+  const old = ['pusher', 'steady', 'racer', 'defender', 'strategist'];
+
+  it('each load as one of the three drivers, and all three come up', () => {
+    const now = old.map((key) => personalityFor(key).key);
+    expect(new Set(now)).toEqual(new Set(SEEDED_STYLES));
+  });
+
+  it('a page gets a name that pages from before #347 know too, and reads the same driver from it', () => {
+    for (const key of SEEDED_STYLES) {
+      expect(old).toContain(sentStyle(key));
+      expect(personalityFor(sentStyle(key)).key).toBe(key);
     }
-    expect([...offsets].sort()).toEqual([-1, 1]);
+    // an old season sends what it holds, and so do the two that kept their name
+    for (const key of [...old, 'balanced', 'adaptive']) expect(sentStyle(key)).toBe(key);
+  });
+
+  it('an unknown key drives like the neutral bot', () => {
+    expect(personalityFor('nobody').key).toBe('balanced');
+    expect(personalityFor('constructor').key).toBe('balanced');
   });
 });
 
