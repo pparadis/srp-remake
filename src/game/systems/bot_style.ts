@@ -23,8 +23,8 @@ export interface Personality {
   laneChange: number;
   // Points per car passed by the move.
   overtake: number;
-  // Penalty for ending right behind a car in the same lane.
-  queue: number;
+  // Points for ending in the tow of a car: it saves wear and opens the slingshot (#39).
+  tow: number;
   // Bonus for ending in the lane of a rival close behind (blocks it).
   block: number;
   // Cells added to the gain of a stop, and to the window of passes it may be taken in (+ = earlier).
@@ -44,7 +44,7 @@ const BASE: Personality = {
   innerLane: 0,
   laneChange: 0,
   overtake: 0,
-  queue: 0,
+  tow: 2,
   block: 0,
   pitGain: 0,
   pitWindow: 0,
@@ -68,7 +68,7 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     shareWeight: 0,
     innerLane: 0.6,
     overtake: 8,
-    queue: 4,
+    tow: 1.2,
     paceWeight: 12,
     paceReserve: -0.06
   },
@@ -78,21 +78,18 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     ...BASE,
     key: 'steady',
     label: 'Steady',
-    shareWeight: 48,
+    shareWeight: 12,
     innerLane: 1,
     paceWeight: 45,
     paceReserve: 0.06
   },
-  // hunts positions: passes with lane changes, hates queuing, accepts the +1 lane change cost
+  // hunts positions: passes with lane changes, accepts the +1 lane change cost
   racer: {
     ...BASE,
     key: 'racer',
     label: 'Racer',
     innerLane: 0.7,
-    overtake: 30,
-    // the more it shuns a queue, the more tow it gives up: at 10 it finished last (4.0 of 5) on the big oval (#297). It was 7
-    // until a tow was worth a slingshot with a cell (#345); at 5 Hard keeps its lead and fewer cars run dry
-    queue: 5,
+    overtake: 14,
     block: 10,
     laneChange: 2
   },
@@ -102,7 +99,6 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     key: 'defender',
     label: 'Defender',
     innerLane: 1.2,
-    laneChange: -8,
     block: 14
   },
   // plain Normal, but stops earlier or later than the rest. At an inner lane of 0.8 it was the best by 0.7 places once the
@@ -110,15 +106,13 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
   strategist: { ...BASE, key: 'strategist', label: 'Strategist', innerLane: 0.6 }
 };
 
-// What Hard adds to its personality: it reads the field instead of only its own plan. It does not mind a car right ahead:
-// the tow saves tire and fuel (with a queue of 8 it lost to Normal on the big oval, #297).
-export const HARD_ADAPT = { overtake: 14, queue: 0, block: 0, innerLane: 0.3 } as const;
+// What Hard adds to its personality: it reads the field instead of only its own plan, and goes for the tow harder.
+export const HARD_ADAPT = { overtake: 14, tow: 5, block: 0, innerLane: 0.3 } as const;
 // Points between the inner and the outer lane at innerLane = 1: the geometry alone, about 0.6 cells a lane a move. The
 // tire price of a lane is already in the score (#268).
 export const LANE_SPAN = 12;
-// A rival counts for blocking when it is this many cells behind, for queuing when this close ahead.
+// A rival counts for blocking when it is this many cells behind.
 export const BLOCK_RANGE = 6;
-export const QUEUE_RANGE = 2;
 
 // Easy: seeded noise on every score (points, 10 = one cell), and the chance it ignores its style.
 export const EASY_NOISE = 25;

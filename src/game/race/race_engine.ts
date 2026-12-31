@@ -460,7 +460,8 @@ export function decideBotAction(
     ...buildPlanContext(ctx.trackIndex, state.raceLaps, resources),
     // Humans (and the autopilot standing in for one) have no style; bots draw theirs from the race seed.
     style:
-      level === 'hard'
+      // A Hard car's later moves, played with the Normal policy inside its own lookahead, keep Hard's style.
+      level === 'hard' || car.botLevel === 'hard'
         ? PERSONALITIES.adaptive
         : !car.isBot
           ? PERSONALITIES.balanced

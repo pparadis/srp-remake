@@ -1,8 +1,9 @@
-// Hard bot: one round of lookahead with an opponent model (and the `adaptive` style, see bot_style.ts).
-// For the best few candidates (by the Normal score) it plays the move on a copy of the race, lets
-// every other car answer with the Normal policy until it is this car's turn again, and scores the
-// position it finds itself in. No runtime import of raceEngine (it passes its functions in), so
+// Hard bot: a move cycle of lookahead with an opponent model (and the `adaptive` style, see bot_style.ts).
+// For the best few candidates (by the Normal score) it plays the move on a copy of the race, plays every
+// car (its own later moves too) with the Normal policy until its fifth turn from now would start, and
+// scores the position it finds itself in. No runtime import of raceEngine (it passes its functions in), so
 // the two modules do not form an import cycle.
+import { MOVE_CYCLE } from '../constants';
 import { must } from '../must';
 import { resourcesOf } from '../systems/resource_system';
 import {
@@ -25,7 +26,9 @@ import type {
   RaceState
 } from './race_engine';
 
-export const HARD_CANDIDATES = 8;
+export const HARD_CANDIDATES = 3;
+// Rounds played on a copy: one whole move cycle, so that points saved or spent now have come back (#39).
+const ROUNDS = MOVE_CYCLE.moves;
 
 // Value weights of a simulated position, in cells of progress.
 const VALUE = {
@@ -85,7 +88,7 @@ function valueOf(ctx: RaceContext, sim: RaceState, meId: number, plan: BotPlanCo
   return (rivals.length > 0 ? Math.min(...rivals) : 0) - cellsToFlag(me, myCell, plan);
 }
 
-function simulateRound(
+function simulateCycle(
   ctx: RaceContext,
   state: RaceState,
   meId: number,
@@ -95,8 +98,10 @@ function simulateRound(
 ): RaceState | null {
   const sim = structuredClone(state);
   if (!deps.applyAction(ctx, sim, action, targets).ok) return null;
-  let guard = sim.cars.length * 2;
-  while (sim.winnerCarId === null && getCurrentCarId(sim.turn) !== meId && guard > 0) {
+  let guard = sim.cars.length * 2 * ROUNDS;
+  let mine = 1;
+  while (sim.winnerCarId === null && guard > 0) {
+    if (getCurrentCarId(sim.turn) === meId && ++mine > ROUNDS) break;
     guard -= 1;
     const reply = deps.decideNormal(ctx, sim);
     if (!deps.applyAction(ctx, sim, reply.action, reply.targets).ok) break;
@@ -123,7 +128,7 @@ export function decideHardBotAction(
   const evaluated: BotDecisionTrace['candidates'] = [];
   let best: { cellId: string; value: number } | null = null;
   for (const candidate of top) {
-    const sim = simulateRound(
+    const sim = simulateCycle(
       ctx,
       state,
       car.carId,
@@ -133,7 +138,7 @@ export function decideHardBotAction(
     );
     if (!sim) continue;
     // What the Normal score knows beyond progress (budget cycle, resource worth, pit plan) is
-    // kept, scaled to cells; the simulation adds what only the next round can show.
+    // kept, scaled to cells; the simulation adds what only the next turns can show.
     const extra =
       candidate.score -
       forwardGain(fromCell, ctx.cellMap.get(candidate.cellId), candidate.info.distance, plan) * 10;

@@ -10,8 +10,8 @@ const ctx = createRaceContext(track as unknown as TrackData);
 
 // The seed decides the personalities, the grid and the play order. These are the acceptance tests of
 // the personalities (numbers: docs/bot-system.md, `npx tsx tools/bot_bench.ts --styles ...`).
-// The spread bound is 0.9, measured 0.52 (0.72 on other seeds): a tow saves fuel and tire and opens the slingshot, and Racer
-// (queue 5) avoids queueing behind a car, so it gives some of that up (#148, #297, #345).
+// The spread bound is 0.9, measured 0.56: no style minds a car ahead, since a tow saves fuel and tire and opens the
+// slingshot (#39).
 describe('personalities do not dominate', () => {
   // Five Normal cars, one personality each, rotated through all five seats; the seed shuffles the grid,
   // so every personality also starts from every grid slot.
@@ -125,10 +125,9 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
     }
   );
 
-  // `fails`: green while the check does not hold, red as soon as it does again (then remove `fails`).
-  it.fails('KNOWN GAP (#39): from last on the grid it never finishes second over 3 laps', () => {
+  it('from last on the grid it never finishes second over 3 laps (#39)', () => {
     const last = races(3).filter((f) => f.grid === 3);
-    expect(last.every((f) => f.place >= 3)).toBe(true); // second in 74 of 227; 149 of 227 before #297
+    expect(last.every((f) => f.place >= 3)).toBe(true); // second in 74 of 227 before the bots went for the tow
   });
 });
 

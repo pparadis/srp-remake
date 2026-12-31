@@ -79,6 +79,53 @@ describe('hard bot lookahead', () => {
     expect(decideBotAction(ctx, blockedTrack('hard')).action).toEqual(a.action);
   });
 
+  it('takes a shorter move now that only pays off later in the move cycle (#39)', () => {
+    // A lone car at the start of 5 laps: one cell less now is the same distance a cycle later, on less tire and fuel.
+    const start = () =>
+      createRace(ctx, [{ isBot: true, ownerId: 'BOT1', botLevel: 'hard' as const }], 5);
+    const forward = (state: RaceState) =>
+      ctx.cellMap.get(state.cars[0]!.cellId)!.forwardIndex -
+      ctx.cellMap.get(start().cars[0]!.cellId)!.forwardIndex;
+    const play = (first: 'hard' | 'normal') => {
+      const state = start();
+      applyAction(ctx, state, decideBotAction(ctx, state, first).action);
+      const now = forward(state);
+      for (let move = 1; move < 5; move += 1) {
+        applyAction(ctx, state, decideBotAction(ctx, state, 'normal').action);
+      }
+      return { now, later: forward(state), car: state.cars[0]! };
+    };
+    const hard = play('hard');
+    const oneMove = play('normal');
+    expect(hard.now).toBeLessThan(oneMove.now);
+    expect(hard.later).toBeGreaterThanOrEqual(oneMove.later);
+    expect(hard.car.tire).toBeGreaterThan(oneMove.car.tire);
+    expect(hard.car.fuel).toBeGreaterThan(oneMove.car.fuel);
+  });
+
+  it('plays the same race twice from the same seed', () => {
+    const play = () => {
+      const state = createRace(
+        ctx,
+        Array.from({ length: 4 }, (_slot, i) => ({
+          isBot: true,
+          ownerId: `BOT${i + 1}`,
+          botLevel: 'hard' as const
+        })),
+        5,
+        7
+      );
+      const moves: string[] = [];
+      for (let turn = 0; turn < 24; turn += 1) {
+        const { action } = decideBotAction(ctx, state);
+        moves.push(JSON.stringify(action));
+        applyAction(ctx, state, action);
+      }
+      return moves;
+    };
+    expect(play()).toEqual(play());
+  });
+
   it("falls back to Normal's move when there is a single choice", () => {
     const state = blockedTrack('hard');
     state.cars[0]!.moveCycle = { index: 4, spent: [10, 10, 10, 9, 0] }; // 1 budget left: one target

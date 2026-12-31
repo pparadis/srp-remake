@@ -436,6 +436,32 @@ describe('normal policy scoring', () => {
     );
   });
 
+  it('takes the tow when two moves are otherwise equal (#39)', () => {
+    const from = { ...makeCell('A0', 1), forwardIndex: 0 };
+    const free = { ...makeCell('A', 2), forwardIndex: 7 };
+    const tucked = { ...makeCell('B', 1), forwardIndex: 7 };
+    const map = new Map([from, free, tucked].map((c) => [c.id, c]));
+    const targets = makeTargets([
+      ['A', t(7)],
+      ['B', t(7)]
+    ]);
+    const plan = (rivals: { fwd: number; lane: number }[]) => ({
+      raceLaps: 4,
+      resources,
+      spineLen: 28,
+      lane1FwdByZone: new Map(),
+      tireLap: evenLap,
+      feederFwd: 26,
+      exitFwd: 0,
+      rivals
+    });
+    const pick = (rivals: { fwd: number; lane: number }[]) =>
+      evaluateNormalTargets(targets, makeCar(), map, plan(rivals)).selectedCellId;
+    expect(pick([{ fwd: 9, lane: 1 }])).toBe('B');
+    // Without a car ahead the first by id wins the tie.
+    expect(pick([])).toBe('A');
+  });
+
   // The parts of the plan that came with wear per cell and bends (#297).
   describe('with little tire and fuel left', () => {
     const at = (id: string, forwardIndex: number, laneIndex = 1) => ({
