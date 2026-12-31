@@ -514,8 +514,6 @@ test('phone: the card of a move, tapped or dragged to, is whole and hides no mov
   await page.mouse.down();
   await page.mouse.move(target.x, target.y, { steps: 6 });
   await expectWhole('hud-tooltip');
-  await page.mouse.move(car.x, car.y, { steps: 6 });
-  await page.mouse.up();
 });
 
 // The home bar of an iPhone lifts the buttons; the track has to make room, or they take the taps on its outer lane.
