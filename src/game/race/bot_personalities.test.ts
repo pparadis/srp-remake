@@ -13,28 +13,31 @@ const ctx = createRaceContext(track as unknown as TrackData);
 // The seed decides the drivers, the grid and the play order. These are the acceptance tests of the three drivers (#347):
 // each shows its habit, a race is enough to tell them apart, and none dominates (numbers: docs/bot-system.md).
 describe('the three drivers', () => {
+  type Raced = ReturnType<typeof playBenchRace>['finishers'][number];
+  type Finisher = Raced & { habits: number[] };
   // Whole fields of 11 Normal bots, dealt by the seed, on both ovals, a short race and one with a stop.
-  const columns = [track as unknown as TrackData, parseTrack(bigOval)].flatMap((data) => {
-    const trackCtx = createRaceContext(data);
-    return [5, 12].map((laps) =>
-      Array.from({ length: 60 }, (_slot, i) =>
-        playBenchRace(
-          trackCtx,
-          Array.from({ length: 11 }, () => 'normal' as const),
-          laps,
-          i + 1
-        ).finishers.map((f) => ({ ...f, habits: habitsOf(f.tally) }))
-      )
-    );
-  });
+  const columns: Finisher[][][] = [track as unknown as TrackData, parseTrack(bigOval)].flatMap(
+    (data) => {
+      const trackCtx = createRaceContext(data);
+      return [5, 12].map((laps) =>
+        Array.from({ length: 60 }, (_slot, i) =>
+          playBenchRace(
+            trackCtx,
+            Array.from({ length: 11 }, () => 'normal' as const),
+            laps,
+            i + 1
+          ).finishers.map((f) => ({ ...f, habits: habitsOf(f.tally) }))
+        )
+      );
+    }
+  );
   const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
   const cars = columns.flat(2);
-  type Finisher = (typeof cars)[number];
   const meanOf = (from: Finisher[], style: PersonalityKey, of: (f: Finisher) => number) =>
     mean(from.filter((f) => f.style === style).map(of));
 
   // All a player can see of a car's moves: how often behind a car, how large, and in which lanes.
-  function habitsOf({ moves, inTow, spent, laneChanges, lanes }: Finisher['tally']) {
+  function habitsOf({ moves, inTow, spent, laneChanges, lanes }: Raced['tally']) {
     return [inTow / moves, spent / moves, lanes[1] / moves, lanes[3] / moves, laneChanges / moves];
   }
 
