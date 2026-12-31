@@ -193,9 +193,25 @@ describe.each([
   });
 
   it('a car with other moves pushes past the one ahead now and then, not all the time (#331) [squeeze]', () => {
-    expect(reach.squeezesByChoice / reach.races, 'pushes by choice per race').toBeGreaterThan(0.3);
-    expect(pct(reach.squeezes, reach.moves), 'moves that are a push, %').toBeLessThanOrEqual(20);
-  });
+    // A push by choice is rare on the big oval (about 0.4 a race, #39): 20 races are too few to count it, so 80 there.
+    const counted = [reach];
+    if (raceCtx === bigCtx) {
+      const more = Array.from({ length: 30 }, (_slot, i) => i + 11);
+      counted.push(play(raceCtx, [4, 8], more, 3));
+    }
+    const sum = (count: (r: Reach) => number) => counted.reduce((total, r) => total + count(r), 0);
+    expect(
+      sum((r) => r.squeezesByChoice) / sum((r) => r.races),
+      'pushes by choice per race'
+    ).toBeGreaterThan(0.3);
+    expect(
+      pct(
+        sum((r) => r.squeezes),
+        sum((r) => r.moves)
+      ),
+      'moves that are a push, %'
+    ).toBeLessThanOrEqual(20);
+  }, 180_000); // 60 more races: about 30 s plain, several times that with coverage on
 
   it('lane changes and multi-lane-change routes come up', () => {
     expect(pct(reach.laneChanges, reach.moves), 'moves that change lane, %').toBeGreaterThanOrEqual(

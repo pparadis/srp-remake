@@ -37,7 +37,7 @@ The seed decides three things, all pure functions in `src/game/systems/bot_style
 | -------------------- | ---------- | ----------- | --------- | ---------- | -------- | --- | ----- | -------------------------------- | -------------------------------------------------------------- |
 | balanced (seed 0)    | 1          | 2           | 0         | 0          | 0        | 2   | 0     | 0 / 0                            | no taste but the tow                                           |
 | Pusher               | 0.5        | 0           | 0.6       | 0          | 8        | 1.2 | 0     | 0 / 0                            | front-loads the cycle (8-8-8-8-7 on medium), risks tire        |
-| Steady               | 1          | 12          | 1         | 0          | 0        | 2   | 0     | 0 / 0                            | spends more evenly than the rest, inner lane                   |
+| Steady               | 1          | 12          | 1         | 0          | 0        | 2   | 0     | 0 / 0                            | spends more evenly (8-8-8-6-5 on hard), inner lane             |
 | Racer                | 1          | 2           | 0.7       | +2         | 14       | 2   | 10    | 0 / 0                            | hunts positions, passes with lane changes                      |
 | Defender             | 1          | 2           | 1.2       | 0          | 0        | 2   | 14    | 0 / 0                            | holds the inner lane, sits in the lane of a rival close behind |
 | Strategist (pit)     | 1          | 2           | 0.6       | 0          | 0        | 2   | 0     | early +12 / +14 or late -12 / -5 | Normal, but stops earlier or later (side from the seed)        |
@@ -188,9 +188,12 @@ Hard bots with a `setImmediate` yield between turns.
 **The tow and the whole cycle (#39).** Normal used to lose points for ending behind a car, and Hard looked one turn
 ahead. Measured before the change (2026-12-30, scripts in the lab of the issue): a stronger tow made Normal bots follow
 each other without passing on the small oval; a longer lookahead helped Hard only at 4 or 5 rounds, and only once Normal
-liked the tow; 4 or 6 candidates did no better than 3. Hard gains nothing in a full field of 11: with 6 Hard
-and 5 Normal bots its average place (6 is the middle) went from 5.0 to 6.1 and from 4.7 to 5.3 on the small oval over 5
-and 8 laps, and from 4.6 to 5.1 and 5.0 to 4.8 on the big one (80 races each).
+liked the tow; 4 or 6 candidates did no better than 3.
+
+**Known weak point (#39): Hard gains nothing in a full field of 11.** With 6 Hard and 5 Normal bots its average place (6
+is the middle) went from 5.00 to 6.14 and from 4.72 to 5.33 on the small oval over 5 and 8 laps, and from 4.56 to 5.10
+and 4.98 to 4.82 on the big one (80 races each). One move of lookahead in such a field was tried with an earlier Normal:
+no better there (6.22 against 6.11 at 5 laps), though better with one bot of each level (88% against 52% wins).
 
 Against three Normal bots Hard wins 67 / 91 / 60% (small oval, 5 / 8 / 12 laps) and 75 / 83 / 71% (big oval), 38 to 67%
 before (100 races each). A scripted slipstream hunter wins 20 / 32 / 24 / 35 / 22 / 22% against three Normal bots and
@@ -504,6 +507,7 @@ personality numbers in this section were measured before #297 unless they say so
   never pushing past).
 - **The scripted strategist since #297** (on the suggested setup, 960 seeds): over 3 laps it places 2.54 and wins 125 of 234
   from pole; over 5 laps 2.04, and it wins 234 of 234 from pole; over 8 laps 2.53. It never stops, so over 12 laps it is
-  last. Since the slingshot gives a cell (#345) it places 2.41 over 5 laps and wins 117 of 234 from pole.
+  last. Since the slingshot gives a cell (#345) it places 2.41 over 5 laps and wins 117 of 234 from pole. Since the bots go for
+  the tow (#39) it places 3.33.
 - **Known, left open:** no stop at 8 laps on the small oval (hard tires last); `--setups` against three Normal bots (not the
   lone-car gate) is noisy.

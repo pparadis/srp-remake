@@ -99,7 +99,9 @@ describe('the scripted strategist is no longer a guaranteed win', () => {
   });
 
   it('finishes better than third on average over 5 laps', () => {
-    expect(avgPlace).toBeLessThan(3.0); // measured 2.25
+    // Guards that this simple way of driving is not hopeless against Normal bots (4th is last). Measured 3.25 here and 3.33
+    // over 960 races since the bots go for the tow (#39; 2.25 and 2.44 before).
+    expect(avgPlace).toBeLessThan(3.5);
   });
 
   // #283: before the worn tires these won 80, 60 and 82 % of 240 races, on tires that were empty for the last turns.

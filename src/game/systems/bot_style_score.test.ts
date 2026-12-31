@@ -66,9 +66,9 @@ const behindAWall = (style: PersonalityKey, level: 'normal' | 'hard' = 'normal')
 };
 
 describe('personality parameters on the Normal scorer', () => {
-  it('the pusher front-loads the cycle (8-8-8-8-3), the steady driver spends it evenly (7 a move)', () => {
+  it('the pusher front-loads the cycle (8-8-8-8-3), the steady driver spends it more evenly (8-8-8-6-5)', () => {
     expect(spends('pusher', 5)).toEqual([8, 8, 8, 8, 3]);
-    expect(spends('steady', 5)).toEqual([7, 7, 7, 7, 7]);
+    expect(spends('steady', 5)).toEqual([8, 8, 8, 6, 5]);
   });
 
   it('balanced (seed 0) is the old Normal: the same moves as the pusher on an empty track', () => {
