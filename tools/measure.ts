@@ -1,7 +1,8 @@
 // The standard race measurements (#371): the same races on two versions of the code, one markdown table.
-// `npm run measure -- [before] [after] [--full] [--columns S5,B8]`; before and after are git refs or checkout
+// `npm run measure -- [before] [after] [--full] [--columns S5,B8] [--out part.json]`; before and after are git refs or checkout
 // directories (default: origin/main and this checkout). Each side runs on its own `src/` and tracks; the measuring code and
 // its drivers are the ones of this checkout, copied next to them.
+// `--join part.json...` prints one report from the files of runs made with `--out`, one or more columns each.
 import { execFileSync, fork } from 'node:child_process';
 import {
   cpSync,
@@ -18,8 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { must } from '../src/game/must';
 import { createRaceContext } from '../src/game/race/race_engine';
 import type { TrackData } from '../src/game/types/track';
-import { COLUMNS, GROUPS, measure, SIZES, table, type Samples } from './measure_races';
-import { DRIVERS } from './scripted_drivers';
+import { COLUMNS, GROUPS, measure, report, SIZES, type Part, type Samples } from './measure_races';
 
 const MEASURING = ['measure.ts', 'measure_races.ts', 'scripted_drivers.ts'];
 const here = fileURLToPath(new URL('..', import.meta.url));
@@ -40,6 +40,8 @@ if (args[0] === '--job') {
     process.send?.bind(process),
     'a parent process'
   )(measure(createRaceContext(data), laps, must(group, 'group'), size));
+} else if (args[0] === '--join') {
+  console.log(report(args.slice(1).map((f) => JSON.parse(readFileSync(f, 'utf8')) as Part)));
 } else {
   await main();
 }
@@ -56,7 +58,7 @@ function snapshot(source: string, dir: string): string {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: here, maxBuffer: 1 << 28 });
     const sha = git('rev-parse', '--short', `${source}^{commit}`).toString().trim();
     execFileSync('tar', ['-x', '-C', dir], { input: git('archive', sha, 'src', 'public') });
-    name = source === sha ? sha : `${source} (${sha})`;
+    name = source.startsWith(sha) ? sha : `${source} (${sha})`;
   }
   for (const file of MEASURING) cpSync(join(here, 'tools', file), join(dir, 'tools', file));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
@@ -80,7 +82,10 @@ async function main(): Promise<void> {
   const mode = args.includes('--full') ? 'full' : 'quick';
   const at = args.indexOf('--columns');
   const keys = at >= 0 ? must(args[at + 1], 'columns').split(',') : COLUMNS.map((c) => c.key);
-  const refs = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
+  const outAt = args.indexOf('--out');
+  const out = outAt >= 0 ? must(args[outAt + 1], 'out file') : null;
+  const values = new Set([at, outAt].filter((i) => i >= 0).map((i) => i + 1));
+  const refs = args.filter((a, i) => !a.startsWith('--') && !values.has(i));
   const sources = [refs[0] ?? 'origin/main', refs[1] ?? here];
   const tmp = mkdtempSync(join(tmpdir(), 'srp-measure-'));
   // On any way out, a failed job and Ctrl-C too: stop the workers and take the copies away.
@@ -110,18 +115,9 @@ async function main(): Promise<void> {
   jobs.forEach((job, i) =>
     Object.assign(must(sides[job.side]?.[job.column], 'column'), results[i])
   );
-  const size = SIZES[mode];
-  console.log(
-    [
-      `**${names[0]} → ${sources[1] === here ? 'this checkout' : names[1]}**, ${mode} run. S = small oval, B = big oval, with the laps.`,
-      '',
-      table(keys, sides),
-      '',
-      `Bold: the difference is larger than the noise (±: two standard errors of the difference, same seeds). About one cell in twenty can be bold by chance.`,
-      `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; driving styles ${size.styles * 5}; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
-      '',
-      ...DRIVERS.map((d) => `- **${d.name}:** ${d.does}.`)
-    ].join('\n')
-  );
+  const after = sources[1] === here ? 'this checkout' : must(names[1], 'name');
+  const part: Part = { keys, names: [must(names[0], 'name'), after], mode, sides };
+  if (out) writeFileSync(out, JSON.stringify(part));
+  console.log(report([part]));
   console.error(`${((performance.now() - started) / 1000).toFixed(0)} s`);
 }

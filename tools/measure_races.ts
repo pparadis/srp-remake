@@ -233,3 +233,34 @@ export function table(keys: string[], sides: [Samples[], Samples[]]): string {
   }
   return lines.join('\n');
 }
+
+// The result of one run, or of one machine's columns (`--out`), to be joined with the others (`--join`).
+export interface Part {
+  keys: string[];
+  names: [string, string];
+  mode: keyof typeof SIZES;
+  sides: [Samples[], Samples[]];
+}
+
+// The markdown report of the parts, columns in `COLUMNS` order.
+export function report(parts: Part[]): string {
+  const place = (p: Part) => COLUMNS.findIndex((c) => c.key === p.keys[0]);
+  const sorted = [...parts].sort((a, b) => place(a) - place(b));
+  const { names, mode } = must(sorted[0], 'a part');
+  if (sorted.some((p) => p.mode !== mode || p.names.join() !== names.join())) {
+    throw new Error('the parts are not from the same run');
+  }
+  const keys = sorted.flatMap((p) => p.keys);
+  const side = (i: 0 | 1) => sorted.flatMap((p) => p.sides[i]);
+  const size = SIZES[mode];
+  return [
+    `**${names[0]} → ${names[1]}**, ${mode} run. S = small oval, B = big oval, with the laps.`,
+    '',
+    table(keys, [side(0), side(1)]),
+    '',
+    `Bold: the difference is larger than the noise (±: two standard errors of the difference, same seeds). About one cell in twenty can be bold by chance.`,
+    `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; driving styles ${size.styles * 5}; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
+    '',
+    ...DRIVERS.map((d) => `- **${d.name}:** ${d.does}.`)
+  ].join('\n');
+}

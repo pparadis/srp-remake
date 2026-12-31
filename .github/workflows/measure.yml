@@ -1,0 +1,112 @@
+name: Race measurements
+
+# Started by hand (#374): `npm run measure` for two versions, one machine per column (track and race length), one table
+# in the run's summary. Also: gh workflow run measure.yml -f before=origin/main -f after=<branch>
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Branch, tag or commit to compare from
+        default: main
+      after:
+        description: Branch, tag or commit to compare to
+        required: true
+      full:
+        description: The full run (about ten times the races)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # A branch can move during the run: every machine measures the same two commits.
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      before: ${{ steps.resolve.outputs.before }}
+      after: ${{ steps.resolve.outputs.after }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve
+        id: resolve
+        env:
+          BEFORE: ${{ inputs.before }}
+          AFTER: ${{ inputs.after }}
+        run: |
+          resolve() {
+            git rev-parse --verify -q --end-of-options "origin/$1^{commit}" ||
+              git rev-parse --verify -q --end-of-options "$1^{commit}" ||
+              { echo "::error::Not a branch, tag or commit of this repository" >&2; exit 1; }
+          }
+          before=$(resolve "$BEFORE")
+          after=$(resolve "$AFTER")
+          echo "before=$before" >> "$GITHUB_OUTPUT"
+          echo "after=$after" >> "$GITHUB_OUTPUT"
+          printf 'before: `%s` = %s\n\nafter: `%s` = %s\n\n' "$BEFORE" "${before:0:7}" "$AFTER" "${after:0:7}" >> "$GITHUB_STEP_SUMMARY"
+
+  measure:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        column: [S5, S8, S12, B5, B8, B12]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Measure
+        env:
+          BEFORE: ${{ needs.versions.outputs.before }}
+          AFTER: ${{ needs.versions.outputs.after }}
+          FULL: ${{ inputs.full && '--full' || '' }}
+          COLUMN: ${{ matrix.column }}
+        run: npm run measure -- "$BEFORE" "$AFTER" $FULL --columns "$COLUMN" --out "part-$COLUMN.json"
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.column }}
+          path: part-${{ matrix.column }}.json
+
+  table:
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+      - name: Table
+        run: |
+          npx tsx tools/measure.ts --join parts/*.json > table.md
+          cat table.md
+          cat table.md >> "$GITHUB_STEP_SUMMARY"
