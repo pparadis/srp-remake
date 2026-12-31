@@ -46,7 +46,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   or the fit's zoom where that is more (`trackBakeScale`, in quarter steps; `centerTrack` bakes anew when it changes)
   (`drawTrack`: `generateTexture` replays `scaleCanvas`, shown at `1 / k`, so `?hidpi` and a grown track are sharp), and the target markers,
   car bodies, their frames and numbers and confetti swatches as canvas textures (`rendering/baked_textures.ts`, at
-  `renderScale()` times 2 so a 3x pinch stays sharp). Markers and prices are pooled (`ui/target_markers.ts`); a new marker
+  `renderScale()` times 2 so a 3x pinch stays sharp). The prices on the markers are Texts at the track's bake scale
+  (`TargetMarkers.sharpen`). Markers and prices are pooled (`ui/target_markers.ts`); a new marker
   kind is a `MarkerShape`, picked in `RaceSession.markerOf`, not a Graphics call. A kind is a shape as well as a color.
 - Cars and track (#348): the 11 paint jobs are `CAR_PAINTS` in `src/game/systems/spawn_system.ts`: a picture
   (`public/assets/kenney/`, 142x262, a palette PNG of about 3 KB), its two colors and light or dark digits.

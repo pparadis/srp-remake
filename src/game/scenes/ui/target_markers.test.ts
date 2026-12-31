@@ -35,9 +35,12 @@ function fakeScene() {
         (o.texture as { key: string }).key = key;
         return o;
       },
-      text: () => {
+      text: (_x: number, _y: number, _text: string, style: { resolution: number }) => {
         made.texts += 1;
-        return gameObject();
+        const o = gameObject();
+        o.resolution = style.resolution;
+        o.setResolution = (v: number) => (o.resolution = v);
+        return o;
       }
     },
     textures: {
@@ -129,6 +132,20 @@ describe('TargetMarkers', () => {
     ]);
     expect(pool(markers).map((m) => m.plate.rotation)).toEqual([1, 0, 0]);
     expect(pool(markers)[1]!.tow.rotation).toBe(1);
+  });
+
+  it('draws the prices at the size the board is shown at, those already there too (#383)', () => {
+    const { scene } = fakeScene();
+    const markers = new TargetMarkers(scene);
+    const resolutions = () =>
+      pool(markers).map((m) => (m.cost as unknown as { resolution: number }).resolution);
+    markers.show([marker(0, '1')]);
+    expect(resolutions()).toEqual([1]);
+    markers.sharpen(1.75);
+    markers.show([marker(0, '1'), marker(10, '2')]);
+    expect(resolutions()).toEqual([1.75, 1.75]);
+    markers.sharpen(0.7); // a small board: never under the screen's own density
+    expect(resolutions()).toEqual([1, 1]);
   });
 
   it('bakes one texture per distinct marker, not per target', () => {
