@@ -260,7 +260,8 @@ versions of the code (git refs or checkout directories; default `origin/main` an
 both ovals at 5, 8 and 12 laps, the race numbers of 11 Normal bots, the bot levels, the driving styles and the win rate
 of each scripted driver (`tools/scripted_drivers.ts`), with the noise and a mark on real differences. A proposal or PR
 that changes rules or bots shows this table. Quick is about a minute and only finds big changes; the full run, for the
-final numbers, takes about 4 minutes on 4 shared cores.
+final numbers, takes about 4 minutes on 4 shared cores, so it runs on GitHub: `gh workflow run measure.yml -f
+after=<branch> -f full=true` (`.github/workflows/measure.yml`, one machine per column, the table in the run's summary).
 
 ## Benchmark
 
