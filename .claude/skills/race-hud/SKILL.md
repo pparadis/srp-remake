@@ -42,8 +42,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   `fontFamily: UI_FONT` (or `SIGN_FONT`, see "The look"); both scales are 1 at dpr 1 or with `?hidpi=0`. The first try (#58) left the race scene blank on an
   iPhone 17 (reverted in #59); it runs there since #88. A bare `?hidpi` also shows a probe line
   (`src/ui/diagnostics.ts`). Uncaught errors always show in the `crash-report` box (phones have no console).
-- What repeats is baked once, never drawn or rasterised per frame (#88): the track at `renderScale()` pixels per unit
-  (`drawTrack`: `generateTexture` replays `scaleCanvas`, shown at `1 / k`, so `?hidpi` is sharp), and the target markers,
+- What repeats is baked once, never drawn or rasterised per frame (#88): the track at `renderScale()` pixels per unit,
+  or the fit's zoom where that is more (`trackBakeScale`, in quarter steps; `centerTrack` bakes anew when it changes)
+  (`drawTrack`: `generateTexture` replays `scaleCanvas`, shown at `1 / k`, so `?hidpi` and a grown track are sharp), and the target markers,
   car bodies, their frames and numbers and confetti swatches as canvas textures (`rendering/baked_textures.ts`, at
   `renderScale()` times 2 so a 3x pinch stays sharp). Markers and prices are pooled (`ui/target_markers.ts`); a new marker
   kind is a `MarkerShape`, picked in `RaceSession.markerOf`, not a Graphics call. A kind is a shape as well as a color.
@@ -157,7 +158,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   "The other cars are moving"), and the scene's `UPDATE` hook calls `settleBoard()` once `glides` is empty (targets, halo,
   banner, the grid setup offer, the "your turn" chime). Input never waits on a flag the scene can lose: it is the glides.
 - Camera (#87): the fit (`centerTrack`) plus the player's zoom 1 to 3 and pan (`rendering/camera_view.ts`, pure and
-  tested); pinch, pan, wheel, double tap and the `Fit` button in `input/register_camera_gestures.ts`; the camera follows
+  tested). The fit is 0.3 to 2 CSS pixels per track unit (#383: a big screen grows the small oval), and the player's
+  zoom stops at 3 in total, so 1.5 on top of a fit of 2; pinch, pan, wheel, double tap and the `Fit` button in `input/register_camera_gestures.ts`; the camera follows
   the player's car after its move while zoomed. The camera's matrix is refreshed at once (`cam.preRender()`) so a tap
   right after a pinch lands right. Details: `docs/strategy-and-feel.md`.
 - Move preview and trail (#86): `RaceSession.previewFor()` (the path of the picked or hovered target) and

@@ -140,6 +140,8 @@ export class RaceScene extends Phaser.Scene {
 
   private gTrack!: Phaser.GameObjects.Graphics;
   private trackImage?: Phaser.GameObjects.Image;
+  /** Texture pixels per world unit of `trackImage`. */
+  private trackBakedAt = 0;
   private targetMarkers!: TargetMarkers;
   private hoverCell: TrackCell | null = null;
   private showForwardIndex = false;
@@ -318,7 +320,7 @@ export class RaceScene extends Phaser.Scene {
     this.gPreview = this.add.graphics().setDepth(8);
     this.gTow = this.add.graphics().setDepth(3); // under the trails, the preview, the target markers and the cars
     this.drawTrack();
-    this.centerTrack();
+    this.centerTrack(false); // the HUD is empty: this fit is not one to sharpen the track for
     this.scale.on('resize', () => this.centerTrack());
     // the position first: the tokens are made where the cars are (nothing moves them before the first turn)
     this.loadStartPosition();
@@ -1149,7 +1151,7 @@ export class RaceScene extends Phaser.Scene {
 
   // Fit the track between the DOM HUD panels (columns on a desktop, a top bar on a phone) and above the bottom buttons;
   // the player's zoom and pan (pinch, drag on the empty board, wheel) sit on top of that fit (camera_view.ts).
-  private centerTrack() {
+  private centerTrack(sharpen = true) {
     const xs = this.track.cells.map((c) => c.pos.x);
     const ys = this.track.cells.map((c) => c.pos.y);
     if (xs.length === 0 || ys.length === 0) return;
@@ -1189,6 +1191,8 @@ export class RaceScene extends Phaser.Scene {
       }
     }
     this.applyView();
+    // a fit above the baked size would be soft
+    if (sharpen && this.bakeScaleOfTrack() !== this.trackBakedAt) this.drawTrack();
   }
 
   // Tells the HUD where the infield of the fitted track is on the page: "Your turn" and the buttons stand there (#348).
@@ -1524,22 +1528,32 @@ export class RaceScene extends Phaser.Scene {
     return this.carTokens.get(this.activeCar.carId) ?? null;
   }
 
-  private drawTrack() {
+  private trackSize(): { w: number; h: number } {
     const xs = this.track.cells.map((c) => c.pos.x);
     const ys = this.track.cells.map((c) => c.pos.y);
     const w = Math.ceil(Math.max(...xs) + 100);
     const h = Math.ceil(Math.max(...ys) + 100);
+    return { w, h };
+  }
+
+  private bakeScaleOfTrack(): number {
     // A bigger track at 3x would pass a texture limit (iOS's 16M px, WebGL's size per side): less sharp, not blank.
     const renderer = this.game.renderer;
-    const k = trackBakeScale({
-      w,
-      h,
+    return trackBakeScale({
+      ...this.trackSize(),
       renderScale: renderScale(),
+      zoom: this.fit?.zoom ?? 0,
       maxTextureSize:
         renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer
           ? renderer.getMaxTextureSize()
           : undefined
     });
+  }
+
+  private drawTrack() {
+    const { w, h } = this.trackSize();
+    const k = this.bakeScaleOfTrack();
+    this.trackBakedAt = k;
     drawTrackGraphics({
       graphics: this.gTrack,
       track: this.track,
@@ -1550,7 +1564,7 @@ export class RaceScene extends Phaser.Scene {
       scale: k
     });
     // Bake into a texture: a Graphics object is re-tessellated every frame, the static track is not worth that.
-    // At `renderScale()` texture pixels per unit and shown at 1 / k, so `?hidpi` is sharp (it was upscaled from 1x).
+    // At `k` texture pixels per unit and shown at 1 / k, so `?hidpi` and a track bigger than its size are sharp.
     const key = 'track-baked';
     this.trackImage?.destroy();
     if (this.textures.exists(key)) this.textures.remove(key);

@@ -4,6 +4,7 @@ import {
   centerOn,
   FITTED,
   fitTrack,
+  MAX_FIT_ZOOM,
   MAX_USER_ZOOM,
   panBy,
   pinchTo,
@@ -35,21 +36,21 @@ const freeCentre = {
   y: fit.top + (fit.h - fit.top - fit.bottom) / 2
 };
 
-describe('fitTrack', () => {
-  // the ovals with 20 of kerb around, and what style.css gives the HUD: a phone, a drawer or a column at the right
-  const ovals = { small: { w: 896, h: 376 }, big: { w: 1656, h: 616 } };
-  const drawerUpTo = Number(/max-width: (\d+)px/.exec(DRAWER_QUERY)![1]);
-  const guttersOf = (width: number, height: number) => {
-    if (height <= 500) return { left: 84, right: 0, top: 42, bottom: 0 };
-    const narrow = width <= 1100;
-    return {
-      left: narrow ? 140 : 160,
-      right: width <= drawerUpTo ? 0 : narrow ? 235 : 270,
-      top: 0,
-      bottom: (narrow ? 128 : 112) + 5
-    };
+// the ovals with 20 of kerb around, and what style.css gives the HUD: a phone, a drawer or a column at the right
+const ovals = { small: { w: 896, h: 376 }, big: { w: 1656, h: 616 } };
+const drawerUpTo = Number(/max-width: (\d+)px/.exec(DRAWER_QUERY)![1]);
+const guttersOf = (width: number, height: number) => {
+  if (height <= 500) return { left: 84, right: 0, top: 42, bottom: 0 };
+  const narrow = width <= 1100;
+  return {
+    left: narrow ? 140 : 160,
+    right: width <= drawerUpTo ? 0 : narrow ? 235 : 270,
+    top: 0,
+    bottom: (narrow ? 128 : 112) + 5
   };
+};
 
+describe('fitTrack', () => {
   it.each([
     [667, 331],
     [874, 288],
@@ -82,6 +83,39 @@ describe('fitTrack', () => {
       expect(trackBottom(got)).toBeCloseTo(last.y, 6);
     }
   });
+
+  const zoomAt = (track: { w: number; h: number }, w: number, h: number, scale = 1) => {
+    const g = guttersOf(w, h);
+    const canvas = { w: w * scale, h: h * scale, scale };
+    const gutters = {
+      left: g.left * scale,
+      right: g.right * scale,
+      top: g.top * scale,
+      bottom: g.bottom * scale
+    };
+    return fitTrack({ minX: 0, minY: 0, maxX: track.w, maxY: track.h }, canvas, gutters).zoom;
+  };
+
+  it('grows the small oval on a large screen, up to twice its size (#383)', () => {
+    expect(zoomAt(ovals.small, 1920, 1080)).toBeCloseTo((1920 - 160 - 270) / 896);
+    expect(zoomAt(ovals.small, 3840, 2160)).toBe(MAX_FIT_ZOOM);
+    expect(zoomAt(ovals.small, 2560, 1440, 2)).toBe(2 * MAX_FIT_ZOOM);
+  });
+
+  it('leaves phones, 1280x800 and the big oval at 1080p as they were (#383)', () => {
+    // below 1 screen pixel per unit, where the old limit never applied
+    for (const [w, h, scale] of [
+      [667, 331, 2],
+      [874, 288, 3],
+      [932, 430, 3]
+    ] as const) {
+      for (const track of Object.values(ovals)) {
+        expect(zoomAt(track, w, h, scale)).toBeLessThan(scale);
+      }
+    }
+    expect(zoomAt(ovals.small, 1280, 800)).toBeLessThan(1);
+    expect(zoomAt(ovals.big, 1920, 1080)).toBeCloseTo((1920 - 160 - 270) / 1656);
+  });
 });
 
 describe('viewOf', () => {
@@ -98,6 +132,11 @@ describe('viewOf', () => {
     expect(viewOf(fit, { zoom: 9, px: 0, py: 0 }).user.zoom).toBe(MAX_USER_ZOOM);
     const dense: Fit = { ...fit, zoom: 1.6, scale: 2 };
     expect(viewOf(dense, { zoom: 9, px: 0, py: 0 }).zoom).toBeLessThanOrEqual(MAX_USER_ZOOM * 2);
+  });
+
+  it('zooms a track fitted at twice its size no further than before', () => {
+    const big: Fit = { ...fit, zoom: MAX_FIT_ZOOM };
+    expect(viewOf(big, { zoom: 9, px: 0, py: 0 }).zoom).toBe(MAX_USER_ZOOM);
   });
 
   it("cannot pan the fitted track, and pans the zoomed one only as far as the track's box", () => {
