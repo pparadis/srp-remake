@@ -193,6 +193,9 @@ async function position(
   const pos = encodeURIComponent(Buffer.from(JSON.stringify(state)).toString('base64'));
   await page.goto(`/?sandbox&seed=0&pos=${pos}`);
   await waitForRace(page);
+  // a position the page did not take would be measured as an ordinary race, and pass
+  const cells = await page.evaluate(() => window.__srp!.state().cars.map((c) => c.cellId));
+  expect(cells, 'the sandbox position').toEqual(state.cars.map((c) => c.cellId));
   await page.addStyleTag({ content: '.sandbox-panel { display: none !important }' });
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   await page.waitForTimeout(300);
@@ -279,6 +282,7 @@ async function boxed(shot: Shot, track: string) {
     1: { cellId: 'PIT_01' },
     2: { cellId: 'PIT_02', isBot: false }
   });
+  await expect(tid(shot.page, 'hud-skip')).toBeEnabled();
   await shot.check('boxed in', { board: true });
 }
 
@@ -328,8 +332,8 @@ async function online(shot: Shot) {
   }
   for (let turn = 0; turn < 8; turn += 1) {
     const mover = await nextMover([host, guest]);
-    if (!mover) break;
-    await playMyTurn(mover);
+    expect(mover, `a mover for turn ${turn + 1}`).not.toBeNull();
+    await playMyTurn(mover!);
     widths.host.push(await trackWidth(host));
     widths.guest.push(await trackWidth(guest));
   }
@@ -432,6 +436,7 @@ const SCREENS: Record<string, Screen> = {
         1: { cellId: 'Z05_L1_00', draftTurns: 2, tire: 12, fuel: 8 },
         2: { cellId: 'Z07_L1_00' }
       });
+      await expect(shot.page.locator('.hud-draft')).toBeVisible();
       await shot.check('every chip', { board: true });
     }
   },
@@ -466,6 +471,8 @@ const SCREENS: Record<string, Screen> = {
     open: async (shot) => {
       await quickRace(shot.page, { bots: 2, laps: 3 });
       await tid(shot.page, 'hud-menu-toggle').click();
+      // the root of `check` is on the page whether it opened or not
+      await expect(tid(shot.page, 'hud-mute')).toBeVisible();
       await shot.check('menu', { root: '[data-testid=hud-menu]' });
     }
   },
@@ -475,6 +482,7 @@ const SCREENS: Record<string, Screen> = {
     open: async (shot) => {
       await quickRace(shot.page, { bots: 10, laps: 3 });
       await tid(shot.page, 'hud-drawer-toggle').click();
+      await expect(tid(shot.page, 'hud-standings')).toBeVisible();
       await shot.check('standings', { root: '.hud-right' });
     }
   },
@@ -528,6 +536,7 @@ for (const [sizeName, s] of Object.entries(SIZES)) {
         const shot = new Shot(page, s, info, `${screenName} ${sizeName}`);
         try {
           await screen.open(shot);
+          info.annotations.push({ type: 'done' });
         } finally {
           for (const p of shot.problems) {
             info.annotations.push({ type: 'problem', description: JSON.stringify(p) });

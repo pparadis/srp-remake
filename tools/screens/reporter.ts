@@ -38,8 +38,8 @@ export default class ScreenReporter implements Reporter {
     }
     this.bad += 1;
     console.log(`PROBLEM  ${name}  ${seconds}`);
-    // a broken run (a timeout, a missing element) rather than a measured problem
-    if (problems.length === 0) {
+    // a broken run (a timeout, a missing element): said even when problems were measured before it broke
+    if (!result.annotations.some((a) => a.type === 'done')) {
       console.log(
         `         did not finish: ${stripVTControlCharacters(result.error?.message ?? '').slice(0, 600)}`
       );
