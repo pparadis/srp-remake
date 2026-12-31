@@ -1,0 +1,82 @@
+name: Screen check
+
+# Started by hand (#374): `FULL=1 npm run check:screens`, every screen at every size in Chromium and WebKit, one machine
+# per size. Each size's problem list is in the run's summary and its pictures in an artifact. A run is red when a size
+# has problems. Also: gh workflow run screens.yml --ref <branch>
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The sizes are the test groups of tools/screens/screens.ts: no second list to keep up to date.
+  sizes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sizes: ${{ steps.list.outputs.sizes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: List the sizes
+        id: list
+        shell: bash
+        run: |
+          sizes=$(npx playwright test -c tools/screens/playwright.config.ts --list --reporter=json |
+            jq -ce '[.suites[].suites[].title] | select(length > 0)')
+          echo "sizes=$sizes" >> "$GITHUB_OUTPUT"
+
+  screens:
+    needs: sizes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ${{ fromJSON(needs.sizes.outputs.sizes) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Install Backend
+        run: npm --prefix backend ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-screens-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium webkit
+      - name: Screen check
+        shell: bash
+        env:
+          FULL: '1'
+          SIZE: ${{ matrix.size }}
+        run: |
+          status=0
+          npm run --silent check:screens 2>&1 | tee screens.txt || status=$?
+          { printf '### %s\n\n```\n' "$SIZE"; cat screens.txt; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-${{ matrix.size }}
+          path: tools/screens/out/

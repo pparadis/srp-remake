@@ -171,5 +171,6 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   track cell with something on it, a tap target under 44 px or a text box under 16 px (touch sizes), and an online turn
   panel that moves or a track that changes size. It prints one line per screen and size and saves pictures in
   `tools/screens/out/`: look at them, they are not compared with anything. One screen or size: `SCREEN=card`,
-  `SIZE=874x288`, `--project=webkit` (after `--`); every size: `FULL=1`. A new screen or size goes in the tables of
+  `SIZE=874x288`, `--project=webkit` (after `--`); every size (`FULL=1`): on GitHub, `gh workflow run screens.yml --ref
+<branch>` (`.github/workflows/screens.yml`, about one machine per size). A new screen or size goes in the tables of
   `screens.ts`; something meant to be so goes in `exceptions.ts` with its reason. It is not part of CI or the e2e suite.
