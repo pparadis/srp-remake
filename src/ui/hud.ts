@@ -29,8 +29,10 @@ export interface HudCar {
   /** CSS colour of the car sprite. */
   color: string;
   isBot: boolean;
-  /** A bot's driving style (seeded personality), shown next to its name; absent for humans. */
+  /** A bot's driver (#347), shown next to its name; absent for humans. */
   style?: string;
+  /** What to expect of that driver, shown when the car is followed. */
+  styleLine?: string;
   /** The lap the car is in (1-based); 0 while it is still behind the start line. */
   lap: number;
   /** Crossed the line after the last lap. */
@@ -225,6 +227,7 @@ const TEMPLATE = `
   <section class="hud-follow" data-testid="hud-follow" hidden>
     <div class="hud-follow-head"><span class="hud-chip" data-testid="hud-follow-chip"></span><span class="hud-follow-name" data-testid="hud-follow-name"></span><span class="hud-follow-sub">last lap</span>
       <button type="button" class="hud-follow-clear" data-testid="hud-follow-clear">All cars</button></div>
+    <div class="hud-style" data-testid="hud-follow-driver"></div>
     <div class="hud-follow-scroll"><table class="hud-follow-moves" data-testid="hud-follow-moves"><thead><tr><th>Lap</th><th>Cells</th><th>Pts</th><th>Tire</th><th>Fuel</th></tr></thead><tbody></tbody></table></div>
   </section>
   <details class="hud-feed" data-testid="hud-feed"><summary>Race feed<span data-testid="hud-feed-filter"></span></summary><ol data-testid="hud-feed-list"></ol></details>
@@ -796,6 +799,9 @@ function renderFollow(root: HTMLElement, s: HudSnapshot) {
   if (!car || !s.follow) return;
   q(root, 'hud-follow-chip').style.background = car.color;
   q(root, 'hud-follow-name').textContent = car.name;
+  const driver = q(root, 'hud-follow-driver');
+  driver.hidden = !car.styleLine;
+  driver.textContent = car.styleLine ? `${car.style}: ${car.styleLine}` : '';
   const row = (...cells: Array<string | [string, number]>) => {
     const tr = document.createElement('tr');
     tr.dataset.testid = 'hud-follow-row';

@@ -27,7 +27,7 @@ import {
 const ctx = createRaceContext(track as unknown as TrackData);
 const SEATS: RaceSeat[] = [
   { isBot: false, ownerId: 'player-uuid-1' },
-  { isBot: true, ownerId: 'BOT2', botLevel: 'hard', style: 'pusher' },
+  { isBot: true, ownerId: 'BOT2', botLevel: 'hard', style: 'roamer' },
   { isBot: true, ownerId: 'BOT3', botLevel: 'easy' }
 ];
 

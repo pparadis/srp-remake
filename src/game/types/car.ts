@@ -26,7 +26,8 @@ export interface Car {
   isBot: boolean;
   // Only set on bots; read by decideBotAction when no explicit policy is passed.
   botLevel?: BotLevel;
-  // Bench/test override of the seed-derived personality (a PersonalityKey); never set in real races.
+  // The driver a championship pins on a bot (a PersonalityKey, or a key from before #347: read it with `personalityFor`);
+  // absent: the seed's.
   style?: string;
   cellId: string;
   lapCount?: number;

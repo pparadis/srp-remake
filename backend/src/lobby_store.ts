@@ -11,7 +11,7 @@ import {
 import { normalizeChatText } from '../../src/game/chat_text';
 import { logAction, startRaceLog, type RaceLog } from '../../src/game/race/race_log';
 import { must } from '../../src/game/must';
-import { MAX_SEED, normalizeSeed } from '../../src/game/systems/bot_style';
+import { MAX_SEED, normalizeSeed, sentStyle } from '../../src/game/systems/bot_style';
 import type { BotPolicy } from '../../src/game/systems/bot_system';
 import { MAX_CARS, MAX_RACE_LAPS } from '../../src/game/race/limits';
 import { finishOrder } from '../../src/game/systems/race_recap';
@@ -141,7 +141,11 @@ function toPublicRaceState(lobby: Lobby): RaceState | undefined {
     turnOrder: engine.turn.order,
     winnerCarId: engine.winnerCarId,
     seed: engine.seed,
-    cars: engine.cars.map((car, i): RaceCarState => ({ ...car, ...must(seats[i], 'race seat') })),
+    cars: engine.cars.map((car, i): RaceCarState => ({
+      ...car,
+      ...(car.style ? { style: sentStyle(car.style) } : {}),
+      ...must(seats[i], 'race seat')
+    })),
     ...(race.turnDeadlineAt !== undefined
       ? { turnRemainingMs: Math.max(0, race.turnDeadlineAt - Date.now()) }
       : {})
@@ -164,7 +168,12 @@ export function toPublicLobby(lobby: Lobby, withSeason = true): PublicLobby {
     players: lobby.players.map(toPublicPlayer)
   };
 
-  if (lobby.season && withSeason) publicLobby.season = lobby.season;
+  if (lobby.season && withSeason) {
+    publicLobby.season = {
+      ...lobby.season,
+      drivers: lobby.season.drivers.map((d) => (d.style ? { ...d, style: sentStyle(d.style) } : d))
+    };
+  }
   if (lobby.terminationReason !== undefined) {
     publicLobby.terminationReason = lobby.terminationReason;
   }

@@ -1,4 +1,4 @@
-import { PERSONALITIES } from '../game/systems/bot_style';
+import { personalityFor } from '../game/systems/bot_style';
 import { trackName } from '../game/track_ids';
 import { champion, placePoints, seasonStandings, type Season } from '../game/season';
 
@@ -69,7 +69,7 @@ export function mountSeasonPage(
         return cell;
       });
       const rows = seasonStandings(season).map((row) => {
-        const style = row.driver.style ? PERSONALITIES[row.driver.style].label : null;
+        const style = row.driver.style ? personalityFor(row.driver.style).label : null;
         return h(
           'tr',
           { 'data-testid': 'season-row', 'data-car': String(row.driver.carId) },

@@ -1178,8 +1178,8 @@ still to come, and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is wort
 **Tests.** `bend_wear.test.ts` (the factors on both ovals, a move priced cell by cell), `race_engine.test.ts` (the wear of a
 real move), `feature_reach.test.ts` (most moves pay for a bend, and lane 3 is still used).
 
-**Gaps and plans.** Nothing makes the outside faster in a bend yet: #267. A known gap (`bot_style_score.test.ts`): a
-Defender bot alone on the track should work its way inside.
+**Gaps and plans.** Nothing makes the outside faster in a bend yet: #267. A Loner bot alone on the track works its way
+inside (`bot_style_score.test.ts`).
 
 **When you change it.** Check both ovals: the factors come from their shapes. Read the lane shares that
 `feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing

@@ -12,7 +12,6 @@ import {
   pickBotMove
 } from './bot_system';
 import type { BotPlanContext } from './bot_plan';
-import { PERSONALITIES } from './bot_style';
 import type { TrackCell } from '../types/track';
 
 const decideBotAction = (
@@ -401,7 +400,7 @@ describe('normal policy scoring', () => {
     expect(evaluateNormalTargets(targets, makeCar(), map).selectedCellId).toBe('A');
   });
 
-  it('holds a move back to the size the car can keep to the flag, and a pusher less so (#148)', () => {
+  it('holds a move back to the size the car can keep to the flag (#148)', () => {
     const from = { ...makeCell('A0', 1), forwardIndex: 0 };
     const nine = { ...makeCell('A', 1), forwardIndex: 9 };
     const seven = { ...makeCell('B', 1), forwardIndex: 7 };
@@ -415,25 +414,16 @@ describe('normal policy scoring', () => {
       fuel: 45,
       setup: { compound: 'soft', psi: { fl: 32, fr: 32, rl: 32, rr: 32 }, wing: 'medium' }
     });
-    const plan = (style = PERSONALITIES.balanced) => ({
+    const plan = {
       raceLaps: 4,
       resources,
       spineLen: 28,
       lane1FwdByZone: new Map(),
       tireLap: evenLap,
       feederFwd: 26,
-      exitFwd: 0,
-      style
-    });
-    expect(evaluateNormalTargets(targets, soft, map, plan()).selectedCellId).toBe('B');
-    // a pusher pays 12 a point instead of 30, and counts on running low
-    const scoreOfNine = (style: typeof PERSONALITIES.balanced) =>
-      evaluateNormalTargets(targets, soft, map, plan(style)).candidates.find(
-        (c) => c.cellId === 'A'
-      )!.score;
-    expect(scoreOfNine(PERSONALITIES.pusher)).toBeGreaterThan(
-      scoreOfNine(PERSONALITIES.balanced) + 20
-    );
+      exitFwd: 0
+    };
+    expect(evaluateNormalTargets(targets, soft, map, plan).selectedCellId).toBe('B');
   });
 
   it('takes the tow when two moves are otherwise equal (#39)', () => {

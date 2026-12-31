@@ -59,6 +59,12 @@ interface BenchTally {
   emptyTank: number; // turns begun on an empty tank
   emptyTires: number; // turns begun on empty tires
   lanes: [number, number, number, number]; // turns ended in each lane, the pit lane first
+  // What its moves from a lane of the track to one show (#347): how many, how many of them began in a tow or changed lane,
+  // and their move points.
+  moves: number;
+  inTow: number;
+  laneChanges: number;
+  spent: number;
 }
 
 interface BenchRaceResult {
@@ -150,7 +156,7 @@ export function playBenchRace(
   const finishers: BenchFinisher[] = [];
   const styleOf = (carId: number) => {
     const forced = styles?.[carId - 1];
-    return forced ? personalityFor(forced, seed, carId) : personalityOf(seed, carId);
+    return forced ? personalityFor(forced) : personalityOf(seed, carId);
   };
   const plan = buildPlanContext(ctx.trackIndex, laps, resourcesOf(state, ctx.trackIndex));
   const tallies = policies.map((): BenchTally => ({
@@ -158,7 +164,11 @@ export function playBenchRace(
     stopsMissed: 0,
     emptyTank: 0,
     emptyTires: 0,
-    lanes: [0, 0, 0, 0]
+    lanes: [0, 0, 0, 0],
+    moves: 0,
+    inTow: 0,
+    laneChanges: 0,
+    spent: 0
   }));
   let overtakes = 0;
   const spineLen = ctx.trackIndex.spineLen;
@@ -193,6 +203,7 @@ export function playBenchRace(
     const style = policy === 'easy' || policy === 'normal' ? styleOf(car.carId) : undefined;
     const due =
       from.laneIndex !== PIT_LANE && stopIsDue(car, from, { ...plan, ...(style && { style }) });
+    const inTow = (car.draftTurns ?? 0) >= 1;
     const applied = applyAction(ctx, state, action);
     const to = must(ctx.cellMap.get(car.cellId), 'cell the car ended on');
     if (to.laneIndex in tally.lanes) tally.lanes[to.laneIndex as 0 | 1 | 2 | 3] += 1;
@@ -204,6 +215,12 @@ export function playBenchRace(
       tally.stopsMissed += 1;
     }
     if (applied.ok) {
+      if (action.type === 'move' && from.laneIndex !== PIT_LANE && to.laneIndex !== PIT_LANE) {
+        tally.moves += 1;
+        if (inTow) tally.inTow += 1;
+        if (to.laneIndex !== from.laneIndex) tally.laneChanges += 1;
+        tally.spent += applied.moveSpend;
+      }
       // Pairs whose order flipped since the last turn: the mover got ahead of each car it passed.
       const after = standings();
       const rank = new Map(after.map((id, i) => [id, i]));

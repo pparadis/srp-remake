@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LobbyError, LobbyStore } from '../src/lobby_store.js';
+import { personalityFor } from '../../src/game/systems/bot_style';
+import { LobbyError, LobbyStore, toPublicLobby } from '../src/lobby_store.js';
 
 function seatedLobby() {
   const store = new LobbyStore();
@@ -91,4 +92,26 @@ test('a championship race pins the bots, names the humans, and reverses the grid
   const leader = lobby.season!.races[0]!.result!.order[0]!;
   assert.ok(lobby.season!.races[2]!.reversedGrid);
   assert.equal(lobby.race!.log.grid?.[leader - 1], 2); // the leader of the table starts on the last slot
+});
+
+test('a championship keeps its drivers by their new names and sends names that a page from before #347 knows', (t) => {
+  const before = process.env.BOT_SEED;
+  process.env.BOT_SEED = '7';
+  t.after(() => (process.env.BOT_SEED = before));
+  const store = new LobbyStore();
+  const settings = { totalCars: 4, humanCars: 1, botCars: 3, season: true };
+  const { lobby, host } = store.createLobby('Host', settings);
+  store.startRace(lobby.lobbyId, host.playerToken);
+  const kept = lobby.season!.drivers.map((d) => d.style);
+  assert.deepEqual([...kept].sort(), ['loner', 'roamer', 'shadow', undefined]);
+
+  const sent = toPublicLobby(lobby);
+  for (const cars of [sent.season!.drivers, sent.raceState!.cars]) {
+    const styles = cars.map((c) => c.style);
+    assert.deepEqual([...styles].sort(), ['pusher', 'racer', 'steady', undefined]);
+    assert.deepEqual(
+      styles.map((s) => s && personalityFor(s).key),
+      kept
+    );
+  }
 });

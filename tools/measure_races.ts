@@ -10,7 +10,7 @@ import {
   type RaceContext,
   type RaceState
 } from '../src/game/race/race_engine';
-import { gridSlots, SEEDED_STYLES } from '../src/game/systems/bot_style';
+import { gridSlots, styleKeyOf } from '../src/game/systems/bot_style';
 import { resourcesOf } from '../src/game/systems/resource_system';
 import { trackFwd } from '../src/game/systems/track_index';
 import { DRIVERS, type Driver } from './scripted_drivers';
@@ -26,14 +26,14 @@ export const COLUMNS = [
   { key: 'B12', track: 'oval32_3lanes', laps: 12 }
 ];
 
-// Races (field, each driver) and seeds (levels and styles: each seed is one race per seat of the line-up).
+// Races (field, each driver) and seeds (levels: each seed is one race per seat of the line-up).
 export const SIZES = {
-  quick: { field: 8, levels: 3, styles: 2, drivers: 40 },
-  full: { field: 80, levels: 24, styles: 16, drivers: 200 }
+  quick: { field: 8, levels: 3, drivers: 40 },
+  full: { field: 80, levels: 24, drivers: 200 }
 };
 export type Size = (typeof SIZES)['quick'];
 
-export const GROUPS = ['field', 'levels', 'styles', ...DRIVERS.map((d) => d.name)];
+export const GROUPS = ['field', 'levels', ...DRIVERS.map((d) => d.name)];
 
 const LEVELS = ['hard', 'normal', 'easy', 'autopilot'] as const;
 function title(s: string): string {
@@ -78,6 +78,8 @@ function fieldRace(ctx: RaceContext, laps: number, seed: number): Record<string,
   let turnsToFinish = 0;
   let leaderAtLast: number | null = null;
   let winner: number | null = null;
+  const places = new Map<string, number[]>(); // of the cars of each bot driver (#347)
+  let place = 0;
   const played = new Map<number, number>();
   const dry = new Set<number>();
   for (let i = 0; i < laps * 400 * 11 && state.cars.length > 0; i += 1) {
@@ -111,6 +113,8 @@ function fieldRace(ctx: RaceContext, laps: number, seed: number): Record<string,
     const finished = state.winnerCarId;
     if (finished !== null) {
       winner ??= finished;
+      const row = `${title(styleKeyOf(seed, finished))} driver, average place of 11`;
+      places.set(row, [...(places.get(row) ?? []), (place += 1)]);
       // the part of the last turn the car did not need
       const past = Math.max(0, fwd(car.cellId));
       const spare = result.moveSpend > 0 ? Math.min(1, past / result.moveSpend) : 0;
@@ -127,7 +131,8 @@ function fieldRace(ctx: RaceContext, laps: number, seed: number): Record<string,
     'Moves that start in a tow, %': (100 * inTow) / moves,
     'Race length, turns': turnsToFinish / 11,
     'Leader at the start of the last lap wins, %': leaderAtLast === winner ? 100 : 0,
-    'Cars that ran dry, %': (100 * dry.size) / 11
+    'Cars that ran dry, %': (100 * dry.size) / 11,
+    ...Object.fromEntries([...places].sort().map(([row, of]) => [row, mean(of)]))
   };
 }
 
@@ -182,15 +187,6 @@ export function measure(ctx: RaceContext, laps: number, group: string, size: Siz
       .results) {
       for (const f of race.finishers) add(`${title(f.policy)} bot, average place of 4`, f.place);
     }
-  } else if (group === 'styles') {
-    const styles = [...SEEDED_STYLES];
-    const lineup = styles.map((): BenchPolicy => 'normal');
-    const options = { lineup, laps: [laps], seeds: seedsUpTo(size.styles), styles };
-    for (const race of runBench(ctx, options).results) {
-      for (const f of race.finishers) {
-        add(`${title(f.style ?? '')} style, average place of 5`, f.place);
-      }
-    }
   } else {
     const driver = must(
       DRIVERS.find((d) => d.name === group),
@@ -216,14 +212,23 @@ export function compare(a: number[], b: number[]) {
   return { a: mean(a), b: mean(b), noise, marked: Math.abs(d) > noise + 1e-9 };
 }
 
-// `sides`: per version of the code, the samples of each column. Columns in `keys` order, rows in the order they came.
+// `sides`: per version of the code, the samples of each column. Columns in `keys` order, rows in the order they came; a row
+// only one version has (a bot driver the other does not know) shows a dash for the other.
 export function table(keys: string[], sides: [Samples[], Samples[]]): string {
   const [before, after] = sides;
-  const rows = Object.keys(must(before[0], 'first column'));
+  const rows = new Set(
+    [before, after].flatMap((side) => Object.keys(must(side[0], 'first column')))
+  );
   const lines = [`| | ${keys.join(' | ')} |`, `|---|${keys.map(() => '---|').join('')}`];
   for (const row of rows) {
     const cells = keys.map((_key, i) => {
-      const c = compare(must(before[i]?.[row], row), must(after[i]?.[row], row));
+      const old = before[i]?.[row];
+      const now = after[i]?.[row];
+      if (!old || !now) {
+        const only = (values?: number[]) => (values ? mean(values).toFixed(2) : '–');
+        return `${only(old)} → ${only(now)}`;
+      }
+      const c = compare(old, now);
       const fine = Math.max(c.a, c.b) < 10 || (c.noise > 0 && c.noise < 1);
       const digits = row.includes('place') ? 2 : fine ? 1 : 0;
       const text = `${c.a.toFixed(digits)} → ${c.b.toFixed(digits)}`;
@@ -259,7 +264,7 @@ export function report(parts: Part[]): string {
     table(keys, [side(0), side(1)]),
     '',
     `Bold: the difference is larger than the noise (±: two standard errors of the difference, same seeds). About one cell in twenty can be bold by chance.`,
-    `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; driving styles ${size.styles * 5}; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
+    `Each column: ${size.field} races of 11 Normal bots; bot levels ${size.levels * 4} races; each scripted driver ${size.drivers} races against 3 Normal bots (25% is even).`,
     '',
     ...DRIVERS.map((d) => `- **${d.name}:** ${d.does}.`)
   ].join('\n');
