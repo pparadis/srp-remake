@@ -19,8 +19,8 @@ import { trackName } from '../game/track_ids';
 import { trackOfJson, type TrackData } from '../game/types/track';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** From the outer lane to the edge of the picture: the rest of the asphalt, the kerb and the wall. */
-const PAD = 26;
+/** From the outer lane to the edge of the picture: the rest of the asphalt, the kerb, the wall and its shade. */
+const PAD = 26.5;
 
 /** What the picture covers, in track units. */
 export function pictureFrame(track: TrackData): { x: number; y: number; w: number; h: number } {

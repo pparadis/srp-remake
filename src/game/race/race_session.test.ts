@@ -321,6 +321,15 @@ describe('RaceSession: the frame round a car', () => {
     session.setCarsMoving(true); // the bot is on turn while the board still plays your move
     expect([me, bot].map((c) => session.frameOf(c.carId))).toEqual(['mine', 'other']);
   });
+
+  it('marks no rival once the race is over', () => {
+    const session = solo({ botCars: 2, raceLaps: 1, botLevel: 'hard' });
+    for (let turn = 0; turn < 60 && !session.finished; turn += 1) playMyTurn(session);
+    const rival = session.cars[1]!;
+    session.race.turn.index = session.race.turn.order.indexOf(rival.carId);
+    expect([session.finished, session.activeCar.carId]).toEqual([true, rival.carId]);
+    expect(session.cars.map((c) => session.frameOf(c.carId))).toEqual(['mine', null, null]);
+  });
 });
 
 describe('RaceSession: solo', () => {
