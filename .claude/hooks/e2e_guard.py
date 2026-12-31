@@ -49,6 +49,8 @@ def segments(command):
     words = []
     for token in lexer:
         if SEPARATOR.match(token):
+            if token[0] in '<>' and words and words[-1].isdigit():  # the 2 of `2>&1` is no argument
+                words.pop()
             yield words
             words = []
         else:
@@ -296,6 +298,7 @@ def self_test():
         'git commit -m "$(cat <<\'EOF\'\nRun it:\nnpm test\nEOF\n)"',
     ):
         assert not check(command), check(command)
+    assert check('npm test 2>&1 | tail').endswith(f'{lock} npm test'), 'what to type instead'
     assert not check('npm test', '/x/srp-remake/backend')
     assert check('npm test', '/x/srp-remake')
     print('ok')
