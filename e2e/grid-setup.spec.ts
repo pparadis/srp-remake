@@ -159,7 +159,6 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
 // The server's lobby states, sent as the page events main.ts sends: car 1 is this page's, on turn `turnIndex`. `pit`:
 // car 1 is one move before its box.
 function serverLobby(page: Page, scenario: string, pit: boolean) {
-  // The server's lobby: car 1 is this page's, on turn `turnIndex`.
   return (turnIndex: number, activeSeat: number, ended: boolean) =>
     page.evaluate(
       ({ turnIndex, activeSeat, ended, human, pit }) => {

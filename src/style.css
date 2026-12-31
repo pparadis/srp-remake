@@ -2772,6 +2772,15 @@ body[data-screen='home'] #screen-home {
     display: none;
   }
 
+  /* waiting has two lines, and a chip may come under them: with an off button too they left the infield, and the track
+     shrank to make room (#385) */
+  #hud
+    .hud-infield:has(.hud-banner:not(.is-mine, .is-finished) > span)
+    .hud-actions
+    button:disabled {
+    display: none;
+  }
+
   /* 34 px to look at, 44 px to touch: the bar stays low, so the track stays large */
   #hud .hud-menu summary,
   #hud .hud-drawer-toggle,

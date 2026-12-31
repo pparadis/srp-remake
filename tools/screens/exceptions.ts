@@ -15,36 +15,36 @@ export const EXCEPTIONS: {
   {
     kind: 'small to tap',
     element: /^hud-drawer-toggle /,
-    reason: 'known, to be sized with the new look (#348): the Standings button, 34 px high'
+    reason: 'known, to be sized with the new look (#388): the Standings button, 34 px high'
   },
   {
     kind: 'small to tap',
     element: /^hud-menu-toggle /,
-    reason: 'known, to be sized with the new look (#348): the Menu button, 40x34 px'
+    reason: 'known, to be sized with the new look (#388): the Menu button, 40x34 px'
   },
   {
     kind: 'small to tap',
     element: /^hud-setup /,
-    reason: 'known, to be sized with the new look (#348): the Setup button, 34 px high'
+    reason: 'known, to be sized with the new look (#388): the Setup button, 34 px high'
   },
   {
     kind: 'small to tap',
     element: /^hud-skip /,
-    reason: 'known, to be sized with the new look (#348): the Skip turn button, 34 px high'
+    reason: 'known, to be sized with the new look (#388): the Skip turn button, 34 px high'
   },
   {
     kind: 'small to tap',
     element: /^hud-select-confirm /,
-    reason: 'known, to be sized with the new look (#348): the Move here button, 36 px high'
+    reason: 'known, to be sized with the new look (#388): the Move here button, 36 px high'
   },
   {
     kind: 'small to tap',
     element: /^hud-select-cancel /,
-    reason: 'known, to be sized with the new look (#348): the Cancel button, 36 px high'
+    reason: 'known, to be sized with the new look (#388): the Cancel button, 36 px high'
   },
   {
     kind: 'small to tap',
     element: /^summary "Race feed"/,
-    reason: 'known, to be sized with the new look (#348): the Race feed heading, 41 px high'
+    reason: 'known, to be sized with the new look (#388): the Race feed heading, 41 px high'
   }
 ];
