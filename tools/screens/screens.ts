@@ -274,6 +274,10 @@ async function finishRace(shot: Shot) {
   await playUntilFinished(page);
   await expect(tid(page, 'results')).toBeVisible();
   await page.setViewportSize(size);
+  // Phaser follows a moment later: a picture before that shows the board at the old size
+  const board = () =>
+    page.evaluate(() => document.querySelector('canvas')!.getBoundingClientRect().width);
+  await expect.poll(board).toBeCloseTo(size.width, 0);
 }
 
 /**
