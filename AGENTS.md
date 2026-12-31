@@ -151,11 +151,11 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 A command is **heavy** if it opens a browser, or keeps several cores busy for more than about 15 seconds.
 
-| Group           | Commands                                                                                                                                                                              | Rule                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Light**       | `lint`, `typecheck`, `format:check`, `validate:track`, the test files of what you changed (`npm test -- src/x.test.ts`), `backend:test`, `backend:build`                              | Run any time, no lock                                      |
-| **Heavy**       | all unit tests (`npm test`), `test:coverage`, `build`, one e2e spec, `check:screens` of one screen or size, `probe:cpu`, a race run (`measure`) of up to 1 minute                     | One at a time, with the lock, and only when needed (below) |
-| **GitHub only** | the full e2e suite and its shards, the screen check at every size (`FULL=1`), race runs over 1 minute, repeat runs to find a flaky test. No workflow for one yet: ask the coordinator | Never on this PC                                           |
+| Group           | Commands                                                                                                                                                                                                                                                                                                            | Rule                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Light**       | `lint`, `typecheck`, `format:check`, `validate:track`, the test files of what you changed (`npm test -- src/x.test.ts`), `backend:test`, `backend:build`                                                                                                                                                            | Run any time, no lock                                      |
+| **Heavy**       | all unit tests (`npm test`), `test:coverage`, `build`, one e2e spec, `check:screens` of one screen or size, `probe:cpu`, a race run (`measure`) of up to 1 minute                                                                                                                                                   | One at a time, with the lock, and only when needed (below) |
+| **GitHub only** | the full e2e suite and its shards, the screen check at every size (`FULL=1`), race runs over 1 minute, repeat runs to find a flaky test. On GitHub: `gh workflow run measure.yml -f after=<branch> -f full=true` and `gh workflow run screens.yml --ref <branch>`; no workflow for repeat runs: ask the coordinator | Never on this PC                                           |
 
 - The lock: `flock /tmp/srp-remake-heavy.lock <command>`, with environment variables before `flock`. A chain under one
   lock (`sh -c '... && ...'`) may hold light commands if one of its parts is heavy.
@@ -167,7 +167,7 @@ A command is **heavy** if it opens a browser, or keeps several cores busy for mo
   that test file.
 - At most two agents with heavy work at a time.
 - `.claude/hooks/e2e_guard.py` refuses a heavy command without the lock, a light one with it, the full e2e suite, the
-  shards, repeat loops and `FULL=1`. It only sees what an agent types: git hooks (husky, lint-staged) and CI do not go
+  shards, repeat loops, `measure --full` and `FULL=1`. It only sees what an agent types: git hooks (husky, lint-staged) and CI do not go
   through it.
 
 #### Tests
