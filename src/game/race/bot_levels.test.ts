@@ -122,11 +122,13 @@ describe('bot levels benchmark on 8 seeds', () => {
 
 // The compounds: every compound is the fastest at some race length (soft in a sprint,
 // medium in between, hard when the stint is stretched), and no setup is the fastest everywhere. A lone car: against
-// traffic one seed's tow and blocking move a result by more than the gap between two setups. The wings are printed
-// by the tool; Low wing wins by 0.2 moves at one length, which is tuning for the last phase of #148.
+// traffic one seed's tow and blocking move a result by more than the gap between two setups. Seed 0, the neutral bot: this
+// is about the tires, not a driver's taste (the Shadow spends too evenly to gain from hard tires, #347). The wings are
+// printed by the tool; Low wing wins by 0.2 moves at one length, which is tuning for the last phase of #148.
 describe('setup sweep', () => {
   const rows = setupSweep(ctx, {
     laps: [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+    seeds: [0],
     cars: 1
   });
   const gate = setupSweepGate(rows);
