@@ -3,10 +3,10 @@
 > **Status: implemented** as the Hard bot level (`src/game/race/bot_hard.ts`, see `docs/bot-system.md`). It
 > differs from this draft in these ways:
 >
-> - It looks one **round** ahead, not one ply, and **does model the opponents**: the candidate is applied with
->   `applyAction` on a `structuredClone` of the race, then every other car answers with the Normal policy until it
->   is the Hard car's turn again (the draft's "no opponent prediction" non-goal was dropped).
-> - Candidates are the top 8 by the Normal score, not every legal move.
+> - It looks a whole **move cycle** ahead, not one ply, and **does model the opponents**: the candidate is applied with
+>   `applyAction` on a `structuredClone` of the race, then every car (the Hard one too) plays on with the Normal policy
+>   (the draft's "no opponent prediction" non-goal was dropped).
+> - Candidates are the top 3 by the Normal score, not every legal move.
 > - The score is not `S_now + 0.35 * S_next`: it is progress by laps and `forwardIndex`, minus 0.3x the rivals'
 >   mean progress, plus 0.8x the best forward gain available at the next turn, minus the projected crawl cost of
 >   running out of tire or fuel, plus a tenth of the Normal score's non-progress part (budget cycle, resource worth,

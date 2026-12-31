@@ -1,7 +1,7 @@
 // Driver personalities: parameter sets for the Normal scorer and the stop plan (botSystem, botPlan).
 // A race carries an integer seed; `personalityOf(seed, carId)` is a pure function of the two, so the
 // same seed always gives the same grid of drivers. Seed 0 is the neutral baseline (everyone
-// "balanced", exactly the pre-personality Normal bot). Humans and the autopilot never get one.
+// "balanced", a Normal bot with no taste but the tow). Humans and the autopilot never get one.
 // Documented in docs/bot-system.md; this table is the single source of the numbers.
 import { must } from '../must';
 
