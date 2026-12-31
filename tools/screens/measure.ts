@@ -53,6 +53,20 @@ export function measure({ root, touch, safe, cells, moves, card }: Measure): Pro
     return axis === 'y' && !locked && page.scrollHeight > height + 1;
   };
 
+  // the box that cuts an element off with `overflow: hidden`, which no one can scroll; asked before anything is scrolled
+  const clipper = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const style = getComputedStyle(p);
+      if (/auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) return null;
+      const b = p.getBoundingClientRect();
+      const x = style.overflowX !== 'visible' && (r.left < b.left - 1 || r.right > b.right + 1);
+      const y = style.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1);
+      if (x || y) return p;
+    }
+    return null;
+  };
+
   const front = document.querySelector(root);
   if (!front) return [{ kind: 'cut off', element: root, numbers: 'not on the page' }];
   const all = [front, ...front.querySelectorAll('*')].filter(shown);
@@ -68,6 +82,11 @@ export function measure({ root, touch, safe, cells, moves, card }: Measure): Pro
 
   for (const el of parts) {
     const r = el.getBoundingClientRect();
+    const cut = clipper(el);
+    if (cut) {
+      const numbers = `${box(r)}, by ${name(cut)} ${box(cut.getBoundingClientRect())}`;
+      problems.push({ kind: 'cut off', element: name(el), numbers });
+    }
     const outX = r.left < safe.left - 1 || r.right > width - safe.right + 1;
     const outY = r.top < safe.top - 1 || r.bottom > height - safe.bottom + 1;
     if ((outX && !scrolls(el, 'x')) || (outY && !scrolls(el, 'y'))) {
@@ -116,13 +135,18 @@ export function measure({ root, touch, safe, cells, moves, card }: Measure): Pro
   }
 
   // By where things are drawn, not by what takes the tap: a disabled button, a text or the gap between two buttons lets
-  // a tap through and still hides what is under it. A card hides moves; the rest of the HUD hides no cell at all.
-  const over = document.querySelectorAll(
-    card ??
-      '#hud button, #hud summary, .hud-card, .hud-tower, .hud-feed, .hud-chat, [data-testid=hud-banner], ' +
-        '[data-testid=hud-state], .hud-draft, .hud-advice, .hud-warning, .hud-timer, #connectionBanner, #statusLine'
-  );
-  for (const el of [...over].filter(shown)) {
+  // a tap through and still hides what is under it. A card hides moves; the rest of the HUD hides no cell at all. Not by
+  // a list of names, or the next thing added to the HUD is not looked at. A toast is up for a moment and may hide some.
+  const drawn = (el: Element) =>
+    (isControl(el) || hasText(el) || getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)') &&
+    shown(el) &&
+    !el.closest('.hud-toast, #renderProbe');
+  const hud = card
+    ? [...document.querySelectorAll(card)].filter(shown)
+    : [...document.querySelectorAll('#hud *, #connectionBanner, #statusLine')].filter(drawn);
+  // the outermost only: a panel, not also each text in it
+  const over = hud.filter((el) => !hud.some((other) => other !== el && other.contains(el)));
+  for (const el of over) {
     const r = el.getBoundingClientRect();
     const ids = (card ? moves : cells).filter((p) => inside(r, p)).map((p) => p.id);
     if (ids.length > 0) {

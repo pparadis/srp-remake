@@ -133,8 +133,8 @@ export default [
     }
   },
   {
-    // The tools require a default export here (`neon.ts`: the Neon CLI's).
-    files: ['*.config.{js,ts,mjs,cjs}', 'neon.ts'],
+    // The tools require a default export here (`neon.ts`: the Neon CLI's; `tools/screens`: Playwright's).
+    files: ['*.config.{js,ts,mjs,cjs}', 'neon.ts', 'tools/screens/{playwright.config,reporter}.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -200,18 +200,6 @@ export default [
       globals: {
         ...globals.node
       }
-    }
-  },
-  {
-    // Playwright loads a config and a reporter by their default export.
-    files: ['tools/screens/playwright.config.ts', 'tools/screens/reporter.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        noPrivateIdentifier,
-        noConstEnum,
-        topLevelFunctionDeclaration
-      ]
     }
   },
   {
