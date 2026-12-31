@@ -24,6 +24,8 @@ export interface Fit {
 
 /** The smallest zoom of the fit: a track smaller than this has cells too close together to pick one. */
 const MIN_FIT_ZOOM = 0.3;
+/** The largest (#383): a big screen grows the track up to twice its own size. */
+export const MAX_FIT_ZOOM = 2;
 
 /**
  * Fits the track's box between what the HUD takes at each side (`gutters`), all in canvas pixels.
@@ -37,7 +39,11 @@ export function fitTrack(
   const [bw, bh] = [box.maxX - box.minX, box.maxY - box.minY];
   const { left: gl, right: gr, top, bottom } = gutters;
   return {
-    zoom: clamp(Math.min((w - gl - gr) / bw, (h - top - bottom) / bh), MIN_FIT_ZOOM * scale, scale),
+    zoom: clamp(
+      Math.min((w - gl - gr) / bw, (h - top - bottom) / bh),
+      MIN_FIT_ZOOM * scale,
+      MAX_FIT_ZOOM * scale
+    ),
     bx: (box.minX + box.maxX) / 2,
     by: (box.minY + box.maxY) / 2,
     bw,

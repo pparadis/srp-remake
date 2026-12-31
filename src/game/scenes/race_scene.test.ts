@@ -38,6 +38,9 @@ function boot() {
       localCar: () => null
     },
     pitBoxesDrawn: '0|undefined',
+    // there is no picture of the track to sharpen
+    bakeScaleOfTrack: () => 1,
+    trackBakedAt: 1,
     // the infield comes from the track's cells, which this track does not have
     writeInfield: () => {
       hud.style.cssText = '--infield-w: 100px; --infield-h: 50px; --infield-kerb: 0px';
