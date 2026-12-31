@@ -72,7 +72,7 @@ export const PERSONALITIES: Record<PersonalityKey, Personality> = {
     paceWeight: 12,
     paceReserve: -0.06
   },
-  // even spend (7 a move on hard tires: the share weight outweighs a cell of progress), inner lane. It avoided lane
+  // spends more evenly than the rest (8-8-8-6-5 on hard tires), inner lane. It avoided lane
   // changes (-3) until the slingshot made them pay (#345): it then left the extra cells to the others and came last.
   steady: {
     ...BASE,
