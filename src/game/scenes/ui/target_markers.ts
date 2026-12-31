@@ -44,6 +44,7 @@ interface Marker {
  */
 export class TargetMarkers {
   private readonly pool: Marker[] = [];
+  private priceResolution = textResolution();
 
   private readonly scene: Phaser.Scene;
 
@@ -81,6 +82,12 @@ export class TargetMarkers {
     }
   }
 
+  /** The board is shown at `zoom` canvas pixels per unit: a price rasterised at less than that is blurry (#383). */
+  sharpen(zoom: number): void {
+    this.priceResolution = Math.max(textResolution(), zoom);
+    for (const { cost } of this.pool) cost.setResolution(this.priceResolution);
+  }
+
   clear(): void {
     this.show([]);
   }
@@ -99,7 +106,7 @@ export class TargetMarkers {
       cost: this.scene.add
         .text(0, 0, '', {
           fontFamily: UI_FONT,
-          resolution: textResolution(),
+          resolution: this.priceResolution,
           fontSize: '18px',
           color: PALETTE.navy,
           fontStyle: 'bold'

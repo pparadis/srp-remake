@@ -1554,6 +1554,7 @@ export class RaceScene extends Phaser.Scene {
     const { w, h } = this.trackSize();
     const k = this.bakeScaleOfTrack();
     this.trackBakedAt = k;
+    this.targetMarkers.sharpen(k);
     drawTrackGraphics({
       graphics: this.gTrack,
       track: this.track,
