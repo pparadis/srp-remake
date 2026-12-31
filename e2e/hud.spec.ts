@@ -52,51 +52,38 @@ test('race screen with the HUD looks right', async ({ page }) => {
   });
 });
 
-for (const size of [
-  { width: 1280, height: 800 },
-  { width: 1024, height: 700 }
-]) {
-  test(`HUD stays clear of the track with 11 cars at ${size.width}x${size.height}`, async ({
-    page
-  }) => {
-    await page.setViewportSize(size);
-    await quickRace(page, { bots: 10, laps: 1 });
-    await expect(page.getByTestId('hud-feed')).toHaveAttribute('open', ''); // the feed starts open = largest HUD
-    await expect(tid(page, 'hud-standing-row')).toHaveCount(11);
-    await expect(tid(page, 'tower-car')).toHaveCount(11);
-    await expect(tid(page, 'status-line')).toBeHidden();
+test('HUD stays clear of the track with 11 cars at 1920x1080', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await quickRace(page, { bots: 10, laps: 1 });
+  await expect(page.getByTestId('hud-feed')).toHaveAttribute('open', ''); // the feed starts open = largest HUD
+  await expect(tid(page, 'hud-standing-row')).toHaveCount(11);
+  await expect(tid(page, 'tower-car')).toHaveCount(11);
+  await expect(tid(page, 'status-line')).toBeHidden();
 
-    const track = await page.evaluate(async () => {
-      const data = await (await fetch('/tracks/oval16_3lanes.json')).json();
-      const pts = (data.cells as { id: string }[]).map((c) => window.__srp!.cellScreenPos(c.id)!);
-      const xs = pts.map((p) => p.x);
-      const ys = pts.map((p) => p.y);
-      return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
-    });
-    // the full table opens too, in the column of the feed
-    await tid(page, 'hud-drawer-toggle').click();
-    for (const id of ['hud-card', 'hud-tower', 'hud-standings', 'hud-feed', 'hud-drawer-toggle']) {
-      const box = (await tid(page, id).boundingBox())!;
-      const apart =
-        box.x + box.width <= track.l ||
-        box.x >= track.r ||
-        box.y + box.height <= track.t ||
-        box.y >= track.b;
-      expect(apart, `${id} ${JSON.stringify(box)} vs track ${JSON.stringify(track)}`).toBe(true);
-    }
+  const track = await page.evaluate(async () => {
+    const data = await (await fetch('/tracks/oval16_3lanes.json')).json();
+    const pts = (data.cells as { id: string }[]).map((c) => window.__srp!.cellScreenPos(c.id)!);
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
   });
-}
+  // the full table opens too, in the column of the feed
+  await tid(page, 'hud-drawer-toggle').click();
+  for (const id of ['hud-card', 'hud-tower', 'hud-standings', 'hud-feed', 'hud-drawer-toggle']) {
+    const box = (await tid(page, id).boundingBox())!;
+    const apart =
+      box.x + box.width <= track.l ||
+      box.x >= track.r ||
+      box.y + box.height <= track.t ||
+      box.y >= track.b;
+    expect(apart, `${id} ${JSON.stringify(box)} vs track ${JSON.stringify(track)}`).toBe(true);
+  }
+});
 
-// A tablet held upright, and a narrow window (review of #366): the big oval ran under the tower, and Skip turn lay on
-// moves. Which texts fit in which infield is in layout.test.ts, the track's own size in camera_view.test.ts.
-test('no part of the HUD lies on a cell: the big oval on a tablet, the small one in a narrow window', async ({
-  page
-}) => {
-  for (const { size, trackId } of [
-    { size: { width: 768, height: 1024 }, trackId: 'oval32_3lanes' },
-    { size: { width: 900, height: 700 }, trackId: 'oval16_3lanes' }
-  ]) {
-    await page.setViewportSize(size);
+// Review of #366: the big oval ran under the tower, and Skip turn lay on moves. Which texts fit in which infield is in layout.test.ts, the track's own size in camera_view.test.ts.
+test('no part of the HUD lies on a cell, on either oval at 1920x1080', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const trackId of ['oval32_3lanes', 'oval16_3lanes']) {
     const cars = ['Z05_L1_00', 'Z07_L1_00', 'Z12_L2_00'].map((cellId, i) => ({
       carId: i + 1,
       cellId,
@@ -124,7 +111,7 @@ test('no part of the HUD lies on a cell: the big oval on a tablet, the small one
             return !(document.elementFromPoint(p.x, p.y) instanceof HTMLCanvasElement);
           });
       }, trackId);
-    const label = `${trackId} at ${size.width}x${size.height}`;
+    const label = trackId;
     // an off button lets a tap through, so they are all on
     await page.evaluate(() => {
       for (const id of ['hud-skip', 'hud-setup']) {

@@ -1,0 +1,85 @@
+name: Browser tests
+
+# Does it look right? The whole e2e suite and the screen check, once a day on main, and by hand on a PR's branch when it
+# changes what the player sees, touches or does online (#381): gh workflow run browser.yml --ref <branch>
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Install Backend
+        run: npm --prefix backend ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-all-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium webkit
+      - name: E2E
+        run: npm run test:e2e
+      - name: Screen check
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          status=0
+          npm run --silent check:screens 2>&1 | tee screens.txt || status=$?
+          { printf '```\n'; cat screens.txt; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+      - name: Upload screen pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: tools/screens/out/
+
+  # A failed daily run is one issue, and stops nobody.
+  report:
+    needs: browser
+    if: ${{ always() && github.event_name == 'schedule' && needs.browser.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Daily browser tests fail on main
+        run: |
+          body="🤖 The daily browser tests failed on main: $RUN_URL (the report and the screen pictures are artifacts of the run)."
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi

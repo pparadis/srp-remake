@@ -151,24 +151,37 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 A command is **heavy** if it opens a browser, or keeps several cores busy for more than about 15 seconds.
 
-| Group           | Commands                                                                                                                                                                              | Rule                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Light**       | `lint`, `typecheck`, `format:check`, `validate:track`, the test files of what you changed (`npm test -- src/x.test.ts`), `backend:test`, `backend:build`                              | Run any time, no lock                                      |
-| **Heavy**       | all unit tests (`npm test`), `test:coverage`, `build`, one e2e spec, `check:screens` of one screen or size, `probe:cpu`, a race run (`measure`) of up to 1 minute                     | One at a time, with the lock, and only when needed (below) |
-| **GitHub only** | the full e2e suite and its shards, the screen check at every size (`FULL=1`), race runs over 1 minute, repeat runs to find a flaky test. No workflow for one yet: ask the coordinator | Never on this PC                                           |
+| Group           | Commands                                                                                                                                                                                                               | Rule                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Light**       | `lint`, `typecheck`, `format:check`, `validate:track`, the test files of what you changed (`npm test -- src/x.test.ts`), `backend:test`, `backend:build`                                                               | Run any time, no lock                                      |
+| **Heavy**       | all unit tests (`npm test`), `test:coverage`, `build`, one e2e spec, `check:screens`, `probe:cpu`, a race run (`measure`) of up to 1 minute                                                                            | One at a time, with the lock, and only when needed (below) |
+| **GitHub only** | the full e2e suite (`gh workflow run browser.yml --ref <branch>`), a full race run (`gh workflow run measure.yml -f after=<branch> -f full=true`), repeat runs to find a flaky test (no workflow: ask the coordinator) | Never on this PC                                           |
 
 - The lock: `flock /tmp/srp-remake-heavy.lock <command>`, with environment variables before `flock`. A chain under one
   lock (`sh -c '... && ...'`) may hold light commands if one of its parts is heavy.
 - While working: only light commands.
 - Before a push: light commands, plus the one e2e spec or screen the change touches. Then push the draft PR: GitHub runs
-  all tests, coverage and builds.
+  all tests, coverage, builds and the smoke set.
 - A heavy command in full locally: only to track down something GitHub reported, or when GitHub is down.
 - Reviewers read GitHub's result for that commit and do not run the suite again. Breaking a check on purpose needs only
   that test file.
 - At most two agents with heavy work at a time.
-- `.claude/hooks/e2e_guard.py` refuses a heavy command without the lock, a light one with it, the full e2e suite, the
-  shards, repeat loops and `FULL=1`. It only sees what an agent types: git hooks (husky, lint-staged) and CI do not go
+- `.claude/hooks/e2e_guard.py` refuses a heavy command without the lock, a light one with it, the full e2e suite,
+  shards, repeat loops and `measure --full`. It only sees what an agent types: git hooks (husky, lint-staged) and CI do not go
   through it.
+
+#### Browser tests
+
+Two screens are checked, the ones the owner plays on: a PC at 1920x1080 and an iPhone 17 held sideways (874x288, notch
+and home bar). Other phones and tablets keep working as they do, but nobody checks them.
+
+- **Every push:** `check` in `ci.yml` runs the five journeys tagged `@smoke`: does the game work?
+- **When a change needs it:** a PR that changes what the player sees, touches or does online. The reviewer starts
+  `gh workflow run browser.yml --ref <branch>` (every e2e spec and the screen check) once, before `gh pr ready`, and
+  says so in the PR. Look at the screen pictures: they are compared with nothing.
+- **Once a day:** `browser.yml` runs on `main`; a failure opens or updates one issue, and stops nobody.
+- No new test tool, check or screen size unless the owner asks for it, or the same kind of bug reached the owner twice.
+  The owner is asked about the game, not about tests.
 
 #### Tests
 
@@ -193,12 +206,10 @@ A command is **heavy** if it opens a browser, or keeps several cores busy for mo
   first turn.
 - One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 flock /tmp/srp-remake-heavy.lock npx playwright test e2e/track.spec.ts --workers=2`
 - The 2 screenshot tests (`track` `race-start.png`, `hud` `race-hud.png`) run only when `CI` is set: their baselines
-  match the Chromium build CI installs for the locked Playwright, so they are the final pixel check on the PR.
-- CI runs the full suite and the 2 shards (about 2.5 min). Watch it with `gh run watch` (or `gh run watch <id>`).
+  match the Chromium build CI installs for the locked Playwright: they run in `browser.yml`, and in the smoke set never.
+- Watch a run with `gh run watch` (or `gh run watch <id>`).
 - The e2e (`--mode test`) build caps the game at 10 fps (`src/game/index.ts`); `npm run probe:cpu` measures the browser CPU
   seconds of a variant (see `tools/cpuProbe.mjs`).
-- For a change a player sees, also run `npm run check:screens` (under the heavy lock; the race-hud guide says how) and
-  look at the pictures.
 
 ## Common Tasks
 
@@ -207,7 +218,7 @@ A command is **heavy** if it opens a browser, or keeps several cores busy for mo
 3. Run tests: `npm test` (frontend), `npm run backend:test` (backend)
 4. Multiplayer: run the backend next to the dev server (`npm --prefix backend run dev`); check it with
    `npm run backend:build` (typecheck + bundle).
-5. E2E (Playwright, starts backend itself and builds `vite build --mode test` into `dist-e2e/`, served by `vite preview`; always a fresh build, never a reused server, so it cannot be stale): `npm run test:e2e <spec>` (the full suite is GitHub's, see "Heavy jobs"). Ports: `E2E_PORT` (5173), `E2E_BACKEND_PORT` (3001). `E2E_DEV=1` uses the Vite dev server instead (reused if already running locally). CI shards it: `npm run test:e2e -- --shard=1/2`.
+5. E2E (Playwright, starts backend itself and builds `vite build --mode test` into `dist-e2e/`, served by `vite preview`; always a fresh build, never a reused server, so it cannot be stale): `npm run test:e2e <spec>` (the full suite is GitHub's, see "Browser tests"). Ports: `E2E_PORT` (5173), `E2E_BACKEND_PORT` (3001). `E2E_DEV=1` uses the Vite dev server instead (reused if already running locally).
 
 ## Troubleshooting
 

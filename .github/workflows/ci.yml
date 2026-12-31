@@ -62,26 +62,6 @@ jobs:
       # passes backend:build above and fails there.
       - name: Backend Docker image
         run: docker build -f backend/Dockerfile .
-
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ['1/2', '2/2']
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: 'npm'
-      - name: Install
-        run: npm ci
-      - name: Install Backend
-        run: npm --prefix backend ci
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
@@ -93,11 +73,12 @@ jobs:
       # Skips the download when the cached browser is there; the system deps (apt) are never cached.
       - name: Install Playwright
         run: npx playwright install --with-deps chromium
-      - name: E2E
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}
+      # Does the game work? Five journeys tagged @smoke; the rest of the browser tests are browser.yml's (#381).
+      - name: Browser Smoke Test
+        run: npm run test:e2e -- --grep @smoke
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ strategy.job-index }}
+          name: playwright-report
           path: playwright-report/

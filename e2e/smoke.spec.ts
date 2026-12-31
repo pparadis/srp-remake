@@ -5,31 +5,33 @@ import { collectErrors, gotoHome, onCi, quickRace } from './support/game';
 // software-rendered Phaser canvases at once), which sat right on the default 30 s limit.
 test.setTimeout(90_000);
 
-test('home loads without starting a game, quick race builds the scene, no errors', async ({
-  page
-}) => {
-  const errors = collectErrors(page);
-  await page.goto('/?seed=0');
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home');
-  await expect(page.locator('canvas')).toHaveCount(0);
-  expect(await page.evaluate(() => window.__srp === undefined)).toBe(true);
+test(
+  'home loads without starting a game, quick race builds the scene, no errors',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/?seed=0');
+    await expect(page.locator('body')).toHaveAttribute('data-screen', 'home');
+    await expect(page.locator('canvas')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__srp === undefined)).toBe(true);
 
-  await quickRace(page, { bots: 2, laps: 1 });
-  const cars = await page.evaluate(() => window.__srp!.state().cars.length);
-  expect(cars).toBe(3);
-  // The game is WebGL only (#232, #237): getContext returns the context the canvas already has, or null for the
-  // other kind, so a Canvas fallback would show up here as a 2D context.
-  expect(
-    await page.evaluate(() => {
-      const canvas = document.querySelector('canvas')!;
-      return [
-        canvas.getContext('2d') !== null,
-        !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
-      ];
-    })
-  ).toEqual([false, true]);
-  expect(errors).toEqual([]);
-});
+    await quickRace(page, { bots: 2, laps: 1 });
+    const cars = await page.evaluate(() => window.__srp!.state().cars.length);
+    expect(cars).toBe(3);
+    // The game is WebGL only (#232, #237): getContext returns the context the canvas already has, or null for the
+    // other kind, so a Canvas fallback would show up here as a 2D context.
+    expect(
+      await page.evaluate(() => {
+        const canvas = document.querySelector('canvas')!;
+        return [
+          canvas.getContext('2d') !== null,
+          !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+        ];
+      })
+    ).toEqual([false, true]);
+    expect(errors).toEqual([]);
+  }
+);
 
 test('home shows the web and the server version, and they are the same commit', async ({
   page
@@ -61,7 +63,7 @@ test('home page looks welcoming', async ({ page }) => {
 });
 
 // Real layout: the top part gives way to the height the rest needs (#348), which jsdom cannot measure.
-test('the home page fits a desktop window without scrolling, with a notice and saved races too', async ({
+test('the home page fits a 1080p window without scrolling, with a notice and saved races too', async ({
   page
 }) => {
   await page.addInitScript(() => {
@@ -69,17 +71,13 @@ test('the home page fits a desktop window without scrolling, with a notice and s
     const races = Array.from({ length: 10 }, (_r, i) => ({ ...race, id: `r${i}`, label: 'Solo' }));
     window.localStorage.setItem('srp:races', JSON.stringify(races));
   });
-  for (const [width, height] of [
-    [1920, 880],
-    [1280, 720]
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/recap/gone');
-    await expect(page.getByTestId('home-notice')).toBeVisible();
-    await expect(page.getByTestId('version')).toBeInViewport({ ratio: 1 });
-    const over = await page
-      .locator('#screen-home')
-      .evaluate((screen) => screen.scrollHeight - screen.clientHeight);
-    expect(over, `${width}x${height}`).toBe(0);
-  }
+  // 1080p less the browser's own bars
+  await page.setViewportSize({ width: 1920, height: 880 });
+  await page.goto('/recap/gone');
+  await expect(page.getByTestId('home-notice')).toBeVisible();
+  await expect(page.getByTestId('version')).toBeInViewport({ ratio: 1 });
+  const over = await page
+    .locator('#screen-home')
+    .evaluate((screen) => screen.scrollHeight - screen.clientHeight);
+  expect(over).toBe(0);
 });

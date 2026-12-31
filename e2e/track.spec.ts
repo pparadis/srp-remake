@@ -3,19 +3,23 @@ import { onCi, playMyTurn, quickRace } from './support/game';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test('dragging the active car to a target moves it and advances the turn', async ({ page }) => {
-  await quickRace(page, { bots: 2, laps: 1 });
-  const before = await page.evaluate(() => {
-    const s = window.__srp!.state();
-    return { carId: s.activeCarId, cells: s.cars.map((c) => c.cellId) };
-  });
-  await playMyTurn(page);
-  const after = await page.evaluate(() => window.__srp!.state());
-  const idx = after.cars.findIndex((c) => c.carId === before.carId);
-  expect(after.cars[idx]!.cellId).not.toBe(before.cells[idx]);
-  // the turn passed on: the bots moved before control came back
-  expect(after.cars.some((c, i) => i !== idx && c.cellId !== before.cells[i])).toBe(true);
-});
+test(
+  'dragging the active car to a target moves it and advances the turn',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await quickRace(page, { bots: 2, laps: 1 });
+    const before = await page.evaluate(() => {
+      const s = window.__srp!.state();
+      return { carId: s.activeCarId, cells: s.cars.map((c) => c.cellId) };
+    });
+    await playMyTurn(page);
+    const after = await page.evaluate(() => window.__srp!.state());
+    const idx = after.cars.findIndex((c) => c.carId === before.carId);
+    expect(after.cars[idx]!.cellId).not.toBe(before.cells[idx]);
+    // the turn passed on: the bots moved before control came back
+    expect(after.cars.some((c, i) => i !== idx && c.cellId !== before.cells[i])).toBe(true);
+  }
+);
 
 test('a race on the big oval loads that board, and a dragged car moves on it (#175)', async ({
   page
