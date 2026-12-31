@@ -78,9 +78,8 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
    exception lifts the checks: never `--admin`, never merge red.
 4. Work only in your own worktree, never in the owner's checkout. Do not touch another agent's worktree, branch, PR
    or process. Remove the throwaway files and worktrees you made.
-5. The machine has 4 cores and is shared. Run each heavy command (full tests, coverage, build, e2e, benchmarks) as
-   `flock /tmp/srp-remake-heavy.lock <command>`, with environment variables before `flock`. Keep a measuring run to
-   about a minute.
+5. The machine has 4 cores and is shared. Which commands are heavy, when to run one and how (the lock): "Heavy jobs"
+   under "Verification" below.
 6. Whoever plans the work does not run two tasks that edit the same files at the same time.
    A big change to what the player sees is split before anyone starts (more PRs are fine): each PR changes one thing the
    owner can see and try on its preview and can go live by itself, one after the other where they share files. An author
@@ -146,9 +145,32 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 
 - Why: each e2e page is headless Chromium (software WebGL is heavy: a full-suite run means many pages and used to push the
   machine to load 35-70), and timing-sensitive tests flake under load. A flake under load is never a reason to loosen a test.
-- Locally run: `npm test`, `npm run test:coverage`, `npm run lint`, `npm run build`, `npm run typecheck`,
-  `npm run backend:test`, `npm run backend:build`, plus ONLY the e2e specs the change touches, one chain at a time. Never the full e2e suite,
-  the CI shards or repeat loops (`.claude/hooks/e2e_guard.py` refuses them).
+
+#### Heavy jobs
+
+A command is **heavy** if it opens a browser, or keeps several cores busy for more than about 15 seconds.
+
+| Group           | Commands                                                                                                                                                                              | Rule                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Light**       | `lint`, `typecheck`, `format:check`, `validate:track`, the test files of what you changed (`npm test -- src/x.test.ts`), `backend:test`, `backend:build`                              | Run any time, no lock                                      |
+| **Heavy**       | all unit tests (`npm test`), `test:coverage`, `build`, one e2e spec, `check:screens` of one screen or size, `probe:cpu`, a race run (`measure`) of up to 1 minute                     | One at a time, with the lock, and only when needed (below) |
+| **GitHub only** | the full e2e suite and its shards, the screen check at every size (`FULL=1`), race runs over 1 minute, repeat runs to find a flaky test. No workflow for one yet: ask the coordinator | Never on this PC                                           |
+
+- The lock: `flock /tmp/srp-remake-heavy.lock <command>`, with environment variables before `flock`. A chain under one
+  lock (`sh -c '... && ...'`) may hold light commands if one of its parts is heavy.
+- While working: only light commands.
+- Before a push: light commands, plus the one e2e spec or screen the change touches. Then push the draft PR: GitHub runs
+  all tests, coverage and builds.
+- A heavy command in full locally: only to track down something GitHub reported, or when GitHub is down.
+- Reviewers read GitHub's result for that commit and do not run the suite again. Breaking a check on purpose needs only
+  that test file.
+- At most two agents with heavy work at a time.
+- `.claude/hooks/e2e_guard.py` refuses a heavy command without the lock, a light one with it, the full e2e suite, the
+  shards, repeat loops and `FULL=1`. It only sees what an agent types: git hooks (husky, lint-staged) and CI do not go
+  through it.
+
+#### Tests
+
 - Test layers, lowest first; put a check in the lowest one that can see the behavior:
   1. engine and systems (`src/game/race/race_engine.test.ts`, `src/game/systems/*.test.ts`): rules;
   2. race session (`src/game/race/race_session.test.ts`, `src/ui/hud_session.test.ts`): the turn loop, HUD data, feel
@@ -168,7 +190,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 - Specs that assume car 1 on pole use seed 0 (`?seed=0` solo, `BOT_SEED=0` backend: set in `playwright.config.ts` and
   the `backend:test` script). `dismissGridSetup` in `e2e/support/game.ts` closes the grid setup panel that opens on the
   first turn.
-- One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 npx playwright test e2e/track.spec.ts --workers=2`
+- One spec: `GITHUB_ACTIONS=true GITHUB_REPOSITORY=pparadis/srp-remake E2E_PORT=5399 E2E_BACKEND_PORT=3311 flock /tmp/srp-remake-heavy.lock npx playwright test e2e/track.spec.ts --workers=2`
 - The 2 screenshot tests (`track` `race-start.png`, `hud` `race-hud.png`) run only when `CI` is set: their baselines
   match the Chromium build CI installs for the locked Playwright, so they are the final pixel check on the PR.
 - CI runs the full suite and the 2 shards (about 2.5 min). Watch it with `gh run watch` (or `gh run watch <id>`).
@@ -184,12 +206,11 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
 3. Run tests: `npm test` (frontend), `npm run backend:test` (backend)
 4. Multiplayer: run the backend next to the dev server (`npm --prefix backend run dev`); check it with
    `npm run backend:build` (typecheck + bundle).
-5. E2E (Playwright, starts backend itself and builds `vite build --mode test` into `dist-e2e/`, served by `vite preview`; always a fresh build, never a reused server, so it cannot be stale): `npm run test:e2e`. Ports: `E2E_PORT` (5173), `E2E_BACKEND_PORT` (3001). `E2E_DEV=1` uses the Vite dev server instead (reused if already running locally). CI shards it: `npm run test:e2e -- --shard=1/2`.
+5. E2E (Playwright, starts backend itself and builds `vite build --mode test` into `dist-e2e/`, served by `vite preview`; always a fresh build, never a reused server, so it cannot be stale): `npm run test:e2e <spec>` (the full suite is GitHub's, see "Heavy jobs"). Ports: `E2E_PORT` (5173), `E2E_BACKEND_PORT` (3001). `E2E_DEV=1` uses the Vite dev server instead (reused if already running locally). CI shards it: `npm run test:e2e -- --shard=1/2`.
 
 ## Troubleshooting
 
-- If a test failure is reported, run `npm test` first to confirm the failure before using `npm run test:coverage`.
-- From time to time, run `npm run build` to ensure the full build stays green.
+- If a test failure is reported, confirm it first with that test file, before `npm test` or `npm run test:coverage`.
 - `npm run deps:check` (#315, by hand, not in CI) says what is behind or vulnerable (npm in root and
   backend, and the Node LTS major) and shows the Postgres major; Dependabot does not follow Node or the Docker images. A
   red dependency PR is handled the week it arrives, or gets an issue naming its blocker.
