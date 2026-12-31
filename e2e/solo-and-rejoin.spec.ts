@@ -27,33 +27,37 @@ async function twoPlayers(browser: Browser) {
   };
 }
 
-test('solo: a full 1-lap game against 2 Hard bots, then race again', async ({ page }) => {
-  const errors = guard(page);
-  await quickRace(page, { bots: 2, laps: 1, botLevel: 'hard' });
-  // the solo setting reached the scene: both bots are Hard, the player is not a bot
-  expect(
-    await page.evaluate(() => window.__srp!.state().cars.map((c) => c.botLevel ?? null))
-  ).toEqual([null, 'hard', 'hard']);
-  await playUntilFinished(page);
+test(
+  'solo: a full 1-lap game against 2 Hard bots, then race again',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const errors = guard(page);
+    await quickRace(page, { bots: 2, laps: 1, botLevel: 'hard' });
+    // the solo setting reached the scene: both bots are Hard, the player is not a bot
+    expect(
+      await page.evaluate(() => window.__srp!.state().cars.map((c) => c.botLevel ?? null))
+    ).toEqual([null, 'hard', 'hard']);
+    await playUntilFinished(page);
 
-  await expect(page.getByTestId('results')).toBeVisible();
-  const winner = await page.evaluate(() => window.__srp!.status().winnerCarId);
-  expect(winner).not.toBeNull();
-  await expect(page.getByTestId('results-winner')).toContainText(`Car ${winner}`);
+    await expect(page.getByTestId('results')).toBeVisible();
+    const winner = await page.evaluate(() => window.__srp!.status().winnerCarId);
+    expect(winner).not.toBeNull();
+    await expect(page.getByTestId('results-winner')).toContainText(`Car ${winner}`);
 
-  await page.getByTestId('results-back-lobby').click();
-  await expect(page).toHaveURL(/\/solo$/);
-  await expect(page.getByTestId('results')).toBeHidden();
-  await expect(page.getByTestId('lobby-bot-level')).toHaveValue('hard'); // the choice is kept
+    await page.getByTestId('results-back-lobby').click();
+    await expect(page).toHaveURL(/\/solo$/);
+    await expect(page.getByTestId('results')).toBeHidden();
+    await expect(page.getByTestId('lobby-bot-level')).toHaveValue('hard'); // the choice is kept
 
-  // start again: a fresh race, nobody has completed a lap
-  await page.getByTestId('lobby-start').click();
-  await waitForRace(page);
-  const laps = await page.evaluate(() => window.__srp!.state().cars.map((c) => c.lapCount));
-  expect(laps).toEqual([0, 0, 0]);
-  await playMyTurn(page);
-  expect(errors).toEqual([]);
-});
+    // start again: a fresh race, nobody has completed a lap
+    await page.getByTestId('lobby-start').click();
+    await waitForRace(page);
+    const laps = await page.evaluate(() => window.__srp!.state().cars.map((c) => c.lapCount));
+    expect(laps).toEqual([0, 0, 0]);
+    await playMyTurn(page);
+    expect(errors).toEqual([]);
+  }
+);
 
 // The recap of a race just played (#169): the summary, a car's moves, the turn by turn, and the home list (the recap is a
 // page of its own, saved in the browser). Needs a real race, real navigation and a reload.
@@ -228,30 +232,32 @@ test('solo: the recap replays the race on the board, forward and back', async ({
   expect(errors).toEqual([]);
 });
 
-test('resilience: the guest reloads mid-race and rejoins with the same state', async ({
-  browser
-}) => {
-  const { host, guest, close } = await twoPlayers(browser);
-  const hostErrors = guard(host);
-  const guestErrors = guard(guest);
+test(
+  'resilience: the guest reloads mid-race and rejoins with the same state',
+  { tag: '@smoke' },
+  async ({ browser }) => {
+    const { host, guest, close } = await twoPlayers(browser);
+    const hostErrors = guard(host);
+    const guestErrors = guard(guest);
 
-  const invite = await createLobby(host, { name: 'Host', bots: 0, laps: 1 });
-  await joinByInvite(guest, invite, 'Guest');
-  await startRace(host);
-  await waitForRace(guest);
-  await playOnlineRace([host, guest], { stopAfter: 4 });
+    const invite = await createLobby(host, { name: 'Host', bots: 0, laps: 1 });
+    await joinByInvite(guest, invite, 'Guest');
+    await startRace(host);
+    await waitForRace(guest);
+    await playOnlineRace([host, guest], { stopAfter: 4 });
 
-  await guest.reload();
-  await waitForRace(guest);
-  await expect(guest).toHaveURL(/\/lobby\/[^/]+\/race$/);
-  await expect(guest.locator('body')).toHaveAttribute('data-screen', 'race');
-  await expectSameCars([host, guest]);
+    await guest.reload();
+    await waitForRace(guest);
+    await expect(guest).toHaveURL(/\/lobby\/[^/]+\/race$/);
+    await expect(guest.locator('body')).toHaveAttribute('data-screen', 'race');
+    await expectSameCars([host, guest]);
 
-  // the rejoined guest can still play the race to the end
-  await playOnlineRace([host, guest]);
-  await expect(guest.getByTestId('results-winner')).toHaveText(
-    (await host.getByTestId('results-winner').textContent())!
-  );
-  expect([...hostErrors, ...guestErrors]).toEqual([]);
-  await close();
-});
+    // the rejoined guest can still play the race to the end
+    await playOnlineRace([host, guest]);
+    await expect(guest.getByTestId('results-winner')).toHaveText(
+      (await host.getByTestId('results-winner').textContent())!
+    );
+    expect([...hostErrors, ...guestErrors]).toEqual([]);
+    await close();
+  }
+);

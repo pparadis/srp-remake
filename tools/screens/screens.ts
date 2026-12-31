@@ -31,36 +31,16 @@ function size(width: number, height: number, touch: boolean, sides = 0, bottom =
   return { width, height, touch, safe: { top: 0, right: sides, bottom, left: sides } };
 }
 
+/** The two screens the owner plays on (#381): a 1080p PC and an iPhone 17 held sideways, Safari's bars taken off. */
 const SIZES: Record<string, Size> = {
-  '320x568': size(320, 568, true),
-  '360x640': size(360, 640, true),
-  '390x664': size(390, 664, true),
-  '667x331': size(667, 331, true),
-  '844x340': size(844, 340, true, 47, 21),
   '874x288': size(874, 288, true, 62, 21),
-  '932x380': size(932, 380, true, 59, 21),
-  '768x1024': size(768, 1024, true),
-  '820x1180': size(820, 1180, true),
-  '1024x700': size(1024, 700, false),
-  '1280x720': size(1280, 720, false),
   '1920x1080': size(1920, 1080, false)
 };
-
-const UPRIGHT = ['320x568', '360x640', '390x664'];
-/** The race screen is landscape-only on a phone. */
-const RACE = Object.keys(SIZES).filter((s) => !UPRIGHT.includes(s));
-const PAGE = Object.keys(SIZES);
 
 const SMALL = 'oval16_3lanes';
 const BIG = 'oval32_3lanes';
 
-interface Screen {
-  /** Every size the screen exists at (a full run), and those of a default run in each browser. */
-  all: string[];
-  chromium: string[];
-  webkit?: string[];
-  open: (shot: Shot) => Promise<void>;
-}
+type Screen = (shot: Shot) => Promise<void>;
 
 /** One screen at one size: where it saves its pictures and collects its problems. */
 class Shot {
@@ -365,154 +345,80 @@ async function online(shot: Shot) {
 }
 
 const SCREENS: Record<string, Screen> = {
-  home: {
-    all: PAGE,
-    chromium: ['320x568', '667x331', '768x1024', '1280x720'],
-    webkit: ['390x664'],
-    open: async (shot) => {
-      await gotoHome(shot.page);
-      await shot.check('home');
-    }
+  home: async (shot) => {
+    await gotoHome(shot.page);
+    await shot.check('home');
   },
-  setup: {
-    all: PAGE,
-    chromium: ['320x568', '667x331', '768x1024', '1280x720'],
-    webkit: ['390x664'],
-    open: async (shot) => {
-      await gotoHome(shot.page);
-      await tid(shot.page, 'home-quick').click();
-      await expect(tid(shot.page, 'lobby-start')).toBeVisible();
-      await shot.check('race setup');
-    }
+  setup: async (shot) => {
+    await gotoHome(shot.page);
+    await tid(shot.page, 'home-quick').click();
+    await expect(tid(shot.page, 'lobby-start')).toBeVisible();
+    await shot.check('race setup');
   },
-  lobby: {
-    all: PAGE,
-    chromium: ['320x568', '667x331', '768x1024', '1280x720'],
-    webkit: ['390x664'],
-    open: async (shot) => {
-      await createLobby(shot.page, { bots: 3 });
-      await shot.check('lobby');
-    }
+  lobby: async (shot) => {
+    await createLobby(shot.page, { bots: 3 });
+    await shot.check('lobby');
   },
-  race: {
-    all: RACE,
-    chromium: ['667x331', '874x288', '932x380', '768x1024', '1024x700', '1280x720'],
-    webkit: ['844x340', '768x1024'],
-    open: (shot) => board(shot, SMALL)
+  race: (shot) => board(shot, SMALL),
+  'race-big': (shot) => board(shot, BIG),
+  card: (shot) => cards(shot, SMALL),
+  'card-big': (shot) => cards(shot, BIG),
+  boxed: (shot) => boxed(shot, SMALL),
+  'boxed-big': (shot) => boxed(shot, BIG),
+  chips: async (shot) => {
+    // in the tow, worn and nearly dry: every chip at once
+    await position(shot, SMALL, {
+      1: { cellId: 'Z05_L1_00', draftTurns: 2, tire: 12, fuel: 8 },
+      2: { cellId: 'Z07_L1_00' }
+    });
+    await expect(shot.page.locator('.hud-draft')).toBeVisible();
+    await shot.check('every chip', { board: true });
   },
-  'race-big': {
-    all: RACE,
-    chromium: ['667x331', '874x288', '932x380', '768x1024', '1024x700', '1280x720'],
-    webkit: ['844x340', '768x1024'],
-    open: (shot) => board(shot, BIG)
+  grid: async (shot) => {
+    await quickRace(shot.page, { bots: 2, laps: 3, keepGridSetup: true });
+    await expect(tid(shot.page, 'setup-panel')).toBeVisible();
+    await shot.check('grid setup', { root: '[data-testid=setup-panel]' });
   },
-  card: {
-    all: RACE,
-    chromium: ['667x331', '874x288'],
-    webkit: ['844x340'],
-    open: (shot) => cards(shot, SMALL)
+  pit: async (shot) => {
+    const { page } = shot;
+    await position(shot, SMALL, { 1: { cellId: 'PIT_01', tire: 30, fuel: 30 } });
+    const box = await page.evaluate(() => {
+      const stop = window.__srp!.state().movement.validTargets.find((t) => t.isPitTrigger)!;
+      return window.__srp!.cellScreenPos(stop.cellId)!;
+    });
+    await tap(shot, box);
+    await tid(page, 'hud-select-confirm').click();
+    await expect(tid(page, 'setup-panel')).toBeVisible();
+    await shot.check('pit stop', { root: '[data-testid=setup-panel]' });
   },
-  'card-big': {
-    all: RACE,
-    chromium: ['874x288'],
-    open: (shot) => cards(shot, BIG)
+  menu: async (shot) => {
+    await quickRace(shot.page, { bots: 2, laps: 3 });
+    await tid(shot.page, 'hud-menu-toggle').click();
+    // the root of `check` is on the page whether it opened or not
+    await expect(tid(shot.page, 'hud-mute')).toBeVisible();
+    await shot.check('menu', { root: '[data-testid=hud-menu]' });
   },
-  boxed: {
-    all: RACE,
-    chromium: ['667x331', '768x1024', '1024x700'],
-    open: (shot) => boxed(shot, SMALL)
+  standings: async (shot) => {
+    await quickRace(shot.page, { bots: 10, laps: 3 });
+    await tid(shot.page, 'hud-drawer-toggle').click();
+    await expect(tid(shot.page, 'hud-standings')).toBeVisible();
+    await shot.check('standings', { root: '.hud-right' });
   },
-  'boxed-big': {
-    all: RACE,
-    chromium: ['667x331', '768x1024', '1024x700'],
-    open: (shot) => boxed(shot, BIG)
+  results: async (shot) => {
+    await finishRace(shot);
+    await shot.check('results', { root: '#results' });
   },
-  chips: {
-    all: RACE,
-    chromium: ['667x331', '1024x700'],
-    open: async (shot) => {
-      // in the tow, worn and nearly dry: every chip at once
-      await position(shot, SMALL, {
-        1: { cellId: 'Z05_L1_00', draftTurns: 2, tire: 12, fuel: 8 },
-        2: { cellId: 'Z07_L1_00' }
-      });
-      await expect(shot.page.locator('.hud-draft')).toBeVisible();
-      await shot.check('every chip', { board: true });
-    }
+  recap: async (shot) => {
+    await finishRace(shot);
+    await tid(shot.page, 'results-recap').evaluate((el: HTMLElement) => el.click());
+    await expect(tid(shot.page, 'recap-page').locator('h1')).toBeVisible();
+    await shot.check('recap', { root: '#screen-recap' });
   },
-  grid: {
-    all: RACE,
-    chromium: ['667x331', '768x1024'],
-    open: async (shot) => {
-      await quickRace(shot.page, { bots: 2, laps: 3, keepGridSetup: true });
-      await expect(tid(shot.page, 'setup-panel')).toBeVisible();
-      await shot.check('grid setup', { root: '[data-testid=setup-panel]' });
-    }
-  },
-  pit: {
-    all: RACE,
-    chromium: ['667x331', '768x1024'],
-    open: async (shot) => {
-      const { page } = shot;
-      await position(shot, SMALL, { 1: { cellId: 'PIT_01', tire: 30, fuel: 30 } });
-      const box = await page.evaluate(() => {
-        const stop = window.__srp!.state().movement.validTargets.find((t) => t.isPitTrigger)!;
-        return window.__srp!.cellScreenPos(stop.cellId)!;
-      });
-      await tap(shot, box);
-      await tid(page, 'hud-select-confirm').click();
-      await expect(tid(page, 'setup-panel')).toBeVisible();
-      await shot.check('pit stop', { root: '[data-testid=setup-panel]' });
-    }
-  },
-  menu: {
-    all: RACE,
-    chromium: ['667x331', '768x1024', '1280x720'],
-    open: async (shot) => {
-      await quickRace(shot.page, { bots: 2, laps: 3 });
-      await tid(shot.page, 'hud-menu-toggle').click();
-      // the root of `check` is on the page whether it opened or not
-      await expect(tid(shot.page, 'hud-mute')).toBeVisible();
-      await shot.check('menu', { root: '[data-testid=hud-menu]' });
-    }
-  },
-  standings: {
-    all: RACE,
-    chromium: ['667x331', '768x1024', '1280x720'],
-    open: async (shot) => {
-      await quickRace(shot.page, { bots: 10, laps: 3 });
-      await tid(shot.page, 'hud-drawer-toggle').click();
-      await expect(tid(shot.page, 'hud-standings')).toBeVisible();
-      await shot.check('standings', { root: '.hud-right' });
-    }
-  },
-  results: {
-    all: RACE,
-    chromium: ['667x331', '1280x720'],
-    open: async (shot) => {
-      await finishRace(shot);
-      await shot.check('results', { root: '#results' });
-    }
-  },
-  recap: {
-    all: PAGE,
-    chromium: ['390x664', '768x1024'],
-    open: async (shot) => {
-      await finishRace(shot);
-      await tid(shot.page, 'results-recap').evaluate((el: HTMLElement) => el.click());
-      await expect(tid(shot.page, 'recap-page').locator('h1')).toBeVisible();
-      await shot.check('recap', { root: '#screen-recap' });
-    }
-  },
-  online: {
-    all: RACE,
-    chromium: ['768x1024', '1024x700'],
-    open: online
-  }
+  online: online
 };
 
-// SCREEN and SIZE pick from everything (SIZE=844x340 npm run check:screens); else a default run, or FULL=1.
-const { SCREEN, SIZE, FULL } = process.env;
+// Every screen at both sizes, or SCREEN and SIZE pick (SIZE=874x288 npm run check:screens).
+const { SCREEN, SIZE } = process.env;
 
 for (const [sizeName, s] of Object.entries(SIZES)) {
   test.describe(sizeName, () => {
@@ -523,19 +429,16 @@ for (const [sizeName, s] of Object.entries(SIZES)) {
       deviceScaleFactor: s.touch ? 2 : 1
     });
     for (const [screenName, screen] of Object.entries(SCREENS)) {
-      if (!screen.all.includes(sizeName)) continue;
       if ((SCREEN && screenName !== SCREEN) || (SIZE && sizeName !== SIZE)) continue;
       test(`${screenName} ${sizeName}`, async ({ page, browserName }, info) => {
-        const picked =
-          FULL || SCREEN || SIZE || screen[browserName as 'chromium']?.includes(sizeName);
-        test.skip(!picked, 'not in a default run');
+        test.skip(browserName === 'webkit' && !s.touch, 'WebKit is for the iPhone');
         if (browserName === 'chromium') {
           const cdp = await page.context().newCDPSession(page);
           await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: s.safe });
         }
         const shot = new Shot(page, s, info, `${screenName} ${sizeName}`);
         try {
-          await screen.open(shot);
+          await screen(shot);
           info.annotations.push({ type: 'done' });
         } finally {
           for (const p of shot.problems) {

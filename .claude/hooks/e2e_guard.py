@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PreToolUse hook for the heavy-job rules (AGENTS.md, Verification): a heavy command takes the lock, a light one does
-not, and the full e2e suite, the CI shards, repeat loops and the screen check at every size are not run here.
+not, and the full e2e suite, shards, repeat loops and the full race run are not run here.
 
 It only sees what an agent types into the shell: the husky/lint-staged git hooks and CI do not go through it.
 """
@@ -21,7 +21,7 @@ ENV_ASSIGNMENT = re.compile(r'^\w+=')
 FLOCK_VALUE_OPTION = re.compile(r'^(-[a-z]*[wE]|--(timeout|wait|conflict-exit-code))$')  # the value is the next word
 HEREDOC = re.compile(r'(?<!<)<<(?!<)-?[ \t]*\\?([\'"]?)(\w+)\1')
 LIGHT_SCRIPTS = {'lint', 'typecheck', 'format:check', 'validate:track', 'backend:test', 'backend:build'}
-HEAVY_SCRIPTS = {'test:coverage', 'build', 'measure', 'probe:cpu'}
+HEAVY_SCRIPTS = {'test:coverage', 'build', 'check:screens', 'probe:cpu'}
 
 
 class Refused(Exception):
@@ -58,22 +58,22 @@ def segments(command):
     yield words
 
 
-def playwright(args, env):
+def playwright(args):
     if any('tools/screens' in a for a in args):
-        return screen_check(env)
+        return 'heavy'
     if any(a.startswith(('--shard', '--repeat-each')) for a in args):
-        raise Refused('The CI shards and repeat loops are not run on this PC: push, and GitHub runs the shards. '
-                      'For a repeat run, ask the coordinator.')
+        raise Refused('Shards and repeat loops are not run on this PC: for the whole suite, push and run '
+                      'gh workflow run browser.yml --ref <branch>. For a repeat run, ask the coordinator.')
     if not any('.spec' in a for a in args):
-        raise Refused('The full e2e suite is not run on this PC. Name the spec the change touches: '
-                      f'flock {LOCK} npx playwright test e2e/<name>.spec.ts')
+        raise Refused('The full e2e suite is not run on this PC: push and run gh workflow run browser.yml --ref <branch>. '
+                      f'Here, name the spec the change touches: flock {LOCK} npx playwright test e2e/<name>.spec.ts')
     return 'heavy'
 
 
-def screen_check(env):
-    if env.get('FULL'):
-        raise Refused('The screen check at every size (FULL=1) is not run on this PC: ask the coordinator. '
-                      f'Here, check one screen or size: SCREEN=<name> flock {LOCK} npm run check:screens')
+def measure(args):
+    if '--full' in args:
+        raise Refused('The full race run (measure --full) is not run on this PC. Push and start it on GitHub: '
+                      'gh workflow run measure.yml -f after=<branch> -f full=true')
     return 'heavy'
 
 
@@ -106,9 +106,9 @@ def npm(args, env, backend):
     if script == 'test':
         return vitest(args)
     if script == 'test:e2e':
-        return playwright(args, env)
-    if script == 'check:screens':
-        return screen_check(env)
+        return playwright(args)
+    if script == 'measure':
+        return measure(args)
     return 'heavy' if script in HEAVY_SCRIPTS else None
 
 
@@ -124,11 +124,13 @@ def kind(words, env, backend):
     if name == 'vite':
         return 'heavy' if args[:1] == ['build'] else None
     if name == 'playwright':
-        return playwright(args[1:], env) if args[:1] == ['test'] else None
+        return playwright(args[1:]) if args[:1] == ['test'] else None
     if name in ('eslint', 'prettier', 'tsc'):
         return 'light'
     if name in ('node', 'tsx'):
-        if any(a.endswith(('tools/measure.ts', 'tools/cpuProbe.mjs')) for a in args):
+        if any(a.endswith('tools/measure.ts') for a in args):
+            return measure(args)
+        if any(a.endswith('tools/cpuProbe.mjs') for a in args):
             return 'heavy'
         if any(os.path.basename(a) == 'tsc' for a in args):
             return 'light'
@@ -221,6 +223,12 @@ def self_test():
         f'{lock} -c "npx playwright test"',
         f"{lock} sh -c 'npm run build && npx playwright test'",
         "bash -lc 'npx playwright test'",
+        # the full race run is for GitHub, locked or not
+        f'{lock} npm run measure -- origin/main HEAD --full',
+        'npm run measure -- --full',
+        f'{lock} npx tsx tools/measure.ts origin/main HEAD --full',
+        'node --import tsx tools/measure.ts --full',
+        f"{lock} sh -c 'npm run measure -- --full'",
         # heavy without the lock
         'npm test',
         'npm run test',
@@ -260,11 +268,6 @@ def self_test():
         f"{lock} sh -c 'npm run lint && npm run typecheck'",
         f'{lock} -c "npm run lint"',
         f'{lock} npx eslint src',
-        # every size is for GitHub
-        f'FULL=1 {lock} npm run check:screens',
-        f'{lock} env FULL=1 npm run check:screens',
-        f"export FULL=1; {lock} npm run check:screens",
-        f"FULL=1 {lock} sh -c 'npm run check:screens'",
     ):
         assert check(command), command
     for command in (

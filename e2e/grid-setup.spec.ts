@@ -74,7 +74,7 @@ test('the grid setup opens by itself, picks a compound and a fuel load, and is n
 test('grid setup on a phone in landscape: the menu is inside the screen and nothing draws over it', async ({
   page
 }) => {
-  await page.setViewportSize({ width: 874, height: 348 });
+  await page.setViewportSize({ width: 874, height: 288 });
   const errors = collectErrors(page);
   await quickRace(page, { bots: 2, laps: 3, keepGridSetup: true });
   const card = page.locator('.setup-card');
@@ -82,15 +82,9 @@ test('grid setup on a phone in landscape: the menu is inside the screen and noth
   const box = (await card.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(874);
-  // two columns on a wide screen: it fits the 348 px height without scrolling
-  expect(box.height).toBeLessThanOrEqual(348);
-  // the stint lines give two numbers: they and the buttons stay inside the card, in portrait too
-  for (const width of [390, 874]) {
-    await page.setViewportSize({ width, height: 348 });
-    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px wide`).toBe(
-      0
-    );
-  }
+  expect(box.height).toBeLessThanOrEqual(288);
+  // the stint lines give two numbers: they and the buttons stay inside the card
+  expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   for (const id of ['setup-compound-soft', 'setup-confirm']) {
     const button = page.getByTestId(id);
     await button.scrollIntoViewIfNeeded();
@@ -112,7 +106,7 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   browser
 }) => {
   const context = await browser.newContext({
-    viewport: { width: 667, height: 300 },
+    viewport: { width: 874, height: 288 },
     hasTouch: true,
     isMobile: true
   });
@@ -146,7 +140,7 @@ test('a pit stop on a short phone screen: cancel puts the car back, confirm take
   for (const id of ['setup-confirm', 'setup-suggest', 'setup-cancel']) {
     const b = (await page.getByTestId(id).boundingBox())!;
     expect(b.height, `${id} tap target`).toBeGreaterThanOrEqual(44);
-    expect(b.y + b.height, `${id} is on screen without scrolling`).toBeLessThanOrEqual(300);
+    expect(b.y + b.height, `${id} is on screen without scrolling`).toBeLessThanOrEqual(288);
   }
   await page.getByTestId('setup-cancel').tap();
   await expect(panel).toBeHidden();
