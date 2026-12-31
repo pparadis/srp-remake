@@ -415,7 +415,19 @@ interface TurnsLeft {
   never: number;
 }
 
+// One bot decision asks for the same car several times, and Hard plays five rounds of decisions.
+const leftMemo = new WeakMap<BotPlanContext, Map<string, TurnsLeft>>();
+
 export function turnsLeft(car: Car, cell: TrackCell, plan: BotPlanContext): TurnsLeft {
+  let memo = leftMemo.get(plan);
+  if (!memo) leftMemo.set(plan, (memo = new Map()));
+  const key = `${car.tire}|${car.fuel}|${cell.id}|${car.lapCount}|${car.pitServiced}|${car.setup.compound}|${car.setup.wing}`;
+  let left = memo.get(key);
+  if (!left) memo.set(key, (left = projectTurnsLeft(car, cell, plan)));
+  return left;
+}
+
+function projectTurnsLeft(car: Car, cell: TrackCell, plan: BotPlanContext): TurnsLeft {
   const { spineLen, feederFwd } = plan;
   const fwd = trackFwd(cell, plan.lane1FwdByZone);
   const laps = (plan.raceLaps - (car.lapCount ?? 0)) * spineLen;

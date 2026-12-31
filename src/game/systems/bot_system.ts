@@ -1,4 +1,10 @@
-import { NORMAL_MOVE_POINTS, OUTER_MAIN_LANE, PIT_LANE, SQUEEZE_TIRE_PER_CAR } from '../constants';
+import {
+  DRAFT_RANGE,
+  NORMAL_MOVE_POINTS,
+  OUTER_MAIN_LANE,
+  PIT_LANE,
+  SQUEEZE_TIRE_PER_CAR
+} from '../constants';
 import { must } from '../must';
 import type { ResourceRules } from '../rules/resource_rules';
 import type { BotLevel, Car } from '../types/car';
@@ -22,8 +28,7 @@ import {
   EASY_NOISE,
   HARD_ADAPT,
   LANE_SPAN,
-  PERSONALITIES,
-  QUEUE_RANGE
+  PERSONALITIES
 } from './bot_style';
 import type { TargetInfo } from './movement_system';
 import { computeMoveSpend, getRemainingBudget } from './move_budget_system';
@@ -252,7 +257,7 @@ function fieldScore(
 ): number {
   if (!from || !cell || cell.laneIndex === PIT_LANE || from.laneIndex === PIT_LANE) return 0;
   const style = plan.style ?? PERSONALITIES.balanced;
-  const extra = adapt ? HARD_ADAPT : { overtake: 0, queue: 0, block: 0, innerLane: 0 };
+  const extra = adapt ? HARD_ADAPT : { overtake: 0, tow: 0, block: 0, innerLane: 0 };
   const len = plan.spineLen;
   let score = 0;
   score +=
@@ -260,18 +265,19 @@ function fieldScore(
     (OUTER_MAIN_LANE - 1);
   if (cell.laneIndex !== from.laneIndex) score += style.laneChange;
   const overtake = style.overtake + extra.overtake;
-  const queue = style.queue + extra.queue;
   const block = style.block + extra.block;
   let blockGap = Infinity;
+  let inTow = false;
   for (const r of plan.rivals ?? []) {
     const ahead = (r.fwd - from.forwardIndex + len) % len;
     if (ahead > 0 && ahead < gain) score += overtake;
     if (r.lane !== cell.laneIndex) continue;
-    const queued = (r.fwd - cell.forwardIndex + len) % len;
-    if (queued > 0 && queued <= QUEUE_RANGE) score -= queue;
+    const gapAhead = (r.fwd - cell.forwardIndex + len) % len;
+    if (gapAhead > 0 && gapAhead <= DRAFT_RANGE) inTow = true;
     const behind = (cell.forwardIndex - r.fwd + len) % len;
     if (behind > 0 && behind < blockGap) blockGap = behind;
   }
+  if (inTow) score += style.tow + extra.tow;
   if (blockGap <= BLOCK_RANGE) score += (block * (BLOCK_RANGE + 1 - blockGap)) / BLOCK_RANGE;
   return score;
 }
