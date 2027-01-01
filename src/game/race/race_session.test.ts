@@ -686,6 +686,15 @@ describe('RaceSession: solo', () => {
     expect(session.lastMovePath(1)).toEqual(lane);
     expect(session.glidePath(1, 'Z05_L1_00', 'Z11_L1_00')).toEqual(lane);
     expect(session.lastLapMoves(1).at(-1)?.path).toEqual(lane);
+    // [#388] the rubber follows the way the car drove, and waits for the car to get there
+    expect(session.carArrived(1)?.marks).toEqual([{ kind: 'push', cells: lane }]);
+  });
+
+  it('an ordinary move leaves no tire mark (#388)', () => {
+    const session = solo({ botCars: 0 });
+    session.recomputeTargets();
+    session.applyLocal(furthestMove(session));
+    expect(session.carArrived(1)?.marks).toEqual([]);
   });
 
   it('a slingshot: the target says the tow puts it in reach, and playing it toasts once and logs it', () => {
@@ -713,6 +722,7 @@ describe('RaceSession: solo', () => {
     expect(session.drainFeel().filter((e) => e.type === 'slingshot')).toHaveLength(1);
     expect(session.logLines.filter((line) => /^You .*slingshot$/.test(line.text))).toHaveLength(1);
     expect(session.drainFeel().filter((e) => e.type === 'slingshot')).toHaveLength(0);
+    expect(session.carArrived(me.carId)?.marks).toMatchObject([{ kind: 'slingshot' }]);
   });
 
   it('says what each moved car sounds like: its size, the tires it set off on, and which one is mine (#286)', () => {
@@ -747,6 +757,7 @@ describe('RaceSession: solo', () => {
 
     expect(session.applyLocal({ type: 'move', targetCellId: cellId, roll: 0 })).toBe(true);
     expect(session.moveSoundOf(me.carId)).toMatchObject({ lockup: true });
+    expect(session.carArrived(me.carId)?.marks).toMatchObject([{ kind: 'lockup' }]);
   });
 
   it('keeps a race log that replays to the race it played, and drops it once the sandbox edits the race (#169)', () => {
@@ -977,7 +988,7 @@ describe('RaceSession: overtakes (#388)', () => {
     expect(hud(session).cars.map((c) => c.carId)).toEqual([2, 1]); // the standings are right at once
     expect(tower(session)).toEqual([1, 2]);
     expect(tower(session, { still: true })).toBeUndefined();
-    expect(session.carArrived(2)).toEqual({ pass: 'overtake' });
+    expect(session.carArrived(2)).toEqual({ pass: 'overtake', marks: [] });
     expect(tower(session)).toBeUndefined();
     expect(session.carArrived(2)).toBeNull();
   });
@@ -985,13 +996,13 @@ describe('RaceSession: overtakes (#388)', () => {
   it('a car that goes past me is heard as being overtaken', () => {
     const { session, send } = watching(['Z05_L1_00', 'Z07_L1_00']);
     send(['Z09_L1_00', 'Z07_L1_00']);
-    expect(session.carArrived(1)).toEqual({ pass: 'overtaken' });
+    expect(session.carArrived(1)).toEqual({ pass: 'overtaken', marks: [] });
   });
 
   it('a move that passes nobody has nothing to play, and a settled board holds nothing', () => {
     const { session, send } = watching(['Z07_L1_00', 'Z03_L1_00']);
     send(['Z07_L1_00', 'Z05_L1_00']);
-    expect(session.carArrived(2)).toEqual({ pass: undefined });
+    expect(session.carArrived(2)).toEqual({ pass: undefined, marks: [] });
     send(['Z07_L1_00', 'Z09_L1_00']);
     session.setCarsMoving(false);
     expect(session.carArrived(2)).toBeNull();
@@ -1015,7 +1026,7 @@ describe('RaceSession: overtakes (#388)', () => {
   it('a place gained on a car in its pit box is an overtake, as the race feed says', () => {
     const { session, send } = watching(['BOX_05', 'PIT_08']);
     send(['BOX_05', 'PIT_12']);
-    expect(session.carArrived(2)).toEqual({ pass: 'overtake' });
+    expect(session.carArrived(2)).toEqual({ pass: 'overtake', marks: [] });
     expect(hud(session).log.some((l) => l.text.includes('passes Host'))).toBe(true);
   });
 });

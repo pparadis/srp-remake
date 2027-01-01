@@ -54,6 +54,7 @@ import { pitBoxViews, type PitBoxView } from './rendering/pit_boxes';
 import { drawTrack as drawTrackGraphics } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
+import { paintTireMark, type PaintedMark } from './rendering/tire_marks';
 import { infieldBox, KERB_WIDTH, pitArea } from './rendering/pit_area';
 import { roadPath } from './rendering/road_path';
 import {
@@ -195,6 +196,8 @@ export class RaceScene extends Phaser.Scene {
   private pitBoxesDrawn = '';
   /** The followed car's last lap (#135): above the track, under the target markers, the tows and the trails. */
   private gFollowed!: Phaser.GameObjects.Graphics;
+  /** Kept to be painted again when the track's picture is redrawn. */
+  private tireMarks: PaintedMark[] = [];
   private previewShown: MovePreview | null = null;
   private readonly trails = new Map<number, Phaser.GameObjects.Graphics>();
   // Gliding cars: stop() jumps the token to the end of its glide. `then` are the glides waiting for this one to end.
@@ -272,6 +275,8 @@ export class RaceScene extends Phaser.Scene {
     const lobby = custom.detail?.lobby;
     if (!lobby) return;
     this.replaying = custom.detail.source === 'replay';
+    // the board replay has no marks: those of the race just driven would lie on its first lap
+    if (this.replaying) this.clearTireMarks();
     const localPlayerId =
       typeof custom.detail?.localPlayerId === 'string' ? custom.detail.localPlayerId : null;
     this.applyBackendLobbyState(lobby, localPlayerId);
@@ -341,6 +346,7 @@ export class RaceScene extends Phaser.Scene {
     // above the track and the trails; under the target markers and the cars
     this.gPreview = this.add.graphics().setDepth(8);
     this.gTow = this.add.graphics().setDepth(3); // under the trails, the preview, the target markers and the cars
+    this.tireMarks = []; // a new race starts clean
     this.drawTrack();
     this.centerTrack(false); // the HUD is empty: this fit is not one to sharpen the track for
     this.scale.on('resize', () => this.centerTrack());
@@ -572,6 +578,7 @@ export class RaceScene extends Phaser.Scene {
   private clearCarVisuals() {
     for (const carId of [...this.glides.keys()]) this.finishGlide(carId);
     this.tokenCell.clear();
+    this.clearTireMarks();
     for (const trail of this.trails.values()) trail.destroy();
     this.trails.clear();
     this.drawFollowedCar();
@@ -912,6 +919,18 @@ export class RaceScene extends Phaser.Scene {
   private carArrived(carId: number) {
     const arrived = this.session.carArrived(carId);
     if (!arrived) return;
+    // none in the e2e build (without `?anim`), as for trails, or in the board replay
+    const noMarks =
+      this.replaying ||
+      (import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true);
+    const marks = noMarks
+      ? []
+      : arrived.marks.map(({ cells, kind }) => ({
+          points: cells.map((id) => this.posOf(id)),
+          kind
+        }));
+    this.tireMarks.push(...marks);
+    this.paintTireMarks(marks);
     // not while a sync is still placing cars: its own emitHud follows
     if (this.session.carsMoving()) this.emitHud();
     const mine = this.session.localCar();
@@ -1685,11 +1704,30 @@ export class RaceScene extends Phaser.Scene {
     if (this.textures.exists(key)) this.textures.remove(key);
     this.gTrack.generateTexture(key, Math.ceil(w * k), Math.ceil(h * k));
     this.gTrack.clear();
+    this.paintTireMarks(this.tireMarks);
     this.trackImage = this.add
       .image(0, 0, key)
       .setOrigin(0, 0)
       .setDepth(-5)
       .setScale(1 / k);
+  }
+
+  // Into the baked track picture: one upload per move that marks, nothing per frame.
+  private paintTireMarks(marks: readonly PaintedMark[]) {
+    if (marks.length === 0) return;
+    const texture = this.textures.get('track-baked') as Phaser.Textures.CanvasTexture;
+    const ctx = texture.getContext();
+    ctx.save();
+    ctx.setTransform(this.trackBakedAt, 0, 0, this.trackBakedAt, 0, 0);
+    for (const mark of marks) paintTireMark(ctx, mark);
+    ctx.restore();
+    texture.refresh();
+  }
+
+  private clearTireMarks() {
+    if (this.tireMarks.length === 0) return;
+    this.tireMarks = [];
+    this.drawTrack();
   }
 
   private pitBoxOwners(): string {
