@@ -242,7 +242,7 @@ lobby, including `raceState`), `turn.applied`, `race.ended`, `chat.message` (a `
 
 - Never trust client-computed valid targets.
 - Server recomputes valid targets from authoritative state.
-- Rate-limit action submissions (not built yet).
+- Rate-limit action submissions (built: 240 a minute per IP).
 - Reject stale actions using `revision` checks.
 - Enforce idempotency using `(playerId, clientCommandId)` dedupe.
 
