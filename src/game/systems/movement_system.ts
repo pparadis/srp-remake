@@ -93,7 +93,7 @@ function computeCosts(
   const size = moveFactor(movePoints);
   const tirePerUnit = costs.tireRate * size.tire * aeroTire * draftTire;
 
-  const corner = costs.corners ? overshoot * CORNER_WEAR_CELLS * costs.tireRate * aeroTire : 0;
+  const corner = overshoot * CORNER_WEAR_CELLS * costs.tireRate * aeroTire;
   const tireCost = roundWear(tireUnits * tirePerUnit + corner);
   const cornerTire = roundWear(corner);
   const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);
@@ -354,7 +354,7 @@ export function computeValidTargets(
         moveSpend,
         costs,
         drafted,
-        cornerOvershoot(trackIndex, startCell, cell)
+        costs.corners ? cornerOvershoot(trackIndex, startCell, cell) : 0
       ),
       isPitTrigger: false
     };
@@ -466,7 +466,7 @@ export function computeSqueezeTargets(
     }
     if (passed === 0) continue;
     // from the pit exit nothing pays for a corner: `startCell` is in the pit lane
-    const overshoot = cornerOvershoot(trackIndex, startCell, ahead);
+    const overshoot = costs.corners ? cornerOvershoot(trackIndex, startCell, ahead) : 0;
     const wear = computeCosts(steps, tireUnits, moveSpend, costs, drafted, overshoot);
     targets.set(ahead.id, {
       distance: steps,
