@@ -103,6 +103,10 @@ soft sound) when a move ends tucked in, "Slingshot ready" when the run reaches 2
 (`Car.slingshots` going up; the chip then starts again). The feed says "Car N slingshots." (the engine log solo; online the session reads it from
 the counter in the server state). The data comes from `RaceSession.hudSnapshot()` (`drafting`, `draftTurns`).
 
+Tire marks (#388): a slingshot, a push past and a lock-up leave two thin dark lines on the way the car drove, every
+car's, until the race ends; the lock-up's are the darkest. They appear as the car arrives. Decoration only: a reload
+loses them, and the board replay has none.
+
 ## Cars on the board move like cars (issue #85)
 
 The race state is already final when the board draws it (the bots play synchronously in solo, a server state can carry

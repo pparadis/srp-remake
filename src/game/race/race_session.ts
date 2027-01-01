@@ -103,6 +103,13 @@ export type CarFrame = 'turn' | 'mine' | 'other';
 /** The local car gained a place with its own move, or another car's move took one. */
 export type Pass = 'overtake' | 'overtaken';
 
+/** The moves that leave rubber on the road (#388), and the cells the car drove on one. */
+export type TireMarkKind = 'slingshot' | 'push' | 'lockup';
+export interface TireMark {
+  kind: TireMarkKind;
+  cells: string[];
+}
+
 /** What only the scene knows, for the HUD snapshot. */
 export interface HudView {
   /** The board moves nothing by itself here (less motion, replay, sandbox, e2e build): the tower does not slide. */
@@ -625,7 +632,7 @@ export class RaceSession {
         const path = this.drivenPath({ ...before, cars: stood }, prev, car.cellId);
         this.lastPaths.set(car.carId, path);
         this.recordMove(prev, car, path, spentOn(prev, car));
-        this.holdMove(before, prev, car);
+        this.holdMove(before, prev, car, this.markOf({ ...before, cars: stood }, prev, car, path));
       }
     }
   }
@@ -687,16 +694,32 @@ export class RaceSession {
     const path = this.drivenPath(before, prev, car.cellId);
     this.lastPaths.set(carId, path);
     this.recordMove(prev, car, path, moveSpend);
-    this.holdMove(before, prev, car);
+    this.holdMove(before, prev, car, this.markOf(before, prev, car, path));
+  }
+
+  // The rubber a move leaves, if any; `race` is as the car set off. A push that locks up leaves the lock-up's.
+  private markOf(race: RaceState, prev: Car, car: Car, cells: string[]): TireMark | null {
+    const more = (key: 'lockups' | 'slingshots') => (car[key] ?? 0) > (prev[key] ?? 0);
+    const kind = more('lockups')
+      ? 'lockup'
+      : computeTargets(this.ctx, race, prev).get(car.cellId)?.squeezePassed
+        ? 'push'
+        : more('slingshots')
+          ? 'slingshot'
+          : null;
+    return kind ? { kind, cells } : null;
   }
 
   // ---- overtakes (#388) ------------------------------------------------------------------------------------------
 
   // Moves the board has not shown yet: the car as it stood before, and what its move did to the local car's place.
   // The tower keeps the order of the cars as shown until each one arrives.
-  private readonly unseen = new Map<number, { before: Car; pass?: Pass | undefined }>();
+  private readonly unseen = new Map<
+    number,
+    { before: Car; pass?: Pass | undefined; marks: TireMark[] }
+  >();
 
-  private holdMove(before: RaceState, prev: Car, car: Car) {
+  private holdMove(before: RaceState, prev: Car, car: Car, mark: TireMark | null) {
     if (this.sandbox) return;
     const mine = this.localCar();
     const passed = passedBy(this.ctx, before, this.race, car);
@@ -708,15 +731,19 @@ export class RaceSession {
       if (![...this.unseen.values()].some((u) => u.pass === 'overtaken')) pass = 'overtaken';
     }
     const held = this.unseen.get(car.carId);
-    this.unseen.set(car.carId, { before: held?.before ?? prev, pass: held?.pass ?? pass });
+    const marks = [...(held?.marks ?? []), ...(mark ? [mark] : [])];
+    this.unseen.set(car.carId, { before: held?.before ?? prev, pass: held?.pass ?? pass, marks });
   }
 
-  /** The board shows `carId` where it is now. Null when it had no move to show; else the overtake to play, if any. */
-  carArrived(carId: number): { pass?: Pass | undefined } | null {
+  /**
+   * The board shows `carId` where it is now. Null when it had no move to show; else the overtake to play, if any, and
+   * the tire marks to draw.
+   */
+  carArrived(carId: number): { pass?: Pass | undefined; marks: TireMark[] } | null {
     const held = this.unseen.get(carId);
     if (!held) return null;
     this.unseen.delete(carId);
-    return { pass: held.pass };
+    return { pass: held.pass, marks: held.marks };
   }
 
   // ---- following one car (#135) ----------------------------------------------------------------------------------

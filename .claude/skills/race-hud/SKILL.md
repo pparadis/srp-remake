@@ -167,6 +167,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   right after a pinch lands right. Details: `docs/strategy-and-feel.md`.
 - Move preview and trail (#86): `RaceSession.previewFor()` (the path of the picked or hovered target) and
   `lastMovePath()` (each car's last move) feed `RaceScene.drawPreview()`/`showTrail()`; both reuse `movePath`.
+- Tire marks (#388, `rendering/tire_marks.ts`): painted into the baked track picture when `RaceSession.carArrived`
+  hands over a move's marks, and again after each rebuild of it. Never an object or a layer of their own: a second
+  track-size picture cost half as much CPU again in software WebGL.
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
   test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. A move's sound (#286: engine and
