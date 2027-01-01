@@ -14,5 +14,10 @@ export default defineConfig({
   reporter: './reporter.ts',
   use: { ...base.use, trace: 'off', screenshot: 'off' },
   projects: [{ name: 'chromium' }, { name: 'webkit', use: { browserName: 'webkit' } }],
-  webServer: [base.webServer ?? []].flat().map((server) => ({ ...server, cwd: '../..' }))
+  // the first server is the backend: its turn clock runs at 1x here, so the "online" turns last their real 120 s
+  webServer: [base.webServer ?? []].flat().map((server, i) => ({
+    ...server,
+    cwd: '../..',
+    ...(i === 0 ? { env: { ...server.env, TURN_TIMER_TIME_SCALE: '1' } } : {})
+  }))
 });
