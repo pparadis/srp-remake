@@ -17,6 +17,7 @@ import {
 } from './race_engine';
 import { raceRecap } from '../systems/race_recap';
 import { replayRace } from './race_log';
+import { bannerText } from '../../ui/hud';
 import { RaceSession, SERVER_WAIT_MS, type HudView, type RaceSessionSetup } from './race_session';
 
 const TRACK = track as unknown as TrackData;
@@ -1546,6 +1547,8 @@ describe('RaceSession: setup, then the start lights (#388)', () => {
     session.recomputeTargets();
     expect(session.cars.map((car) => car.cellId)).toEqual(cells);
     expect(session.canControlActiveCar()).toBe(false);
+    expect(bannerText(hud(session))).toBe('Get ready'); // no bot is playing yet
+    expect(hud(session).canSetup).toBe(true);
     expect(mine(session)).toMatchObject({ compound: 'soft', wing: 'low' });
     expect(session.setupCar().setup).toEqual(lowSoft);
   });
@@ -1593,12 +1596,22 @@ describe('RaceSession: setup, then the start lights (#388)', () => {
     expect(session.planSetup(lowSoft)).toBe(true);
     expect(session.takeStart(closed)).toBe(true);
     expect(session.takePlannedSetup()).toBeNull();
+    expect(bannerText(hud(session))).toBe('Waiting for Host - you play next');
+    expect(session.setupStillOpen()).toBe(true); // an early menu stays while the others play
 
     applyAction(server.ctx, server.race, { type: 'skip' }, undefined);
     server.race.turn.index = 1;
     session.applyServerState(lobby(), 'guest');
+    session.setCarsMoving(true); // and when their turn comes, cars still gliding
+    expect(session.setupStillOpen()).toBe(true);
     expect(session.takePlannedSetup()).toEqual(lowSoft);
     expect(session.takePlannedSetup()).toBeNull();
+
+    // the timer plays that turn: the setup is locked, the menu closes
+    applyAction(server.ctx, server.race, { type: 'skip' }, undefined);
+    server.race.cars[1]!.setupLocked = true;
+    session.applyServerState(lobby(), 'guest');
+    expect(session.setupStillOpen()).toBe(false);
   });
 
   it.each([

@@ -403,6 +403,12 @@ export class RaceSession {
     return this.canControlActiveCar();
   }
 
+  /** The player's first turn is not played yet, on a page that plans. Unlike `canSetup`, glides do not close it. */
+  setupStillOpen(): boolean {
+    const car = this.localCar();
+    return this.plans && !this.finished && car !== undefined && !car.setupLocked;
+  }
+
   /** Keeps a setup confirmed off turn; false when the car is on turn and the caller plays it now. */
   planSetup(setup: Car['setup']): boolean {
     const onTurn = this.setupCar().carId === this.activeCar.carId;
@@ -1110,6 +1116,7 @@ export class RaceSession {
       canSetup: this.canSetup(),
       zoomedIn: view.zoomedIn ?? false,
       carsMoving: this.moving,
+      ...(this.botsHeld ? { getReady: true } : {}),
       cars: ordered.map((car) =>
         this.hudCar(this.plannedSetup && car.carId === mine?.carId ? this.setupCar() : car)
       ),

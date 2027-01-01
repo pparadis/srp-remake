@@ -165,6 +165,8 @@ export class RaceScene extends Phaser.Scene {
   private serverTurn = 0;
   /** `serverTurn` when the setup menu opened: what it offers is for that turn only. */
   private menuTurn = 0;
+  /** The grid setup menu opened before the player's car was on turn: it stays while the others play. */
+  private menuOffTurn = false;
   private setupPanel!: SetupPanel;
   private showCarsAndMoves = true;
   private confetti: Confetti | null = null;
@@ -1446,6 +1448,7 @@ export class RaceScene extends Phaser.Scene {
     options: Pick<SetupPanelOptions, 'title' | 'note' | 'onConfirm' | 'onCancel'>
   ) {
     this.menuTurn = this.serverTurn;
+    this.menuOffTurn = this.session.setupCar().carId !== this.activeCar.carId;
     this.setupPanel.open({
       ...options,
       setup: this.session.setupCar().setup,
@@ -1565,8 +1568,8 @@ export class RaceScene extends Phaser.Scene {
     if (!this.modalActive()) return;
     const finished = lobby.status === 'FINISHED' || this.session.finished;
     if (!finished && this.serverTurn === this.menuTurn) return;
-    // a grid setup opened before the player's first turn stays while the others play theirs
-    if (!finished && !this.pendingPit && this.session.canSetup()) return;
+    // a grid setup opened before the player's first turn stays until that turn is played
+    if (!finished && this.menuOffTurn && this.session.setupStillOpen()) return;
     const what = this.pendingPit ? 'pit menu' : 'setup menu';
     // the refresh that follows moves a pit stop's car to where the server says
     if (this.pendingPit) this.closePitModal(true);
