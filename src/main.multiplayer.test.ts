@@ -398,6 +398,32 @@ describe('main multiplayer screens', () => {
       expect(banner().hidden).toBe(true);
     });
 
+    it.each([
+      ['that saw the lobby wait gets the start lights', true],
+      ['that comes back to a running race does not', false]
+    ])('a page %s (#388)', async (_name, sawWaiting) => {
+      if (sawWaiting) {
+        await joinAsGuest('lights');
+      } else {
+        const running = makeRaceLobby('lights', 0);
+        joinLobbyMock.mockResolvedValue({
+          lobby: running,
+          playerId: 'guest-player-id',
+          playerToken: 'guest-token',
+          isReconnect: true
+        });
+        readLobbyMock.mockResolvedValue({ lobby: running, playerId: 'guest-player-id' });
+        window.history.replaceState({}, '', '/lobby/lights');
+        await import('./main');
+        await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+      }
+      FakeWebSocket.instances[0]!.emit('message', {
+        data: JSON.stringify({ event: 'race.state', payload: makeRaceLobby('lights', 0) })
+      });
+      await vi.waitFor(() => expect(startGame).toHaveBeenCalled());
+      expect(startGame.mock.calls[0]![1]).toMatchObject({ raceBegins: sawWaiting });
+    });
+
     it('ignores an older lobby state that arrives late', async () => {
       await joinAsGuest('late');
       let answer!: (value: unknown) => void;

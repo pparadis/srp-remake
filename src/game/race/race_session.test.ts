@@ -1498,3 +1498,42 @@ describe('setup panel data', () => {
     );
   });
 });
+
+describe('RaceSession: start lights (#388)', () => {
+  const none = { offered: false, open: false };
+
+  it('wait for the grid setup panel of a player on pole, then play once', () => {
+    const session = solo({ raceBegins: true });
+    expect(session.takeStart(none)).toBe(false); // the panel is about to open
+    expect(session.takeStart({ offered: true, open: true })).toBe(false);
+    expect(session.takeStart({ offered: true, open: false })).toBe(true);
+    expect(session.takeStart({ offered: true, open: false })).toBe(false);
+  });
+
+  it('play at once for an online player who is not on turn', () => {
+    const session = new RaceSession(TRACK, {
+      totalCars: 2,
+      humanCars: 2,
+      botCars: 0,
+      raceLaps: 2,
+      raceBegins: true
+    });
+    const cars = session.race.cars;
+    session.applyServerState(
+      {
+        lobbyId: 'l',
+        status: 'WAITING',
+        settings: { totalCars: 2, humanCars: 2, botCars: 0 }
+      } as PublicLobby,
+      cars[1]!.ownerId
+    );
+    expect(session.takeStart(none)).toBe(true);
+  });
+
+  it.each([
+    ['a page that did not see the race begin', {}],
+    ['the sandbox', { raceBegins: true, sandbox: true }]
+  ])('never play for %s', (_name, over) => {
+    expect(solo(over).takeStart({ offered: true, open: false })).toBe(false);
+  });
+});

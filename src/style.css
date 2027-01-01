@@ -1933,6 +1933,79 @@ body:not(:has(#replayBar:not([hidden]))) .hud-replay-room {
   }
 }
 
+/* The race start (start_lights.ts): over the board for 2.4 s, and every press goes through it. */
+#hud .start-lights {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  pointer-events: none;
+}
+
+.start-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--corner);
+  background: var(--navy);
+}
+
+.start-row i {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--navy-groove);
+}
+
+.start-row i.is-on {
+  background: var(--red);
+  box-shadow: 0 0 16px var(--red);
+}
+
+/* the green flag, on its pole */
+.start-lights b {
+  display: block;
+  padding: 8px 40px;
+  border-left: 8px solid var(--navy);
+  background: var(--mint);
+  color: var(--navy);
+  font: 400 56px/1.1 var(--font-sign);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-lights b {
+    animation: start-flag-in 0.25s ease-out;
+  }
+}
+
+@keyframes start-flag-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (max-height: 500px) {
+  #hud .start-lights {
+    top: calc(44px + env(safe-area-inset-top));
+  }
+
+  .start-row {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .start-row i {
+    width: 24px;
+    height: 24px;
+  }
+
+  .start-lights b {
+    font-size: 36px;
+  }
+}
+
 /* ---- Sandbox panel (?sandbox), inside the right HUD column ---- */
 #hud .sandbox-panel {
   pointer-events: auto;

@@ -227,6 +227,7 @@ const sandboxPosition = startPosition();
 let positionReady = false; // a readable `pos`: the page opens in the race, not on the home screen
 
 let game: ReturnType<typeof import('./game').startGame> | null = null;
+let onlineRaceBegins = false;
 let gameStarting = false;
 let stopRenderProbe: (() => void) | null = null;
 let backendBusy = false;
@@ -1100,7 +1101,10 @@ async function ensureGameStarted() {
     const { startGame } = await importFresh(() => import('./game'));
     // The player may have left while the chunk loaded.
     if (document.body.dataset.screen !== 'race' || game) return;
-    game = startGame(app, { ...getComposition(), hidpi, animate });
+    // a solo game is always a new race (none is resumed), a replay never one
+    const raceBegins = !replayBar.current() && (mode === 'solo' || onlineRaceBegins);
+    onlineRaceBegins = false;
+    game = startGame(app, { ...getComposition(), hidpi, animate, raceBegins });
     // `?hidpi` (src/game/hidpi.ts): a line with what the browser really draws, to compare on a phone
     if (hidpiProbe) stopRenderProbe = startRenderProbe(el('renderProbe'), game);
     applyFps();
@@ -1282,6 +1286,11 @@ function applyLobbyState(lobby: PublicLobby, source: string) {
   // The server leaves the championship out of the `race.state` of each turn: the table is the one we have
   if (!lobby.season && lobby.settings.season && lobby.status === 'IN_RACE' && lastLobby?.season) {
     lobby = { ...lobby, season: lastLobby.season };
+  }
+  // The start lights (#388) are for a page that saw the lobby wait: not a reload or a rejoin of a running race
+  if (lobby.status !== 'IN_RACE') onlineRaceBegins = false;
+  else if (lastLobby?.lobbyId === lobby.lobbyId && lastLobby.status === 'WAITING') {
+    onlineRaceBegins = true;
   }
   lastLobby = lobby;
   const remainingMs = lobby.status === 'IN_RACE' ? lobby.raceState?.turnRemainingMs : undefined;

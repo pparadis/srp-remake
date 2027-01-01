@@ -2,7 +2,17 @@
 // while muted, and in test builds. The mute flag lives in localStorage["srp:muted"].
 import { MOVE_BUDGET, NORMAL_MOVE_POINTS, WORN_TIRES } from '../game/constants';
 
-type SoundEvent = 'lap' | 'finish' | 'low' | 'turn' | 'slingshot' | 'draft' | 'ready';
+type SoundEvent =
+  | 'lap'
+  | 'finish'
+  | 'low'
+  | 'turn'
+  | 'slingshot'
+  | 'draft'
+  | 'ready'
+  // the race start: one 'light' for each lamp, then 'green'
+  | 'light'
+  | 'green';
 
 /** [frequency Hz, start s, length s] per note. */
 const TONES: Record<
@@ -10,6 +20,15 @@ const TONES: Record<
   { wave: 'sine' | 'square' | 'triangle'; gain: number; notes: Array<[number, number, number]> }
 > = {
   turn: { wave: 'sine', gain: 0.09, notes: [[880, 0, 0.1]] },
+  light: { wave: 'square', gain: 0.05, notes: [[330, 0, 0.12]] },
+  green: {
+    wave: 'square',
+    gain: 0.07,
+    notes: [
+      [660, 0, 0.45],
+      [880, 0, 0.45]
+    ]
+  },
   lap: {
     wave: 'sine',
     gain: 0.12,

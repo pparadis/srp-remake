@@ -256,7 +256,8 @@ describe('main (solo flow)', () => {
         botLevel: 'hard',
         seed: expect.any(Number),
         hidpi: true,
-        animate: false
+        animate: false,
+        raceBegins: true
       });
     });
 
