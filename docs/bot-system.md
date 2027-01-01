@@ -257,6 +257,9 @@ Only with the race option on. Bots read the odds of a lock-up, never the dice.
 - Its points over the cap are not charged as running faster than the fuel and tires allow (`PACE_WEIGHT`), but
   `PUSH_RELUCTANCE` (13) a point, unless the car is saving: then they are, like any points. At the full pace charge bots
   pushed on under 2% of moves; with none, on 14 to 22% and many more cars ran dry.
+- The low price only holds while the tire and fuel left after the push and its expected lock-up cover `PUSH_COVER` (0.8)
+  of the drive to the flag, or to the next stop (Normal and Hard); else it is charged like any pace. Easy, which plans
+  no stop and picks among its best three, does not consider such a push at all.
 - Hard plays a push twice in its lookahead, locked up and clean, and weighs the two by the odds. Every later push in
   that lookahead uses a fixed middle roll, so no real roll reaches its choice.
 - The autopilot never pushes.

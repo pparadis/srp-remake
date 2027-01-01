@@ -1066,7 +1066,16 @@ export class RaceScene extends Phaser.Scene {
         cost: String(this.session.moveSpendOf(info, cell.laneIndex))
       });
     }
-    this.targetMarkers.show(markers);
+    const cells = this.track.cells;
+    const middle = {
+      x: cells.reduce((sum, c) => sum + c.pos.x, 0) / cells.length,
+      y: cells.reduce((sum, c) => sum + c.pos.y, 0) / cells.length
+    };
+    this.targetMarkers.show(
+      markers,
+      this.cars.map((car) => this.posOf(car.cellId)),
+      middle
+    );
   }
 
   // The tows: a few faint streaks from each car whose last move ended tucked in behind a car, along its lane for as far

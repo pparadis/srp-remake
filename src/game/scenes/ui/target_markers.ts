@@ -3,6 +3,7 @@ import { textResolution } from '../../hidpi';
 import { UI_FONT } from '../../ui_font';
 import { PALETTE } from '../../palette';
 import { must } from '../../must';
+import { placeLabels } from '../rendering/label_place';
 import {
   bakeFactor,
   cornerTexture,
@@ -39,7 +40,7 @@ interface Marker {
   tow: Phaser.GameObjects.Image;
   /** Made the first time the marker needs it (a race with the option on). */
   corner?: Phaser.GameObjects.Image;
-  /** Likewise, with the push option: the dashed ring and the odds under it. */
+  /** Likewise, with the push option: the dashed ring and the odds beside it. */
   push?: Phaser.GameObjects.Image;
   odds?: Phaser.GameObjects.Text;
   plate: Phaser.GameObjects.Image;
@@ -48,8 +49,9 @@ interface Marker {
   cost: Phaser.GameObjects.Text;
 }
 
-// The odds sit under the marker, over its lower rim.
-const ODDS_BELOW = 17;
+// What an odds label keeps off: another marker with its price, and a car (half its length).
+const MARKER_ROOM = 11;
+const CAR_ROOM = 14;
 
 /**
  * The markers over the cells a car can reach, each with its price. Redrawn on every turn change and tap, so nothing is
@@ -66,8 +68,15 @@ export class TargetMarkers {
     this.scene = scene;
   }
 
-  /** Shows `markers`; whatever was shown before is hidden or reused. */
-  show(markers: readonly TargetMarker[]): void {
+  /**
+   * Shows `markers`; whatever was shown before is hidden or reused. `cars` are where the cars stand and `middle` the
+   * middle of the board: both only for placing the odds of a push.
+   */
+  show(
+    markers: readonly TargetMarker[],
+    cars: ReadonlyArray<{ x: number; y: number }> = [],
+    middle = { x: 0, y: 0 }
+  ): void {
     markers.forEach((m, i) => {
       const marker = (this.pool[i] ??= this.make());
       const { tow, plate, warning, plusOne, cost } = marker;
@@ -81,7 +90,7 @@ export class TargetMarkers {
         if (marker.odds.text !== odds) marker.odds.setText(odds);
       }
       marker.push?.setPosition(m.x, m.y).setVisible(m.lockup !== undefined);
-      marker.odds?.setPosition(m.x, m.y + ODDS_BELOW).setVisible(m.lockup !== undefined);
+      marker.odds?.setVisible(false); // placed below, once every marker is known
 
       const key = markerTexture(this.scene, {
         shape: m.shape,
@@ -102,9 +111,40 @@ export class TargetMarkers {
       if (cost.text !== m.cost) cost.setText(m.cost);
       cost.setPosition(m.x, m.y).setVisible(true);
     });
+    this.placeOdds(markers, cars, middle);
     for (let i = markers.length; i < this.pool.length; i += 1) {
       for (const part of Object.values(must(this.pool[i], 'marker'))) part?.setVisible(false);
     }
+  }
+
+  private placeOdds(
+    markers: readonly TargetMarker[],
+    cars: ReadonlyArray<{ x: number; y: number }>,
+    middle: { x: number; y: number }
+  ): void {
+    const odds = markers.flatMap((m, i) => {
+      const text = m.lockup === undefined ? undefined : this.pool[i]?.odds;
+      return text ? [{ m, text }] : [];
+    });
+    if (odds.length === 0) return;
+    const spots = placeLabels(
+      odds.map(({ m, text }) => ({
+        x: m.x,
+        y: m.y,
+        angle: m.angle,
+        width: text.width,
+        height: text.height
+      })),
+      [
+        ...markers.map((m) => ({ x: m.x, y: m.y, r: MARKER_ROOM })),
+        ...cars.map((c) => ({ x: c.x, y: c.y, r: CAR_ROOM }))
+      ],
+      middle
+    );
+    odds.forEach(({ text }, i) => {
+      const at = spots[i];
+      if (at) text.setPosition(at.x, at.y).setVisible(true);
+    });
   }
 
   /** The board is shown at `zoom` canvas pixels per unit: a price rasterised at less than that is blurry (#383). */
@@ -132,7 +172,7 @@ export class TargetMarkers {
       .text(0, 0, '', {
         fontFamily: UI_FONT,
         resolution: this.priceResolution,
-        fontSize: '17px',
+        fontSize: '15px',
         color: '#ffffff',
         backgroundColor: PALETTE.red,
         padding: { x: 2, y: 0 },

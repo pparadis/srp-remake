@@ -31,12 +31,15 @@ import {
   HARD_ADAPT,
   LANE_SPAN,
   PACE_WEIGHT,
+  PUSH_COVER,
   PUSH_RELUCTANCE,
   PERSONALITIES
 } from './bot_style';
 import type { TargetInfo } from './movement_system';
 import { computeMoveSpend, getRemainingBudget } from './move_budget_system';
 import { shouldOpenPitModal } from './pit_system';
+import { moveFactor } from './resource_system';
+import { trackFwd } from './track_index';
 
 export type { BotLevel };
 
@@ -170,9 +173,39 @@ export function evaluateAutopilotTargets(
 
 // The score a move loses for running faster than the car can keep to the flag. A push by a car with nothing to save
 // (#271) is only charged PUSH_RELUCTANCE a point: it takes its points from later moves, not from the tank.
-function paceCost(spend: number, push: number | undefined, pace: number): number {
-  if (push !== undefined && spend - push <= pace) return push * PUSH_RELUCTANCE;
+function paceCost(spend: number, push: number | undefined, pace: number, covered: boolean): number {
+  if (covered && push !== undefined && spend - push <= pace) return push * PUSH_RELUCTANCE;
   return Math.max(0, spend - pace) * PACE_WEIGHT;
+}
+
+// Whether the tire and fuel left after a push and its expected lock-up still drive (most of the way, PUSH_COVER) to the flag at the car's pace, or, for
+// a car that stops (`stops`) and gains by it, to its next stop.
+function pushCovered(
+  car: Car,
+  from: TrackCell | undefined,
+  info: TargetInfo,
+  plan: BotPlanContext | undefined,
+  stops: boolean,
+  pace: number
+): boolean {
+  if (info.push === undefined || !plan || !from) return true;
+  let cells =
+    (plan.raceLaps - (car.lapCount ?? 0)) * plan.spineLen - trackFwd(from, plan.lane1FwdByZone);
+  if (stops) {
+    const { now, later, never } = turnsLeft(car, from, plan);
+    const entry = cellsToFeeder(from, plan);
+    if (entry !== null && Math.min(now, later) < never) {
+      cells = Math.min(cells, now <= later ? entry : entry + plan.spineLen);
+    }
+  }
+  const rest = Math.max(0, cells - info.distance) * PUSH_COVER;
+  const wear = wearPerCell(car.setup, plan.resources);
+  const size = moveFactor(Math.min(pace, plan.resources.moveCap(car)));
+  const lockupTire = ((info.pushRisk ?? 0) / 100) * LOCKUP_TIRE;
+  return (
+    car.tire - info.tireCost - lockupTire >= rest * wear.tire * size.tire &&
+    car.fuel - info.fuelCost >= rest * wear.fuel * size.fuel
+  );
 }
 
 // What a push is expected to cost in score (#271): the odds times the cells it stops short, ten points each, and the
@@ -228,9 +261,16 @@ export function evaluateEasyTargets(
   // It plans no stop, but it does save fuel and tires on the way to the flag (#297).
   const pace =
     plan && from && from.laneIndex !== PIT_LANE ? sustainablePace(car, from, plan) : Infinity;
+  // A push it cannot afford to the flag (it plans no stop) is not ranked at all: its pick is among the best three, so a
+  // penalty alone would not keep it out.
+  trace.candidates = trace.candidates.filter((c) =>
+    pushCovered(car, from, c.info, plan, false, pace)
+  );
+  if (trace.candidates.length === 0) return { ...trace, selectedCellId: null };
   trace.candidates.forEach((c, i) => {
     c.score -=
-      paceCost(c.info.moveSpend ?? c.info.distance, c.info.push, pace) + lockupCost(c.info, 1);
+      paceCost(c.info.moveSpend ?? c.info.distance, c.info.push, pace, true) +
+      lockupCost(c.info, 1);
     // `follows` is only true when `plan`, `cellMap` and `from` exist
     if (follows && plan && cellMap) {
       const cell = cellMap.get(c.cellId);
@@ -390,7 +430,8 @@ export function evaluateNormalTargets(
     // remaining moves (no room for a lane change or a gap).
     // (pit-lane moves are priced into the stop decision itself).
     if (cell?.laneIndex !== PIT_LANE) {
-      score -= paceCost(info.moveSpend ?? info.distance, info.push, pace);
+      const covered = pushCovered(car, from, info, plan, true, pace);
+      score -= paceCost(info.moveSpend ?? info.distance, info.push, pace, covered);
     }
     if (movesLeft > 1 && cell?.laneIndex !== PIT_LANE) {
       const spend = info.moveSpend ?? info.distance;
