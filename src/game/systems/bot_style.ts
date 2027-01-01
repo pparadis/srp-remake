@@ -114,6 +114,10 @@ export const PACE_WEIGHT = 30;
 // Points a bot charges each point of a push over its cap, on top of the expected lock-up (#271): set so that bots push
 // on a few moves in a hundred (a cell gained is 10 points).
 export const PUSH_RELUCTANCE = 13;
+// A bot only gets that price while its tire and fuel after the push cover this share of the drive left to the flag or its
+// next stop; else it pays PACE_WEIGHT. At 1 bots hardly pushed in longer races (0.5% of moves over 8 laps); with no check
+// 0.9 of 4 cars ran dry there (0.2 without pushes, 0.45 at 0.8).
+export const PUSH_COVER = 0.8;
 
 // Easy: seeded noise on every score (points, 10 = one cell), and the chance it ignores its style.
 export const EASY_NOISE = 25;
