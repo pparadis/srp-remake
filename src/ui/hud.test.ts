@@ -400,6 +400,26 @@ describe('hud', () => {
     expect(pulses()).toBe(true);
   });
 
+  it('tooltip says what running through a corner costs, and how to save it [corners]', () => {
+    const hover = {
+      x: 1,
+      y: 2,
+      distance: 8,
+      moveSpend: 8,
+      tireCost: 11.2,
+      fuelCost: 3,
+      isPit: false,
+      tireBefore: 90,
+      fuelBefore: 90
+    };
+    renderHud(root, snap({ hover }));
+    expect(text(root, 'hud-tooltip')).not.toContain('bend:');
+    renderHud(root, snap({ hover: { ...hover, cornerTire: 1 } }));
+    expect(text(root, 'hud-tooltip')).toContain(
+      'Runs through the bend: +1.0% tire. Stop in it to save it.'
+    );
+  });
+
   it('tooltip says when a move is drafted, and when it is a slingshot', () => {
     const hover = {
       x: 1,

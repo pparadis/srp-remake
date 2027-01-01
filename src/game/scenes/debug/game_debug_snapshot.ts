@@ -84,6 +84,7 @@ export function buildGameDebugSnapshot(params: BuildGameDebugSnapshotParams) {
     isPitTrigger: info.isPitTrigger,
     ...(info.squeezePassed ? { squeezePassed: info.squeezePassed } : {}),
     ...(info.laneChanges ? { laneChanges: info.laneChanges } : {}),
+    ...(info.cornerTire ? { cornerTire: info.cornerTire } : {}),
     ...(info.drafted ? { drafted: true } : {}),
     ...(info.slingshot ? { slingshot: true } : {}),
     ...(info.slingshotCell ? { slingshotCell: true } : {}),

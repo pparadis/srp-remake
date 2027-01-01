@@ -2,6 +2,7 @@
 // must be embedded in a doc (diagrams.test.ts).
 import type { TrackData } from '../../src/game/types/track';
 import { blockersSvg } from './blockers';
+import { cornersSvg } from './corners';
 import { draftingSvg } from './drafting';
 import { laneChangePriceSvg } from './lane_change_price';
 import { lapsSvg } from './laps';
@@ -17,6 +18,7 @@ export function allDiagrams(track: TrackData): Map<string, string> {
     ['lane-change-pricing.svg', laneChangePriceSvg(ctx)],
     ['blockers.svg', blockersSvg(ctx)],
     ['pass-and-return.svg', passAndReturnSvg(ctx)],
+    ['corners.svg', cornersSvg(ctx)],
     ['squeeze.svg', squeezeSvg(ctx)],
     ['pit-exit-squeeze.svg', pitExitSqueezeSvg(ctx)],
     ['pit-entry.svg', pitEntrySvg(ctx)],

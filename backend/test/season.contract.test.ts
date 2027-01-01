@@ -285,3 +285,37 @@ test('two requests that resume one championship at once make one lobby, not two'
   const refused = results.find((r) => r.statusCode === 409)!;
   assert.equal((refused.json() as { code?: string }).code, 'season_running');
 });
+
+test('race options (#267): set by the host, fixed for the season, kept by the race and its history', async (t) => {
+  const { app, lobbyStore, raceStore, post, create, begin } = await start(t);
+  const { lobby, playerToken } = await create();
+  const patch = (settings: object) =>
+    app.inject({
+      method: 'PATCH',
+      url: `/api/v1/lobbies/${lobby.lobbyId}/settings`,
+      headers: bearer(playerToken),
+      payload: { settings }
+    });
+  assert.equal(lobby.settings.options, undefined);
+  assert.equal((await patch({ options: ['push'] })).statusCode, 400);
+  const on = (await patch({ options: ['corners'] })).json() as { lobby: PublicLobby };
+  assert.deepEqual(on.lobby.settings.options, ['corners']);
+
+  const started = await begin(lobby.lobbyId, playerToken);
+  assert.deepEqual(started.raceState!.options, ['corners']);
+  assert.deepEqual(started.season!.options, ['corners']);
+  await playRaceToEnd(app, lobby.lobbyId, playerToken, 'options');
+  await new Promise((resolve) => setImmediate(resolve));
+  const [summary] = await raceStore.list(1);
+  assert.deepEqual(summary!.options, ['corners']);
+  assert.deepEqual((await raceStore.get(summary!.id))!.log.options, ['corners']);
+
+  await post(`/lobbies/${lobby.lobbyId}/reset`, {}, playerToken);
+  assert.equal((await patch({ options: [] })).statusCode, 409);
+  assert.equal((await patch({ options: ['corners'], turnTimerSec: 30 })).statusCode, 200);
+
+  // a resumed season brings its options
+  delete lobbyStore.getLobby(lobby.lobbyId)!.season;
+  const resumed = await create({ resumeSeasonId: started.season!.id });
+  assert.deepEqual(resumed.lobby.settings.options, ['corners']);
+});

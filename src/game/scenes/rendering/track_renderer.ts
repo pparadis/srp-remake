@@ -69,6 +69,24 @@ function drawSurface(g: Phaser.GameObjects.Graphics, area: PitArea): void {
   drawKerb(g, area, (u) => area.edge(u) + KERB_WIDTH / 2 - 1);
 }
 
+// A quiet amber band across the lanes of each corner (#267), from half a cell before its first cell to half after.
+function drawCorners(
+  g: Phaser.GameObjects.Graphics,
+  area: PitArea,
+  corners: ReadonlyArray<{ from: number; to: number }>
+): void {
+  g.fillStyle(paint('amber'), 0.13);
+  const outer = OUTER_KERB + KERB_WIDTH / 2;
+  for (const corner of corners) {
+    const from = (corner.from - area.start - 0.5 + area.length) % area.length;
+    const to = from + ((corner.to - corner.from + area.length) % area.length) + 1;
+    g.fillPoints(
+      vectors([...area.line(from, to, LANE_1_EDGE), ...area.line(from, to, outer).reverse()]),
+      true
+    );
+  }
+}
+
 // The dashed white lines between the lanes: two dashes a cell.
 function drawLaneLines(g: Phaser.GameObjects.Graphics, area: PitArea): void {
   g.lineStyle(2, 0xffffff, 0.75);
@@ -181,6 +199,8 @@ interface DrawTrackParams {
   cellMap: CellMap;
   /** The pit boxes to colour (#332); the scene writes their numbers. */
   boxes: PitBoxView[];
+  /** The corners a move can run through, in lap positions. */
+  corners: ReadonlyArray<{ from: number; to: number }>;
   showForwardIndex: boolean;
   renderForwardIndexOverlay: () => void;
   /** Canvas pixels per world unit when the graphics is baked with `generateTexture` (1 when it is drawn as is). */
@@ -193,6 +213,7 @@ export function drawTrack(params: DrawTrackParams): void {
     track,
     cellMap,
     boxes,
+    corners,
     showForwardIndex,
     renderForwardIndexOverlay,
     scale = 1
@@ -203,6 +224,7 @@ export function drawTrack(params: DrawTrackParams): void {
 
   const area = pitArea(track);
   drawSurface(g, area);
+  drawCorners(g, area, corners);
   drawPitLines(g, area);
   drawBoxes(g, boxes);
   drawLaneLines(g, area);

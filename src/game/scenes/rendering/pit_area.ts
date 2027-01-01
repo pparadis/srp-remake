@@ -36,6 +36,8 @@ export interface PitBay {
 export interface PitArea {
   /** Length of the lap in lane-1 cells: `u` runs from 0 to here, from a little before the pit entry. */
   length: number;
+  /** The lane-1 cell at `u` 0, counted from the start line: a lap position less this is its `u`. */
+  start: number;
   /** The point at `u` along the lap, `inset` from the lane-1 line. */
   at: (u: number, inset: number) => Vec;
   /** How far the paved surface goes at `u`. */
@@ -111,10 +113,11 @@ export function pitArea(track: Pick<TrackData, 'cells'>): PitArea {
       return at(u, typeof inset === 'number' ? inset : inset(u));
     });
   };
+  const start = (((feeder - leave) % n) + n) % n;
   const join = lap.findIndex((c) => exit?.next.includes(c.id));
   if (!entry || !exit || feeder < 0 || join < 0) {
     const edge = () => LANE_1_EDGE;
-    return { length: n, at, line, edge, lane: null, bays: [], directions: new Map() };
+    return { length: n, start, at, line, edge, lane: null, bays: [], directions: new Map() };
   }
 
   // where a pit cell stands along the lap: from the nearest lane-1 cell, step by step to the foot of its distance
@@ -163,7 +166,7 @@ export function pitArea(track: Pick<TrackData, 'cells'>): PitArea {
       return [cell.id, { x: (b.x - a.x) / size, y: (b.y - a.y) / size }];
     })
   );
-  return { length: n, at, line, edge, lane, bays, directions };
+  return { length: n, start, at, line, edge, lane, bays, directions };
 }
 
 /**

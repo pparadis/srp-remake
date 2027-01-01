@@ -14,6 +14,7 @@ import {
   PERSONALITIES,
   type PersonalityKey
 } from '../systems/bot_style';
+import { raceOptions, type RaceOption } from '../rules/race_options';
 import { sortCarsByProgress } from '../systems/ordering_system';
 import { trackFwd } from '../systems/track_index';
 import {
@@ -72,6 +73,8 @@ export interface RaceState {
   // Per-race integer that decides every bot's personality (and Easy's dice); 0 = the neutral baseline.
   // Created at the boundary (server at race start, solo scene), never inside the engine.
   seed: number;
+  /** The options switched on for this race (`race_options.ts`); absent when none is. */
+  options?: RaceOption[];
 }
 
 /**
@@ -157,6 +160,7 @@ export function isGrid(grid: number[], n: number): boolean {
  *                0 is the neutral baseline (`?seed=0` in tests; pin with `BOT_SEED` on the server).
  * @param grid  - Optional explicit grid permutation (a reversed grid for season race 3).
  *                Must be a permutation of `0 .. seats.length - 1`; `gridSlots(seed)` is used when absent.
+ * @param options - The options switched on for the race; unknown names are dropped.
  */
 export function createRace(
   ctx: RaceContext,
@@ -165,7 +169,8 @@ export function createRace(
   seed = 0,
   // The grid slot of each car (a permutation of 0..seats - 1), for a race whose grid is not the seed's (a season's
   // reversed grid); `gridSlots(seed)` when absent.
-  grid?: number[]
+  grid?: number[],
+  options?: readonly RaceOption[]
 ): RaceState {
   if (grid && !isGrid(grid, seats.length)) {
     throw new Error(`Grid must give each of the ${seats.length} cars its own slot.`);
@@ -194,13 +199,15 @@ export function createRace(
   const resources = resourcesOf({ raceLaps }, ctx.trackIndex);
   const plan = buildPlanContext(ctx.trackIndex, raceLaps, resources);
   const suggested = bestSetup(raceLaps * plan.spineLen, plan);
+  const on = raceOptions(options);
   for (const car of cars) resources.gridSetup(car, suggested);
   return {
     cars,
     turn: { order: turnOrderOf(seed, cars.length, grid), index: 0 },
     raceLaps,
     winnerCarId: null,
-    seed
+    seed,
+    ...(on ? { options: on } : {})
   };
 }
 
@@ -241,7 +248,10 @@ export function computeTargets(
     resources.moveCap(car),
     Math.max(0, getRemainingBudget(car.moveCycle, resources.cycleBudget(car)))
   );
-  const costs = resources.wearRates(car.setup);
+  const costs = {
+    ...resources.wearRates(car.setup),
+    ...(state.options?.includes('corners') ? { corners: true } : {})
+  };
   // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
   // did so is in its tow for this move, whatever the leader has done since.
   const drafted = (car.draftTurns ?? 0) >= 1;
@@ -458,6 +468,7 @@ export function decideBotAction(
   const resources = resourcesOf(state, ctx.trackIndex);
   const plan: BotPlanContext = {
     ...buildPlanContext(ctx.trackIndex, state.raceLaps, resources),
+    ...(state.options?.includes('corners') ? { corners: ctx.trackIndex.corners } : {}),
     // Humans (and the autopilot standing in for one) have no style; bots draw theirs from the race seed.
     style:
       // A Hard car's later moves, played with the Normal policy inside its own lookahead, keep Hard's style.

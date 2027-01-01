@@ -1,3 +1,4 @@
+import type { RaceOption } from './rules/race_options';
 import Phaser from 'phaser';
 import { BootScene } from './scenes/boot_scene';
 import { RaceScene } from './scenes/race_scene';
@@ -9,6 +10,7 @@ import {
   REG_BOT_CARS,
   REG_ANIMATE,
   REG_BOT_LEVEL,
+  REG_RACE_OPTIONS,
   REG_HUMAN_CARS,
   REG_POSITION,
   REG_RACE_LAPS,
@@ -30,6 +32,7 @@ interface GameOptions {
   botCars: number;
   raceLaps: number;
   botLevel?: BotLevel;
+  options?: RaceOption[] | undefined;
   // Race seed (bot personalities, grid); 0 = neutral baseline.
   seed?: number;
   // A season race (#273): the bots' names and styles, and a reversed grid.
@@ -82,6 +85,7 @@ export function startGame(parent: HTMLElement, options: GameOptions) {
   game.registry.set(REG_BOT_CARS, options.botCars);
   game.registry.set(REG_RACE_LAPS, options.raceLaps);
   game.registry.set(REG_BOT_LEVEL, options.botLevel ?? 'normal');
+  game.registry.set(REG_RACE_OPTIONS, options.options);
   game.registry.set(REG_SEED, options.seed ?? 0);
   game.registry.set(REG_SEASON_CARS, options.season ?? null);
   game.registry.set(REG_SANDBOX, options.sandbox ?? false);

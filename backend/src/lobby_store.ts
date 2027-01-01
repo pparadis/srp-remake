@@ -1,3 +1,4 @@
+import { raceOptions } from '../../src/game/rules/race_options';
 import { randomInt, randomUUID } from 'node:crypto';
 import {
   activeSeatIndex,
@@ -98,7 +99,18 @@ function normalizeSettings(
     throw new LobbyError(400, `botLevel must be one of ${BOT_LEVEL_CHOICES.join(', ')}.`);
   }
   const season = input?.season ?? base.season;
-  return { trackId, totalCars, humanCars, botCars, raceLaps, turnTimerSec, botLevel, season };
+  const options = raceOptions(input?.options ?? base.options);
+  return {
+    trackId,
+    totalCars,
+    humanCars,
+    botCars,
+    raceLaps,
+    turnTimerSec,
+    botLevel,
+    season,
+    ...(options ? { options } : {})
+  };
 }
 
 // What a championship fixes once it runs (#273): the field, the level, and the track and laps (the calendar's).
@@ -109,7 +121,8 @@ const SEASON_FIXED = [
   'botLevel',
   'trackId',
   'raceLaps',
-  'season'
+  'season',
+  'options'
 ] as const;
 
 // A seat the lobby may take back while it waits: a guest who left or closed the tab. Never the host.
@@ -146,6 +159,7 @@ function toPublicRaceState(lobby: Lobby): RaceState | undefined {
     turnOrder: engine.turn.order,
     winnerCarId: engine.winnerCarId,
     seed: engine.seed,
+    ...(engine.options ? { options: engine.options } : {}),
     cars: engine.cars.map((car, i): RaceCarState => ({
       ...car,
       ...(car.style ? { style: sentStyle(car.style) } : {}),
@@ -244,10 +258,18 @@ export class LobbyStore {
   // The next race of the lobby's championship (a new championship when there is none, or it is over): the humans take
   // their names, the race is marked started, and the track and laps are the calendar's. Returns its index.
   private beginSeasonRace(lobby: Lobby): number {
-    const { humanCars, botCars, botLevel } = lobby.settings;
+    const { humanCars, botCars, botLevel, options } = lobby.settings;
     let season = lobby.season;
     if (!season || isSeasonFinished(season)) {
-      season = newSeason(newRaceSeed(), botCars, botLevel, Date.now(), humanCars, randomUUID());
+      season = newSeason(
+        newRaceSeed(),
+        botCars,
+        botLevel,
+        Date.now(),
+        humanCars,
+        randomUUID(),
+        options
+      );
     }
     const index = must(nextRaceIndex(season), 'next race of the championship');
     const names = Object.fromEntries(lobby.players.map((p) => [p.seatIndex + 1, p.name]));
@@ -297,8 +319,15 @@ export class LobbyStore {
     });
     const seed = seasonRace?.seed ?? newRaceSeed();
     const grid = season && seasonIndex !== undefined ? seasonGrid(season, seasonIndex) : undefined;
-    const engine = createRace(ctx, raceSeats, lobby.settings.raceLaps, seed, grid);
-    const log = startRaceLog(raceSeats, lobby.settings.raceLaps, seed, grid);
+    const engine = createRace(
+      ctx,
+      raceSeats,
+      lobby.settings.raceLaps,
+      seed,
+      grid,
+      lobby.settings.options
+    );
+    const log = startRaceLog(raceSeats, lobby.settings.raceLaps, seed, grid, engine.options);
     return {
       engine,
       log,
@@ -370,6 +399,7 @@ export class LobbyStore {
             botCars: resume.drivers.length - humanCars,
             totalCars: resume.drivers.length,
             botLevel: resume.botLevel,
+            options: resume.options ?? [],
             season: true
           }
         : rawSettings
@@ -513,7 +543,8 @@ export class LobbyStore {
     const nextSettings = normalizeSettings(patch, lobby.settings);
     if (lobby.season && !isSeasonFinished(lobby.season)) {
       for (const key of SEASON_FIXED) {
-        if (nextSettings[key] !== lobby.settings[key]) {
+        // by value: `options` is a list
+        if (JSON.stringify(nextSettings[key]) !== JSON.stringify(lobby.settings[key])) {
           throw new LobbyError(409, `${key} is fixed while a championship runs.`);
         }
       }

@@ -1,6 +1,7 @@
 // A scenario is a race position: the cars where the picture puts them, built with the engine's own tools
 // (createRace, the sandbox's placeCar / editCar), and read with the same entry point the game and the server use
 // (computeTargets). So squeeze, pit and draft options come from the engine, and a wrong example throws.
+import type { RaceOption } from '../../src/game/rules/race_options';
 import {
   applyAction,
   createRace,
@@ -29,6 +30,8 @@ export interface Scenario {
   zones: [number, number];
   /** state of "you" besides its cell (budget, draft run, lap, ...) */
   edit?: CarEdit;
+  /** race options that are on */
+  options?: RaceOption[];
 }
 
 export interface Position {
@@ -48,7 +51,7 @@ export function contextOf(track: TrackData): RaceContext {
  */
 export function positionOf(
   ctx: RaceContext,
-  s: Pick<Scenario, 'start' | 'cars' | 'edit' | 'carId' | 'serviced'>
+  s: Pick<Scenario, 'start' | 'cars' | 'edit' | 'carId' | 'serviced' | 'options'>
 ): Position {
   const you = s.carId ?? 1;
   // the other cars take the numbers that are left, in order
@@ -64,7 +67,9 @@ export function positionOf(
     ctx,
     Array.from({ length: seats }, (_n, i) => ({ isBot: false, ownerId: `P${i + 1}` })),
     5,
-    0
+    0,
+    undefined,
+    s.options
   );
   const shown = new Set(placed.map((p) => p.carId));
   state.cars = state.cars.filter((c) => shown.has(c.carId));

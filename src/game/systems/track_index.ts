@@ -1,5 +1,5 @@
 import type { TrackCell, TrackData } from '../types/track';
-import { PIT_LANE } from '../constants';
+import { CORNER_BEND_FACTOR, PIT_LANE } from '../constants';
 import { must } from '../must';
 import { bendFactors } from './bend_wear';
 
@@ -19,6 +19,13 @@ export interface TrackIndex {
   lapPos: Map<string, number>;
   // Tire wear multiplier of each main-lane cell: 1 on a straight, more in a bend (#297).
   bendFactor: Map<string, number>;
+  // The lap positions of the first and last lane-1 cell of each corner (#267).
+  corners: Corner[];
+}
+
+interface Corner {
+  from: number;
+  to: number;
 }
 
 const lane1Cache = new WeakMap<Map<string, TrackCell>, Map<number, number>>();
@@ -69,6 +76,8 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
   }
 
   const lane1FwdByZone = lane1FwdByZoneOf(cellMap);
+  const lapPos = lapPositions(track, spineCells, lane1FwdByZone);
+  const bendFactor = bendFactors(track);
   return {
     track,
     cellMap,
@@ -77,9 +86,30 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
     pitLineFwd,
     lane1FwdByZone,
     laneLength,
-    lapPos: lapPositions(track, spineCells, lane1FwdByZone),
-    bendFactor: bendFactors(track)
+    lapPos,
+    bendFactor,
+    corners: cornersOf(spineCells, lapPos, bendFactor)
   };
+}
+
+// The runs of sharply turning lane-1 cells, a run across the start line included.
+function cornersOf(
+  spineCells: TrackCell[],
+  lapPos: Map<string, number>,
+  bendFactor: Map<string, number>
+): Corner[] {
+  const spine = [...spineCells].sort((a, b) => a.zoneIndex - b.zoneIndex);
+  const bent = spine.map((c) => (bendFactor.get(c.id) ?? 1) >= CORNER_BEND_FACTOR);
+  const posAt = (i: number) =>
+    must(lapPos.get(must(spine.at(i), 'lane-1 cell').id), 'lap position');
+  const corners: Corner[] = [];
+  bent.forEach((isBent, i) => {
+    if (!isBent || bent.at(i - 1)) return;
+    let end = i;
+    while (bent[(end + 1) % spine.length]) end += 1;
+    corners.push({ from: posAt(i), to: posAt(end % spine.length) });
+  });
+  return corners;
 }
 
 /**
@@ -143,4 +173,32 @@ export function lapAhead(trackIndex: TrackIndex, from: TrackCell, to: TrackCell)
   const { lapPos, spineLen } = trackIndex;
   const d = (lapPos.get(to.id) ?? to.forwardIndex) - (lapPos.get(from.id) ?? from.forwardIndex);
   return Math.round((((d % spineLen) + spineLen) % spineLen) * 10) / 10;
+}
+
+/**
+ * The lap positions a move gains past the last cell of a corner it ran through (#267): 0 for a move that starts in a
+ * corner, ends in it, never gets to it, or touches the pit lane.
+ */
+export function cornerOvershoot(trackIndex: TrackIndex, from: TrackCell, to: TrackCell): number {
+  if (from.laneIndex === PIT_LANE || to.laneIndex === PIT_LANE) return 0;
+  const { lapPos, spineLen, corners } = trackIndex;
+  const start = lapPos.get(from.id) ?? from.forwardIndex;
+  const ahead = lapAhead(trackIndex, from, to);
+  const toPos = (pos: number) =>
+    Math.round(((((pos - start) % spineLen) + spineLen) % spineLen) * 10) / 10;
+  let overshoot = 0;
+  for (const corner of corners) {
+    const entry = toPos(corner.from);
+    const exit = toPos(corner.to);
+    // Starting inside the corner, its first cell is behind (further ahead than its last) or level.
+    if (entry > 0 && entry <= exit && ahead > exit) overshoot += ahead - exit;
+  }
+  return Math.round(overshoot * 10) / 10;
+}
+
+/** A main-lane cell of a corner, in any lane (by lap position): where the board shows the band. */
+export function inCorner(trackIndex: TrackIndex, cell: TrackCell): boolean {
+  if (cell.laneIndex === PIT_LANE) return false;
+  const pos = rankPosition(trackIndex, cell);
+  return trackIndex.corners.some((c) => pos >= c.from && pos <= c.to);
 }

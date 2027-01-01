@@ -112,6 +112,20 @@ const stores: Array<[string, () => RaceStore | Promise<RaceStore>]> = [
 ];
 
 for (const [name, make] of stores) {
+  test(`${name}: lists the options a race was played with (#267)`, async (t) => {
+    const store = await make();
+    t.after(() => store.close());
+    const race = finishedRace(1);
+    await store.insert(race);
+    const { id } = await store.insert({ ...race, log: { ...race.log, options: ['corners'] } });
+    const list = await store.list(10);
+    assert.deepEqual(
+      list.map((r) => r.options),
+      [['corners'], undefined]
+    );
+    assert.deepEqual((await store.get(id))!.options, ['corners']);
+  });
+
   test(`${name}: stores a race once, lists it newest first and gives it back whole`, async (t) => {
     const store = await make();
     t.after(() => store.close());

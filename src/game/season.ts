@@ -1,3 +1,4 @@
+import { raceOptions, type RaceOption } from './rules/race_options';
 import type { SeasonCars } from './race/season_cars';
 import { BOT_LEVELS, type BotLevel } from './types/car';
 import { MAX_SEED, styleKeyOf, unit, type PersonalityKey } from './systems/bot_style';
@@ -52,6 +53,8 @@ export interface Season {
   id: string;
   startedAt: number;
   botLevel: BotLevel;
+  /** The options of every race of it (`race_options.ts`); absent when none is on. */
+  options?: RaceOption[];
   drivers: SeasonDriver[];
   races: SeasonRace[];
 }
@@ -75,8 +78,10 @@ export function newSeason(
   botLevel: BotLevel,
   startedAt = Date.now(),
   humanCars = 1,
-  id = `${startedAt.toString(36)}-${seed.toString(36)}`
+  id = `${startedAt.toString(36)}-${seed.toString(36)}`,
+  options?: readonly RaceOption[]
 ): Season {
+  const on = raceOptions(options);
   const humanName = (carId: number) => (humanCars === 1 ? 'You' : `Player ${carId}`);
   const names = new Set<string>(Array.from({ length: humanCars }, (_human, i) => humanName(i + 1)));
   let dice = 0;
@@ -97,6 +102,7 @@ export function newSeason(
     id,
     startedAt,
     botLevel,
+    ...(on ? { options: on } : {}),
     drivers,
     races: SEASON_CALENDAR.map((race, i) => ({
       ...race,

@@ -71,6 +71,7 @@ import {
 import type { SandboxSnapshot } from '../../ui/sandbox_panel';
 import type { AppliedTurnSummary, PublicLobby, TurnSource } from '../../net/backend_api';
 import { toEngineRace } from '../../net/race_sync';
+import type { RaceOption } from '../rules/race_options';
 import { MAX_CARS } from './limits';
 import { logAction, startRaceLog, type RaceLog } from './race_log';
 import type { SeasonCars } from './season_cars';
@@ -84,6 +85,7 @@ export interface RaceSessionSetup extends SeasonCars {
   raceLaps: number;
   botLevel?: BotLevel;
   seed?: number;
+  options?: readonly RaceOption[] | undefined;
   /** `?sandbox`: starts in edit mode. */
   sandbox?: boolean;
 }
@@ -174,6 +176,7 @@ export class RaceSession {
   private readonly seed: number;
   private readonly styles: PersonalityKey[];
   private readonly grid: number[] | undefined;
+  private readonly options: readonly RaceOption[] | undefined;
   // Multiplayer: after sending a turn, wait for the server's race.state before accepting input.
   private awaitingServerUntil = 0;
   private moving = false;
@@ -195,6 +198,7 @@ export class RaceSession {
     this.seed = setup.seed ?? 0;
     this.styles = setup.styles ?? [];
     this.grid = setup.grid;
+    this.options = setup.options;
     setup.names?.forEach((name, i) => name && this.carNames.set(i + 1, name));
     this.sandbox = setup.sandbox === true;
     this.editing = this.sandbox;
@@ -277,8 +281,8 @@ export class RaceSession {
 
   private startRace(raceLaps: number) {
     const seats = this.buildSeats();
-    this.race = createRace(this.ctx, seats, raceLaps, this.seed, this.grid);
-    this.log = startRaceLog(seats, raceLaps, this.seed, this.grid);
+    this.race = createRace(this.ctx, seats, raceLaps, this.seed, this.grid, this.options);
+    this.log = startRaceLog(seats, raceLaps, this.seed, this.grid, this.race.options);
   }
 
   /** The race so far as an action log (#169); null online and after a sandbox edit, which no action describes. */
@@ -810,6 +814,7 @@ export class RaceSession {
   ): {
     shape: 'move' | 'slingshot' | 'push' | 'pit';
     tow: boolean;
+    corner?: boolean;
     risk: 'none' | 'low' | 'empty';
     plusOne: boolean;
   } {
@@ -822,6 +827,7 @@ export class RaceSession {
     return {
       shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
       tow: this.endsTucked(cell.id),
+      ...(info.cornerTire !== undefined ? { corner: true } : {}),
       // the pit lane is driven for free and ends at a stop: nothing to warn about there
       risk:
         cell.laneIndex === PIT_LANE
@@ -927,6 +933,7 @@ export class RaceSession {
       ...(target.slingshotCell ? { slingshotCell: true } : {}),
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
+      ...(target.cornerTire ? { cornerTire: target.cornerTire } : {}),
       ...(wornCap !== null ? { wornCap } : {}),
       tireBefore: tire,
       fuelBefore: this.activeCar.fuel,

@@ -1,3 +1,4 @@
+import type { RaceOption } from '../../src/game/rules/race_options';
 import type {
   RaceAction,
   RaceState as EngineRaceState,
@@ -48,6 +49,8 @@ export interface RaceState {
   winnerCarId: number | null;
   // Per-race seed: bot personalities and the grid (src/game/systems/bot_style.ts).
   seed: number;
+  // The options on for this race (#267); absent when none is.
+  options?: RaceOption[];
   cars: RaceCarState[];
   // Time left for the active human seat (server clock, so no client clock skew); absent without a timer.
   turnRemainingMs?: number;
@@ -97,6 +100,8 @@ export interface LobbySettings {
   // A championship of the fixed calendar (#273): the track and laps are the calendar's, and once it runs the cars and the
   // bot level are fixed.
   season: boolean;
+  // Options switched on for the race, or for the whole championship; absent when none is (#267).
+  options?: RaceOption[];
 }
 
 /**
