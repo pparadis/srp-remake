@@ -288,7 +288,12 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
       config.MAX_LOBBIES ?? DEFAULT_MAX_LOBBIES
     );
   const raceStore =
-    options.raceStore ?? createRaceStore(config.DATABASE_URL, config.DATABASE_URL_UNPOOLED);
+    options.raceStore ??
+    createRaceStore(config.DATABASE_URL, config.DATABASE_URL_UNPOOLED, (error) => {
+      // not the error itself: pg hangs the client, password included, on it
+      const { message, code } = error as Error & { code?: string };
+      app.log.warn({ code, reason: message }, 'database connection lost');
+    });
   app.addHook('onClose', async () => {
     await raceStore.close();
   });
