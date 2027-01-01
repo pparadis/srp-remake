@@ -176,29 +176,29 @@ export function lapAhead(trackIndex: TrackIndex, from: TrackCell, to: TrackCell)
 }
 
 /**
+ * How far ahead of lap position `pos` the last cell of `corner` is, or null when `pos` is in the corner. In it means less
+ * than half a position outside its first or last cell, as the board's band is drawn (outer lanes stand a tenth off).
+ */
+export function cornerExitAhead(corner: Corner, pos: number, spineLen: number): number | null {
+  const wrap = (d: number) => Math.round((((d % spineLen) + spineLen) % spineLen) * 10) / 10;
+  const intoBand = wrap(pos - corner.from + 0.5);
+  if (intoBand > 0 && intoBand < wrap(corner.to - corner.from) + 1) return null;
+  return wrap(corner.to - pos);
+}
+
+/**
  * The lap positions a move gains past the last cell of a corner it ran through (#267): 0 for a move that starts in a
  * corner, ends in it, never gets to it, or touches the pit lane.
  */
 export function cornerOvershoot(trackIndex: TrackIndex, from: TrackCell, to: TrackCell): number {
   if (from.laneIndex === PIT_LANE || to.laneIndex === PIT_LANE) return 0;
-  const { lapPos, spineLen, corners } = trackIndex;
-  const start = lapPos.get(from.id) ?? from.forwardIndex;
+  const { spineLen, corners } = trackIndex;
+  const start = rankPosition(trackIndex, from);
   const ahead = lapAhead(trackIndex, from, to);
-  const toPos = (pos: number) =>
-    Math.round(((((pos - start) % spineLen) + spineLen) % spineLen) * 10) / 10;
   let overshoot = 0;
   for (const corner of corners) {
-    const entry = toPos(corner.from);
-    const exit = toPos(corner.to);
-    // Starting inside the corner, its first cell is behind (further ahead than its last) or level.
-    if (entry > 0 && entry <= exit && ahead > exit) overshoot += ahead - exit;
+    const exit = cornerExitAhead(corner, start, spineLen);
+    if (exit !== null && ahead - exit >= 0.5) overshoot += ahead - exit;
   }
   return Math.round(overshoot * 10) / 10;
-}
-
-/** A main-lane cell of a corner, in any lane (by lap position): where the board shows the band. */
-export function inCorner(trackIndex: TrackIndex, cell: TrackCell): boolean {
-  if (cell.laneIndex === PIT_LANE) return false;
-  const pos = rankPosition(trackIndex, cell);
-  return trackIndex.corners.some((c) => pos >= c.from && pos <= c.to);
 }

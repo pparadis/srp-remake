@@ -3263,6 +3263,11 @@ body[data-screen='home'] #screen-home {
 }
 
 /* A checkbox with a line of explanation (the "share my races" setting). */
+/* the gap "Track and laps" and "Rivals" have above their fields */
+#lobbyOptionsBlock h2 {
+  margin-bottom: 6px;
+}
+
 .field.check {
   flex-direction: column;
   align-items: flex-start;
