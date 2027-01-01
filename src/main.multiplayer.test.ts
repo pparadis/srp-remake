@@ -421,7 +421,7 @@ describe('main multiplayer screens', () => {
         data: JSON.stringify({ event: 'race.state', payload: makeRaceLobby('lights', 0) })
       });
       await vi.waitFor(() => expect(startGame).toHaveBeenCalled());
-      expect(startGame.mock.calls[0]![1]).toMatchObject({ raceBegins: sawWaiting });
+      expect(startGame.mock.calls[0]![1].raceBegins).toBe(sawWaiting ? 'online' : undefined);
     });
 
     it('ignores an older lobby state that arrives late', async () => {

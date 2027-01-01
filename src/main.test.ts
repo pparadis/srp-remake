@@ -257,7 +257,7 @@ describe('main (solo flow)', () => {
         seed: expect.any(Number),
         hidpi: true,
         animate: false,
-        raceBegins: true
+        raceBegins: 'solo'
       });
     });
 
