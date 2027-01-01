@@ -30,8 +30,9 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   (`RaceStore.saveSeason`, an upsert into the `seasons` table of `PgRaceStore`, newest `MAX_STORED_SEASONS` kept,
   fire-and-forget like the history, the saves of one season chained so they land in order). `POST /lobbies` with
   `resumeSeasonId` opens a new lobby on a stored season (404 unknown, 409 over or held by a live lobby, 503
-  store down; the race that was running counts as a forfeit; the live-lobby check comes right before the lobby is made,
-  with no `await` between, and its 409 carries `code: 'season_running'`, the one 409 after which the home card stays).
+  store down; the race that was running counts as a forfeit; a FINISHED lobby with no socket is not live: it is removed
+  and its season, newer than the stored one if a save is pending, is the one resumed; the live-lobby check comes right
+  before the lobby is made, with no `await` between, and its 409 carries `code: 'season_running'`, the one 409 after which the home card stays).
   The browser keeps only `srp:online-season` (id and a line) for the home card's "Resume in a new lobby". The
   `race.state` of each turn leaves the table out (`toPublicLobby(lobby, false)`); only the winning turn's carries it,
   and `applyLobbyState` keeps the last one meanwhile. The backend bundles `src/game/season.ts` (and `player_name.ts`),

@@ -296,7 +296,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   if (!config.DEVICE_TOKEN_SECRET) {
     app.log.warn('DEVICE_TOKEN_SECRET is not set: device tokens will not survive a restart.');
   }
-  // lobby -> "player:clientCommandId" -> result. Dropped with the lobby when it is reaped.
+  // lobby -> "player:clientCommandId" -> result. Dropped with the lobby when it is removed.
   const dedupedResults = new Map<string, Map<string, TurnCommandResult>>();
   // Sockets, timers, the bot loop, the reaper and the heartbeat (#212).
   const {
@@ -313,6 +313,8 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     runPendingBotTurns,
     announceTurn,
     keepSeason,
+    hasSockets,
+    removeLobby,
     start: startRealtime,
     stop: stopRealtime
   } = createRealtime({
@@ -430,6 +432,25 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     return season;
   }
 
+  // Two lobbies on one championship would overwrite each other, and a race still running there is not a forfeit. A
+  // finished lobby nobody is connected to only waits for the reaper: it is removed now, and its championship, which may be
+  // newer than the stored one (saves are not awaited), is the one to carry on.
+  function takeOverSeason(stored: Season): Season {
+    const holder = lobbyStore.allLobbies().find((lobby) => lobby.season?.id === stored.id);
+    if (!holder?.season) return stored;
+    if (holder.status !== 'FINISHED' || hasSockets(holder.lobbyId)) {
+      throw new LobbyError(
+        409,
+        'That championship is already running in a lobby.',
+        'season_running'
+      );
+    }
+    const season = forfeitUnfinished(holder.season);
+    if (isSeasonFinished(season)) throw new LobbyError(409, 'That championship is over.');
+    removeLobby(holder.lobbyId);
+    return season;
+  }
+
   const serverInfo = async () => ({
     ok: true,
     lobbies: lobbyStore.count(),
@@ -446,21 +467,14 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     const body = createLobbySchema.parse(request.body);
     requirePageRules(request.headers.origin, body.rulesId);
     const resume = body.resumeSeasonId ? await loadSeasonToResume(body.resumeSeasonId) : undefined;
-    // Two lobbies on one championship would overwrite each other, and a race still running there is not a forfeit. Asked
-    // here, with no await before the lobby is made: two requests that both waited for the database cannot both pass.
-    if (resume && lobbyStore.allLobbies().some((lobby) => lobby.season?.id === resume.id)) {
-      throw new LobbyError(
-        409,
-        'That championship is already running in a lobby.',
-        'season_running'
-      );
-    }
+    // No await from here until the lobby is made: two requests that both waited for the database cannot both pass.
+    const season = resume && takeOverSeason(resume);
     const { lobby, host } = lobbyStore.createLobby(
       body.name,
       toSettingsPatch(body.settings),
-      resume
+      season
     );
-    keepSeason(resume);
+    keepSeason(season);
     const publicLobby = toPublicLobby(lobby);
     logMultiplayer('lobby.create', {
       lobbyId: lobby.lobbyId,

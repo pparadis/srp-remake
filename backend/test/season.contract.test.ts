@@ -197,6 +197,65 @@ test('a seat keeps its points: a bot fills it when nobody sits there, a newcomer
   assert.equal(next.races[1]!.started, true);
 });
 
+async function until(done: () => boolean) {
+  while (!done()) await new Promise((resolve) => setTimeout(resolve, 5));
+}
+
+test('a finished lobby nobody is connected to does not keep its championship (#273)', async (t) => {
+  const store = new MemoryRaceStore();
+  let stuck = false;
+  const lagging = Object.create(store) as MemoryRaceStore;
+  // once `stuck`, a save never lands: the store stays behind the lobby
+  lagging.saveSeason = (season) => (stuck ? new Promise<void>(() => {}) : store.saveSeason(season));
+  const lobbyStore = new LobbyStore();
+  const app = await createApp(
+    { ...TEST_CONFIG, HOST_GRACE_SECONDS: 0.05 },
+    { logger: false, lobbyStore, raceStore: lagging }
+  );
+  t.after(() => app.close());
+  await app.ready();
+  const post = (url: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/api/v1${url}`, payload });
+  const begin = async () => {
+    const created = (await post('/lobbies', { name: 'Host', settings: SETTINGS })).json() as {
+      lobby: PublicLobby;
+      playerToken: string;
+    };
+    const { lobbyId } = created.lobby;
+    const socket = await app.injectWS(`/ws?lobbyId=${lobbyId}&playerToken=${created.playerToken}`);
+    const started = await post(`/lobbies/${lobbyId}/start`, { playerToken: created.playerToken });
+    const id = (started.json() as { lobby: PublicLobby }).lobby.season!.id;
+    const resume = () => post('/lobbies', { name: 'Back', resumeSeasonId: id });
+    return { lobbyId, playerToken: created.playerToken, socket, resume };
+  };
+
+  // the host drops mid-race and the grace runs out
+  const dropped = await begin();
+  assert.equal((await dropped.resume()).statusCode, 409); // in a race
+  dropped.socket.terminate();
+  await until(() => lobbyStore.getLobby(dropped.lobbyId)!.status === 'FINISHED');
+  const results = await Promise.all([dropped.resume(), dropped.resume()]);
+  assert.deepEqual(results.map((r) => r.statusCode).sort(), [201, 409]);
+  const made = (results.find((r) => r.statusCode === 201)!.json() as { lobby: PublicLobby }).lobby;
+  assert.equal(made.season!.races[0]!.result?.forfeit, true);
+  assert.equal(lobbyStore.getLobby(dropped.lobbyId), undefined);
+  assert.equal((await dropped.resume()).statusCode, 409); // the new lobby is waiting
+
+  // a finished race: refused while somebody is still there, and the result the store has not got yet is kept
+  const raced = await begin();
+  stuck = true;
+  await playRaceToEnd(app, raced.lobbyId, raced.playerToken, 'season');
+  const result = lobbyStore.getLobby(raced.lobbyId)!.season!.races[0]!.result;
+  assert.ok(result);
+  assert.equal((await raced.resume()).statusCode, 409);
+  raced.socket.terminate();
+  await until(() => !lobbyStore.getLobby(raced.lobbyId)!.players[0]!.connected);
+  const res = await raced.resume();
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual((res.json() as { lobby: PublicLobby }).lobby.season!.races[0]!.result, result);
+  assert.equal(lobbyStore.getLobby(raced.lobbyId), undefined);
+});
+
 test('two requests that resume one championship at once make one lobby, not two', async (t) => {
   const store = new MemoryRaceStore();
   const slow = Object.create(store) as MemoryRaceStore;
