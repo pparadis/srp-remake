@@ -30,6 +30,7 @@ export const HARD_CANDIDATES = 3;
 // Rounds played on a copy: one whole move cycle, so that points saved or spent now have come back (#39).
 const ROUNDS = MOVE_CYCLE.moves;
 
+const RIVAL_ROLL = 50;
 // Value weights of a simulated position, in cells of progress.
 const VALUE = {
   win: 1e6,
@@ -104,7 +105,10 @@ function simulateCycle(
     if (getCurrentCarId(sim.turn) === meId && ++mine > ROUNDS) break;
     guard -= 1;
     const reply = deps.decideNormal(ctx, sim);
-    if (!deps.applyAction(ctx, sim, reply.action, reply.targets).ok) break;
+    // a fixed dice for every later push (#271): the race's real roll must not reach the decision
+    const next: RaceAction =
+      reply.action.type === 'move' ? { ...reply.action, roll: RIVAL_ROLL } : reply.action;
+    if (!deps.applyAction(ctx, sim, next, reply.targets).ok) break;
   }
   return sim;
 }
@@ -128,21 +132,28 @@ export function decideHardBotAction(
   const evaluated: BotDecisionTrace['candidates'] = [];
   let best: { cellId: string; value: number } | null = null;
   for (const candidate of top) {
-    const sim = simulateCycle(
-      ctx,
-      state,
-      car.carId,
-      actionFor(ctx, plan, car, candidate.cellId, candidate.info),
-      normal.targets,
-      deps
-    );
-    if (!sim) continue;
+    const action = actionFor(ctx, plan, car, candidate.cellId, candidate.info);
+    const valueWith = (first: RaceAction): number | null => {
+      const sim = simulateCycle(ctx, state, car.carId, first, normal.targets, deps);
+      return sim ? valueOf(ctx, sim, car.carId, plan) : null;
+    };
+    let simulated: number | null;
+    if (candidate.info.push && action.type === 'move') {
+      // both outcomes, weighed by the odds: never the dice of the race
+      const odds = (candidate.info.pushRisk ?? 0) / 100;
+      const locked = valueWith({ ...action, roll: 0 });
+      const clean = valueWith({ ...action, roll: 99 });
+      simulated = locked === null || clean === null ? null : odds * locked + (1 - odds) * clean;
+    } else {
+      simulated = valueWith(action);
+    }
+    if (simulated === null) continue;
     // What the Normal score knows beyond progress (budget cycle, resource worth, pit plan) is
     // kept, scaled to cells; the simulation adds what only the next turns can show.
     const extra =
       candidate.score -
       forwardGain(fromCell, ctx.cellMap.get(candidate.cellId), candidate.info.distance, plan) * 10;
-    const value = valueOf(ctx, sim, car.carId, plan) + VALUE.normalExtra * extra;
+    const value = simulated + VALUE.normalExtra * extra;
     evaluated.push({ cellId: candidate.cellId, info: candidate.info, score: value });
     if (!best || value > best.value) best = { cellId: candidate.cellId, value };
   }

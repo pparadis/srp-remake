@@ -56,6 +56,9 @@ interface Reach {
   pitDriveThroughs: number;
   /** moves that ran through a whole corner (#267) */
   ranThrough: number;
+  /** moves that pushed over the cap, and those that locked up (#271) */
+  pushes: number;
+  lockups: number;
 }
 
 /** The active car's targets on the track with their prices, with the pit entry as it is or taken by one more car. */
@@ -87,6 +90,8 @@ function play(
     slingshots: 0,
     slingshotOnly: 0,
     ranThrough: 0,
+    pushes: 0,
+    lockups: 0,
     squeezes: 0,
     squeezesByChoice: 0,
     pitOrSkips: 0,
@@ -141,6 +146,7 @@ function play(
         if ((car.draftTurns ?? 0) >= 1) reach.endedTucked += 1;
         if (info.slingshotOnly) reach.slingshotOnly += 1;
         if (info.cornerTire) reach.ranThrough += 1;
+        if (info.push) reach.pushes += 1;
         if (info.squeezePassed) reach.squeezes += 1;
         if (info.squeezePassed && !maySkip) reach.squeezesByChoice += 1;
         if ((info.laneChanges ?? 0) >= 2) reach.multiLaneChange += 1;
@@ -161,6 +167,7 @@ function play(
         }
       }
       reach.slingshots += state.cars.reduce((sum, c) => sum + (c.slingshots ?? 0), 0);
+      reach.lockups += state.cars.reduce((sum, c) => sum + (c.lockups ?? 0), 0);
     }
   }
   return reach;
@@ -180,6 +187,23 @@ describe.each([
     console.log(`${name}: moves that run through a corner ${share.toFixed(1)}%`);
     expect(share, 'moves that run through a corner, %').toBeGreaterThanOrEqual(least);
     expect(share, 'moves that run through a corner, %').toBeLessThanOrEqual(most);
+  });
+});
+
+describe.each([
+  { name: 'the oval', raceCtx: ctx },
+  { name: 'the big oval', raceCtx: bigCtx }
+])('the push option on, $name (#271) [push]', ({ name, raceCtx }) => {
+  const seeds = Array.from({ length: 10 }, (_slot, i) => i + 1);
+  const reach = play(raceCtx, [4, 8], seeds, 3, ['push_limit']);
+
+  it('bots push now and then, and some pushes lock up', () => {
+    const share = pct(reach.pushes, reach.moves);
+    const locked = pct(reach.lockups, reach.pushes).toFixed(0);
+    console.log(`${name}: pushes ${share.toFixed(1)}% of moves, ${locked}% lock up`);
+    expect(share, 'pushes, % of moves').toBeGreaterThanOrEqual(2);
+    expect(share, 'pushes, % of moves').toBeLessThanOrEqual(15);
+    expect(reach.lockups).toBeGreaterThan(0);
   });
 });
 

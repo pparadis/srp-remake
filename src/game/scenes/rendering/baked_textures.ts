@@ -182,6 +182,24 @@ export function cornerTexture(scene: Phaser.Scene): string {
   });
 }
 
+/** A push target (#271): a dashed red rim on the marker itself, inside the corner option's solid ring. */
+export function pushRingTexture(scene: Phaser.Scene): string {
+  return bakeCentred(scene, 'marker-push-ring', (ctx) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, MARKER_RADIUS, 0, Math.PI * 2);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    // eight dashes and gaps round the rim
+    const dash = (2 * Math.PI * MARKER_RADIUS) / 16;
+    ctx.setLineDash([dash * 1.2, dash * 0.8]);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = PALETTE.red;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+}
+
 /** The move leaves the tire under 10% or the fuel under 20%: a red "!" at the marker's upper right. */
 export function warningTexture(scene: Phaser.Scene): string {
   return bakeCentred(scene, 'marker-warning', (ctx) => {

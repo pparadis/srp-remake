@@ -1,5 +1,7 @@
 import {
   DRAFT_RANGE,
+  LOCKUP_SHORT,
+  LOCKUP_TIRE,
   NORMAL_MOVE_POINTS,
   OUTER_MAIN_LANE,
   PIT_LANE,
@@ -29,6 +31,7 @@ import {
   HARD_ADAPT,
   LANE_SPAN,
   PACE_WEIGHT,
+  PUSH_RELUCTANCE,
   PERSONALITIES
 } from './bot_style';
 import type { TargetInfo } from './movement_system';
@@ -124,7 +127,10 @@ export function evaluateAutopilotTargets(
   cellMap: Map<string, TrackCell>
 ): BotDecisionTrace {
   const heuristics = { ...DEFAULTS };
-  const entries = Array.from(targets.entries()).sort(([a], [b]) => a.localeCompare(b));
+  // It never pushes (#271): a lock-up would be the absent player's.
+  const entries = Array.from(targets.entries())
+    .filter(([, info]) => !info.push)
+    .sort(([a], [b]) => a.localeCompare(b));
   // ponytail: if only pit boxes are reachable we still pick one (a skip would be rejected as
   // moves_available and stall the race); the autopilot only avoids pitting when it has a choice.
   const nonPit = entries.filter(([, info]) => !info.isPitTrigger);
@@ -160,6 +166,19 @@ export function evaluateAutopilotTargets(
     candidates,
     selectedCellId
   };
+}
+
+// The score a move loses for running faster than the car can keep to the flag. A push by a car with nothing to save
+// (#271) is only charged PUSH_RELUCTANCE a point: it takes its points from later moves, not from the tank.
+function paceCost(spend: number, push: number | undefined, pace: number): number {
+  if (push !== undefined && spend - push <= pace) return push * PUSH_RELUCTANCE;
+  return Math.max(0, spend - pace) * PACE_WEIGHT;
+}
+
+// What a push is expected to cost in score (#271): the odds times the cells it stops short, ten points each, and the
+// flat spot. Bots read the odds, never the dice.
+function lockupCost(info: TargetInfo, tireWeight: number): number {
+  return ((info.pushRisk ?? 0) / 100) * (LOCKUP_SHORT * 10 + LOCKUP_TIRE * tireWeight);
 }
 
 // ---- Easy: the plain score with seeded noise ----------------------------------------------------
@@ -210,8 +229,8 @@ export function evaluateEasyTargets(
   const pace =
     plan && from && from.laneIndex !== PIT_LANE ? sustainablePace(car, from, plan) : Infinity;
   trace.candidates.forEach((c, i) => {
-    const overPace = Math.max(0, (c.info.moveSpend ?? c.info.distance) - pace);
-    c.score -= overPace * PACE_WEIGHT;
+    c.score -=
+      paceCost(c.info.moveSpend ?? c.info.distance, c.info.push, pace) + lockupCost(c.info, 1);
     // `follows` is only true when `plan`, `cellMap` and `from` exist
     if (follows && plan && cellMap) {
       const cell = cellMap.get(c.cellId);
@@ -365,11 +384,13 @@ export function evaluateNormalTargets(
       score -= cornerApproachCost(cell, pace, car.setup, weights.tire, plan);
     }
 
+    score -= lockupCost(info, weights.tire);
+
     // Budget cycle: unspendable leftovers are lost, and a spend above the even share starves the
     // remaining moves (no room for a lane change or a gap).
     // (pit-lane moves are priced into the stop decision itself).
     if (cell?.laneIndex !== PIT_LANE) {
-      score -= Math.max(0, (info.moveSpend ?? info.distance) - pace) * PACE_WEIGHT;
+      score -= paceCost(info.moveSpend ?? info.distance, info.push, pace);
     }
     if (movesLeft > 1 && cell?.laneIndex !== PIT_LANE) {
       const spend = info.moveSpend ?? info.distance;

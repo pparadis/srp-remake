@@ -34,6 +34,8 @@ import {
 import { draftAhead } from '../systems/draft_system';
 import { resourcesOf } from '../systems/resource_system';
 import { advancePitPenalty, applyPitStop } from '../systems/pit_system';
+import { lockUp, pushTargets } from '../systems/push_system';
+import { lockupRoll } from '../systems/bot_style';
 import { spawnCars } from '../systems/spawn_system';
 import { buildTrackIndex, type TrackIndex } from '../systems/track_index';
 import { advanceTurn, getCurrentCarId, type TurnState } from '../systems/turn_system';
@@ -83,7 +85,9 @@ export interface RaceState {
  * All four are logged to `RaceLog` and must be replayable deterministically.
  */
 export type RaceAction =
-  | { type: 'move'; targetCellId: string }
+  // `roll` (0 to 99) decides a push's lock-up when it is not the seed's dice: the server draws it online (#271), and
+  // Hard's lookahead tries both outcomes with it.
+  | { type: 'move'; targetCellId: string; roll?: number }
   | { type: 'pit'; targetCellId: string; setup: CarSetup }
   // Grid setup: compound, pressures and wing, free, before the car's first turn is played. Does not end the turn.
   | { type: 'setup'; setup: CarSetup }
@@ -255,17 +259,18 @@ export function computeTargets(
   // `draftTurns` counts the moves in a row that ENDED tucked in behind a car (set in applyAction): the car that
   // did so is in its tow for this move, whatever the leader has done since.
   const drafted = (car.draftTurns ?? 0) >= 1;
+  const options = {
+    box: car.carId,
+    drafted,
+    slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS,
+    slingshotCell: resources.moveCap(car) === resources.moveCap({ ...car, tire: 100, fuel: 100 })
+  };
   const normal = computeValidTargets(
     ctx.trackIndex,
     car.cellId,
     occupied,
     maxSteps,
-    {
-      box: car.carId,
-      drafted,
-      slingshotReady: (car.draftTurns ?? 0) >= DRAFT_SLINGSHOT_TURNS,
-      slingshotCell: resources.moveCap(car) === resources.moveCap({ ...car, tire: 100, fuel: 100 })
-    },
+    options,
     costs
   );
   if (car.state !== 'ACTIVE') return normal;
@@ -277,8 +282,11 @@ export function computeTargets(
     costs,
     drafted
   );
+  const push = state.options?.includes('push_limit')
+    ? pushTargets(ctx.trackIndex, car, occupied, resources, options, costs)
+    : [];
   // A cell a normal move reaches stays a normal move, dearer in points or not: nobody pays tire for it unasked.
-  return new Map([...squeeze, ...normal]);
+  return new Map([...push, ...squeeze, ...normal]);
 }
 
 /**
@@ -288,7 +296,8 @@ export function computeTargets(
 function hasWayOut(ctx: RaceContext, car: Car, targets: Map<string, TargetInfo>): boolean {
   const inPit = ctx.cellMap.get(car.cellId)?.laneIndex === PIT_LANE;
   return [...targets].some(
-    ([id, info]) => !info.squeezePassed && (inPit || ctx.cellMap.get(id)?.laneIndex !== PIT_LANE)
+    ([id, info]) =>
+      !info.squeezePassed && !info.push && (inPit || ctx.cellMap.get(id)?.laneIndex !== PIT_LANE)
   );
 }
 
@@ -375,6 +384,7 @@ export function applyAction(
   const fromCell = ctx.cellMap.get(car.cellId) ?? null;
   const fromCellId = car.cellId;
   let moveSpend = 0;
+  let lockedUp = false;
 
   if (action.type === 'setup') {
     if (car.setupLocked) return { ok: false, reason: 'setup_locked' };
@@ -407,10 +417,27 @@ export function applyAction(
     }
     if (action.type === 'move') {
       if (check.isPitStop) return { ok: false, reason: 'use_pit_action' };
-      applyMove(car, fromCell, targetCell, check.info, check.moveSpend, ctx.trackIndex.pitLineFwd);
+      let { info } = check;
+      let landing = targetCell;
+      if (info.push) {
+        const pushes = car.pushes ?? 0;
+        const roll = action.roll ?? lockupRoll(state.seed, car.carId, pushes);
+        lockedUp = roll < must(info.pushRisk, 'odds of a push');
+        car.pushes = pushes + 1;
+        if (lockedUp) {
+          car.lockups = (car.lockups ?? 0) + 1;
+          const occupied = new Set(state.cars.map((c) => c.cellId));
+          ({ cell: landing, info } = lockUp(ctx.trackIndex, fromCell, targetCell, occupied, info, {
+            ...resources.wearRates(car.setup),
+            ...(state.options?.includes('corners') ? { corners: true } : {})
+          }));
+        }
+      }
+      applyMove(car, fromCell, landing, info, check.moveSpend, ctx.trackIndex.pitLineFwd);
       car.setupLocked = true;
       moveSpend = check.moveSpend;
-      if (check.info.slingshot) {
+      // a locked-up move did not get there, so its slingshot is not used up
+      if (info.slingshot && !lockedUp) {
         car.slingshots = (car.slingshots ?? 0) + 1;
         car.draftTurns = 0; // used up (#345): this move is the first of a new run when it ends tucked in
       }
@@ -431,7 +458,9 @@ export function applyAction(
   // A setup returned above (it is not a turn). Here the turn was played: a move that ends tucked in behind a car adds
   // to the run (it carries to the car's next move); a move that ends elsewhere, a skip or a pit stop breaks it.
   car.draftTurns =
-    action.type === 'move' && isDrafting(ctx, state, car) ? (car.draftTurns ?? 0) + 1 : 0;
+    action.type === 'move' && !lockedUp && isDrafting(ctx, state, car)
+      ? (car.draftTurns ?? 0) + 1
+      : 0;
 
   const winner = findWinner(state);
   if (winner) {

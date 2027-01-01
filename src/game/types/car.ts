@@ -45,4 +45,7 @@ export interface Car {
   draftTurns?: number;
   // Slingshot moves this car has played (a counter, so a client can tell from two states that one just landed).
   slingshots?: number;
+  // With the push option (#271): pushes played (the next one's dice) and those that locked up. Absent until the first.
+  pushes?: number;
+  lockups?: number;
 }

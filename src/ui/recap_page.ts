@@ -84,6 +84,7 @@ function flags(move: RecapMove, nameOf: (id: number) => string): string {
     move.passed.length > 0 ? `passes ${move.passed.map(nameOf).join(', ')}` : '',
     move.squeeze ? 'push past' : '',
     move.slingshot ? 'slingshot' : '',
+    move.lockup ? 'locked up' : '',
     move.tow ? 'in the tow' : ''
   ]
     .filter(Boolean)

@@ -94,6 +94,11 @@ every route to one cell runs through the same corner.
 
 See [`leader-first`](features.md#leader-first). `nextTurn` sorts only when `turn.index` comes back to 0.
 
+### Push (#271)
+
+A race option; the rule is in [`push`](features.md#push). `pushTargets` (`push_system.ts`) runs the route search again
+with the cap raised by 2 and keeps the main-lane cells over the cap. A lock-up lands 3 cells back along `movePath`.
+
 ## Lane Change Rules
 
 See [`one-lane-a-move`](features.md#one-lane-a-move) and [`no-sideways-change`](features.md#no-sideways-change). Both are

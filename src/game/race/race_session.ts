@@ -689,17 +689,23 @@ export class RaceSession {
     );
   }
 
-  private readonly moveSounds = new Map<number, { points: number; tire: number }>();
+  private readonly moveSounds = new Map<number, { points: number; tire: number; lockup?: true }>();
 
   /** What `carId`'s last move sounds like: its size, the tires it set off on, and whether it is the local car. */
-  moveSoundOf(carId: number): { points: number; tire: number; mine: boolean } | null {
+  moveSoundOf(
+    carId: number
+  ): { points: number; tire: number; lockup?: true; mine: boolean } | null {
     const move = this.moveSounds.get(carId);
     return move ? { ...move, mine: carId === this.localCar()?.carId } : null;
   }
 
   private recordMove(prev: Car, car: Car, path: string[], moveSpend: number | null) {
     // a server state that rolled the move cycle over has no spend: the cells driven are close enough
-    this.moveSounds.set(car.carId, { points: moveSpend ?? path.length - 1, tire: prev.tire });
+    this.moveSounds.set(car.carId, {
+      points: moveSpend ?? path.length - 1,
+      tire: prev.tire,
+      ...((car.lockups ?? 0) > (prev.lockups ?? 0) ? { lockup: true as const } : {})
+    });
     const pit = car.tire > prev.tire || car.fuel > prev.fuel;
     const progress = this.cellsFromStart(car);
     const moves = this.carMoves.get(car.carId) ?? [];
@@ -816,6 +822,7 @@ export class RaceSession {
         fuel: car.fuel,
         setup: car.setup,
         slingshots: car.slingshots ?? 0,
+        lockups: car.lockups ?? 0,
         draftTurns: car.draftTurns ?? 0
       }))
     });
@@ -881,6 +888,8 @@ export class RaceSession {
     corner?: boolean;
     risk: 'none' | 'low' | 'empty';
     plusOne: boolean;
+    /** A push target's lock-up odds, in percent (#271). */
+    lockup?: number;
   } {
     // the way to a stop, which refills both, so no warning (the step into the pits does cost tire and fuel)
     if (info.isPitTrigger || cell.tags?.includes('PIT_ENTRY')) {
@@ -892,6 +901,7 @@ export class RaceSession {
       shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
       tow: this.endsTucked(cell.id),
       ...(info.cornerTire !== undefined ? { corner: true } : {}),
+      ...(info.pushRisk !== undefined ? { lockup: info.pushRisk } : {}),
       // the pit lane is driven for free and ends at a stop: nothing to warn about there
       risk:
         cell.laneIndex === PIT_LANE
@@ -998,6 +1008,7 @@ export class RaceSession {
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
       ...(target.cornerTire ? { cornerTire: target.cornerTire } : {}),
+      ...(target.pushRisk !== undefined ? { pushRisk: target.pushRisk } : {}),
       ...(wornCap !== null ? { wornCap } : {}),
       tireBefore: tire,
       fuelBefore: this.activeCar.fuel,
@@ -1122,7 +1133,8 @@ export class RaceSession {
       ),
       ...(this.sandbox ? { sandbox: this.editing ? ('edit' as const) : ('play' as const) } : {}),
       boxedIn,
-      pitOrSkip: this.validTargets.size > 0 && this.canSkip() && !boxedIn,
+      // push targets are never a reason not to skip (#271)
+      pitOrSkip: [...this.validTargets.values()].some((t) => !t.push) && this.canSkip() && !boxedIn,
       pitLaneBlocked:
         this.validTargets.size === 0 &&
         this.activeCar.state === 'ACTIVE' &&

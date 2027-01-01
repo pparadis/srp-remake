@@ -2,7 +2,7 @@
 // it after each action and online after each server state, so both say the same things. It reads the difference
 // between the states, so a state that carries several turns is said once, as one change.
 import { computeTargets, type RaceContext, type RaceState } from '../race/race_engine';
-import { WORN_TIRES } from '../constants';
+import { LOCKUP_SHORT, WORN_TIRES } from '../constants';
 import { must } from '../must';
 import type { Car } from '../types/car';
 import { lapInProgress } from './lap_progress';
@@ -82,12 +82,18 @@ export function feedLines(
       const cells = Math.round(progress(car) - progress(prev));
       const lane =
         from.laneIndex !== to.laneIndex ? `lane ${from.laneIndex} → ${to.laneIndex}` : '';
+      const lockedUp = (car.lockups ?? 0) > (prev.lockups ?? 0);
       const pushed =
-        prev === onTurn && computeTargets(ctx, before, prev).get(car.cellId)?.squeezePassed;
+        !lockedUp &&
+        prev === onTurn &&
+        computeTargets(ctx, before, prev).get(car.cellId)?.squeezePassed;
       const slingshot = (car.slingshots ?? 0) > (prev.slingshots ?? 0);
       const push = pushed ? `push past ${pushed} car${pushed > 1 ? 's' : ''}` : '';
       const how = [lane, push, slingshot ? 'slingshot' : ''].filter(Boolean);
       say('move', car, [`${label}${cells > 0 ? ` +${cells} cells` : ' moves'}`, ...how].join(', '));
+      if (lockedUp) {
+        say('warn', car, `${label} locked up pushing: ${LOCKUP_SHORT} cells short`);
+      }
     }
 
     const passed = after.cars.filter(

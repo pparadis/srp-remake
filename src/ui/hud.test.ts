@@ -420,6 +420,25 @@ describe('hud', () => {
     );
   });
 
+  it('tooltip and card button say the odds of a push [push]', () => {
+    const hover = {
+      x: 1,
+      y: 2,
+      distance: 10,
+      moveSpend: 10,
+      tireCost: 5,
+      fuelCost: 3,
+      isPit: false,
+      tireBefore: 90,
+      fuelBefore: 90,
+      pushRisk: 25
+    };
+    renderHud(root, snap({ hover }));
+    expect(text(root, 'hud-tooltip')).toContain('Push: 25% lock-up (3 cells short, -3% tire)');
+    renderHud(root, snap({ selection: hover }));
+    expect(text(root, 'hud-select-confirm')).toBe('Push here (25% lock-up)');
+  });
+
   it('tooltip says when a move is drafted, and when it is a slingshot', () => {
     const hover = {
       x: 1,
