@@ -714,6 +714,26 @@ describe('RaceSession: solo', () => {
     expect(session.drainFeel().filter((e) => e.type === 'slingshot')).toHaveLength(0);
   });
 
+  it('says what each moved car sounds like: its size, the tires it set off on, and which one is mine (#286)', () => {
+    const session = solo({ botCars: 1 });
+    const me = session.localCar()!;
+    expect(session.moveSoundOf(me.carId)).toBeNull();
+    session.recomputeTargets();
+    me.tire = 12;
+    session.recomputeTargets();
+    const action = furthestMove(session);
+    const target = session.validTargets.get((action as { targetCellId: string }).targetCellId)!;
+    const points = session.moveSpendOf(
+      target,
+      session.cellMap.get((action as { targetCellId: string }).targetCellId)!.laneIndex
+    );
+    expect(session.applyLocal(action)).toBe(true);
+    session.runBots();
+    expect(session.moveSoundOf(me.carId)).toEqual({ points, tire: 12, mine: true });
+    const bot = session.cars.find((car) => car.isBot)!;
+    expect(session.moveSoundOf(bot.carId)).toMatchObject({ mine: false });
+  });
+
   it('keeps a race log that replays to the race it played, and drops it once the sandbox edits the race (#169)', () => {
     const session = solo({ botCars: 3, raceLaps: 2, botLevel: 'normal' });
     for (let turn = 0; turn < 120 && !session.finished; turn += 1) playMyTurn(session);

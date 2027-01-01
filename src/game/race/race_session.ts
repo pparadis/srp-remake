@@ -643,7 +643,17 @@ export class RaceSession {
     );
   }
 
+  private readonly moveSounds = new Map<number, { points: number; tire: number }>();
+
+  /** What `carId`'s last move sounds like: its size, the tires it set off on, and whether it is the local car. */
+  moveSoundOf(carId: number): { points: number; tire: number; mine: boolean } | null {
+    const move = this.moveSounds.get(carId);
+    return move ? { ...move, mine: carId === this.localCar()?.carId } : null;
+  }
+
   private recordMove(prev: Car, car: Car, path: string[], moveSpend: number | null) {
+    // a server state that rolled the move cycle over has no spend: the cells driven are close enough
+    this.moveSounds.set(car.carId, { points: moveSpend ?? path.length - 1, tire: prev.tire });
     const pit = car.tire > prev.tire || car.fuel > prev.fuel;
     const progress = this.cellsFromStart(car);
     const moves = this.carMoves.get(car.carId) ?? [];

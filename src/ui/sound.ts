@@ -1,14 +1,14 @@
 // Tiny WebAudio synth: no asset files. Silent until the first user gesture (autoplay policy),
 // while muted, and in test builds. The mute flag lives in localStorage["srp:muted"].
+import { MOVE_BUDGET, NORMAL_MOVE_POINTS, WORN_TIRES } from '../game/constants';
 
-type SoundEvent = 'move' | 'lap' | 'finish' | 'low' | 'turn' | 'slingshot' | 'draft' | 'ready';
+type SoundEvent = 'lap' | 'finish' | 'low' | 'turn' | 'slingshot' | 'draft' | 'ready';
 
 /** [frequency Hz, start s, length s] per note. */
 const TONES: Record<
   SoundEvent,
   { wave: 'sine' | 'square' | 'triangle'; gain: number; notes: Array<[number, number, number]> }
 > = {
-  move: { wave: 'triangle', gain: 0.05, notes: [[330, 0, 0.06]] },
   turn: { wave: 'sine', gain: 0.09, notes: [[880, 0, 0.1]] },
   lap: {
     wave: 'sine',
@@ -71,6 +71,55 @@ export function shouldPlay(event: SoundEvent, muted: boolean): boolean {
   return !muted && event in TONES;
 }
 
+// Every number of a car's move sound, to tune by ear.
+const ENGINE = {
+  /** Pitch in Hz: base + perPoint * move points. */
+  baseHz: 80,
+  perPointHz: 30,
+  /** Length in s: base + perPoint * move points. */
+  baseS: 0.07,
+  perPointS: 0.015,
+  /** A big move (this many points or more) revs up to `sweep` times its pitch. */
+  bigFrom: NORMAL_MOVE_POINTS,
+  sweep: 1.5,
+  gain: 0.05,
+  /** Other cars, engine and squeal, as a share of mine. */
+  others: 0.3
+} as const;
+
+const SQUEAL = {
+  hz: 1800,
+  q: 5,
+  /** A move this long squeals on any tires. */
+  fastFrom: MOVE_BUDGET.baseMax,
+  /** [gain, length s]: a fast move on good tires, then tires below 25%, 17% and 10%. */
+  levels: [
+    [0.2, 0.1],
+    [0.28, 0.14],
+    [0.38, 0.18],
+    [0.5, 0.24]
+  ]
+} as const;
+
+/** What one move sounds like. `tire` is what the car had when it set off. */
+export function moveSound(points: number, tire: number, mine: boolean) {
+  const share = mine ? 1 : ENGINE.others;
+  const hz = ENGINE.baseHz + ENGINE.perPointHz * points;
+  const marks = WORN_TIRES.filter((mark) => tire < mark.below).length;
+  const squeal = marks
+    ? SQUEAL.levels[marks]
+    : points >= SQUEAL.fastFrom
+      ? SQUEAL.levels[0]
+      : undefined;
+  return {
+    hz,
+    endHz: points >= ENGINE.bigFrom ? hz * ENGINE.sweep : hz,
+    length: ENGINE.baseS + ENGINE.perPointS * points,
+    gain: ENGINE.gain * share,
+    squeal: squeal ? { gain: squeal[0] * share, length: squeal[1] } : null
+  };
+}
+
 const MUTE_KEY = 'srp:muted';
 
 export function isMuted(): boolean {
@@ -98,12 +147,47 @@ export function currentlyMuted() {
 
 type Ctx = Pick<
   AudioContext,
-  'currentTime' | 'destination' | 'state' | 'resume' | 'createOscillator' | 'createGain'
+  | 'currentTime'
+  | 'destination'
+  | 'state'
+  | 'resume'
+  | 'createOscillator'
+  | 'createGain'
+  | 'sampleRate'
+  | 'createBuffer'
+  | 'createBufferSource'
+  | 'createBiquadFilter'
 >;
 
 /** `makeContext` is injectable so the scheduling can be tested without a browser. */
 export function createSynth(makeContext: () => Ctx | null, muted: () => boolean = currentlyMuted) {
   let ctx: Ctx | null = null;
+
+  // a gain that starts at `gain` and has died away after `length`
+  function fading(audio: Ctx, gain: number, at: number, length: number) {
+    const amp = audio.createGain();
+    amp.gain.setValueAtTime(gain, at);
+    amp.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    amp.connect(audio.destination);
+    return amp;
+  }
+
+  // a short burst of noise through a narrow band: the tires
+  function playSqueal(audio: Ctx, gain: number, length: number) {
+    const t0 = audio.currentTime;
+    const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    const band = audio.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = SQUEAL.hz;
+    band.Q.value = SQUEAL.q;
+    source.connect(band).connect(fading(audio, gain, t0, length));
+    source.start(t0);
+  }
+
   return {
     /** Call from a user gesture: browsers only let audio start from one. */
     unlock() {
@@ -121,15 +205,30 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
         const t0 = ctx.currentTime;
         for (const [freq, start, length] of notes) {
           const osc = ctx.createOscillator();
-          const amp = ctx.createGain();
           osc.type = wave;
           osc.frequency.value = freq;
-          amp.gain.setValueAtTime(gain, t0 + start);
-          amp.gain.exponentialRampToValueAtTime(0.0001, t0 + start + length);
-          osc.connect(amp).connect(ctx.destination);
+          osc.connect(fading(ctx, gain, t0 + start, length));
           osc.start(t0 + start);
           osc.stop(t0 + start + length + 0.02);
         }
+      } catch {
+        // audio is a nicety, never a failure
+      }
+    },
+    /** One car's move: the engine, and the tires when the move is hard on them. */
+    playMove(points: number, tire: number, mine: boolean) {
+      if (!ctx || muted()) return;
+      try {
+        const { hz, endHz, length, gain, squeal } = moveSound(points, tire, mine);
+        const t0 = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(hz, t0);
+        osc.frequency.exponentialRampToValueAtTime(endHz, t0 + length);
+        osc.connect(fading(ctx, gain, t0, length));
+        osc.start(t0);
+        osc.stop(t0 + length + 0.02);
+        if (squeal) playSqueal(ctx, squeal.gain, squeal.length);
       } catch {
         // audio is a nicety, never a failure
       }
@@ -142,6 +241,7 @@ const synth = createSynth(() =>
 );
 
 export const play = synth.play;
+export const playMove = synth.playMove;
 
 /** Arms the first-gesture unlock; main.ts calls it once. */
 export function initSound() {

@@ -21,7 +21,7 @@ import {
 } from '../constants';
 import type { TargetInfo } from '../systems/movement_system';
 import type { FeelEvent } from '../systems/feel_events';
-import { play } from '../../ui/sound';
+import { play, playMove } from '../../ui/sound';
 import { Confetti } from './ui/confetti';
 import { carSprite } from '../systems/spawn_system';
 import type { RaceAction } from '../race/race_engine';
@@ -706,6 +706,8 @@ export class RaceScene extends Phaser.Scene {
         if (!this.animationsFrozen) this.confetti = new Confetti(this);
         play('finish');
         break;
+      case 'move':
+        break; // each car's engine sounds as its glide sets off (syncTokens)
       default:
         play(event.type);
     }
@@ -751,7 +753,8 @@ export class RaceScene extends Phaser.Scene {
     carId: number,
     toCellId: string,
     afterCarId: number | null = null,
-    capMs: number = GLIDE.maxMs
+    capMs: number = GLIDE.maxMs,
+    onSetOff?: () => void
   ) {
     const token = this.carTokens.get(carId);
     const cell = this.cellMap.get(toCellId);
@@ -800,7 +803,10 @@ export class RaceScene extends Phaser.Scene {
       paused: before !== undefined, // starts when the glide before it ends (see below)
       ease: 'Sine.easeInOut',
       // the trail shows when the car sets off, not while it waits for the cars before it
-      onStart: () => this.showTrail(carId),
+      onStart: () => {
+        this.showTrail(carId);
+        onSetOff?.();
+      },
       onUpdate: (counter: Phaser.Tweens.Tween) => {
         const t = counter.getValue() ?? 0;
         path.getPoint(t, here);
@@ -838,6 +844,11 @@ export class RaceScene extends Phaser.Scene {
     before?.then.push(() => this.glides.get(carId) === entry && tween.resume());
   }
 
+  private playMoveOf(carId: number) {
+    const move = this.session.moveSoundOf(carId);
+    if (move) playMove(move.points, move.tire, move.mine);
+  }
+
   // Puts every token where its car is: cars that moved glide there one after another, in the order they moved.
   private syncTokens() {
     const held = this.session.heldCarId();
@@ -867,7 +878,8 @@ export class RaceScene extends Phaser.Scene {
     const cap = glideCap(moving.length);
     let after: number | null = null;
     for (const car of moving) {
-      this.glideTo(car.carId, car.cellId, after, cap);
+      const sound = order.includes(car.carId) ? () => this.playMoveOf(car.carId) : undefined;
+      this.glideTo(car.carId, car.cellId, after, cap, sound);
       if (this.glides.has(car.carId)) after = car.carId;
     }
     // The race is already ahead of the board: nobody acts until the last car has arrived (see settleBoard).
@@ -876,6 +888,12 @@ export class RaceScene extends Phaser.Scene {
     for (const carId of order) {
       if (!moving.some((car) => car.carId === carId)) this.showTrail(carId);
     }
+    // Moves with no glide to sound with (a drop, a tap the server had yet to answer, reduced motion): one sound, mine first.
+    const still = order.filter(
+      (carId) => !(this.glides.has(carId) && moving.some((car) => car.carId === carId))
+    );
+    const heard = still.find((carId) => this.session.moveSoundOf(carId)?.mine) ?? still.at(-1);
+    if (heard !== undefined) this.playMoveOf(heard);
     this.drawFollowedCar();
   }
 

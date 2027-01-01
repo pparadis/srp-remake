@@ -167,7 +167,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   `lastMovePath()` (each car's last move) feed `RaceScene.drawPreview()`/`showTrail()`; both reuse `movePath`.
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
-  test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. Details: `docs/strategy-and-feel.md`.
+  test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. A move's sound (#286: engine and
+  tire squeal, every number in `sound.ts`) is not a feel event: `syncTokens` plays it as each car's glide sets off. Details: `docs/strategy-and-feel.md`.
 - The screen check (#357): `npm run check:screens` (`tools/screens/`, under the heavy lock) opens the pages, the race
   screen on both ovals, its panels and an online race with a turn timer on the two screens of "Browser tests" in
   `AGENTS.md`: 874x288 (the iPhone, in Chromium and WebKit; notch and home bar in Chromium only) and 1920x1080

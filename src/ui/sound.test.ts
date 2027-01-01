@@ -1,9 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSynth, currentlyMuted, isMuted, SOUND_EVENTS, setMuted, shouldPlay } from './sound';
+import {
+  createSynth,
+  currentlyMuted,
+  isMuted,
+  moveSound,
+  SOUND_EVENTS,
+  setMuted,
+  shouldPlay
+} from './sound';
 
 function fakeContext(state: 'running' | 'suspended' = 'running') {
   const starts: number[] = [];
+  const noise: number[] = [];
+  const node = () => ({ connect: (n: unknown) => n });
   const ctx = {
+    sampleRate: 100,
+    createBuffer: (_channels: number, length: number) => {
+      const samples = new Float32Array(length);
+      return { getChannelData: () => samples };
+    },
+    createBufferSource: () => ({ ...node(), buffer: null, start: (t: number) => noise.push(t) }),
+    createBiquadFilter: () => ({ ...node(), type: '', frequency: { value: 0 }, Q: { value: 0 } }),
     currentTime: 1,
     state,
     destination: {},
@@ -11,7 +28,11 @@ function fakeContext(state: 'running' | 'suspended' = 'running') {
     createOscillator: () => {
       const osc = {
         type: '',
-        frequency: { value: 0 },
+        frequency: {
+          value: 0,
+          setValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn()
+        },
         connect: (n: unknown) => n,
         start: (t: number) => starts.push(t),
         stop: vi.fn()
@@ -23,7 +44,7 @@ function fakeContext(state: 'running' | 'suspended' = 'running') {
       connect: (n: unknown) => n
     })
   };
-  return { ctx: ctx as unknown as AudioContext, starts, resume: ctx.resume };
+  return { ctx: ctx as unknown as AudioContext, starts, noise, resume: ctx.resume };
 }
 
 describe('shouldPlay', () => {
@@ -33,6 +54,33 @@ describe('shouldPlay', () => {
       expect(shouldPlay(event, true)).toBe(false);
     }
     expect(shouldPlay('nope' as never, false)).toBe(false);
+  });
+});
+
+describe('moveSound', () => {
+  it('is higher and longer for a bigger move, and only a big one sweeps up', () => {
+    const small = moveSound(4, 100, true);
+    const big = moveSound(9, 100, true);
+    expect(big.hz).toBeGreaterThan(small.hz);
+    expect(big.length).toBeGreaterThan(small.length);
+    expect(small.endHz).toBe(small.hz);
+    expect(big.endHz).toBeGreaterThan(big.hz);
+  });
+
+  it('squeals on the fastest moves, and on any move below each wear mark, louder each time', () => {
+    expect(moveSound(8, 25, true).squeal).toBeNull();
+    const fast = moveSound(9, 100, true).squeal!.gain;
+    const gains = [24.9, 16.9, 9.9].map((tire) => moveSound(4, tire, true).squeal!.gain);
+    expect([fast, ...gains]).toEqual([...new Set([fast, ...gains])].sort((a, b) => a - b));
+    expect(moveSound(4, 0, true).squeal!.gain).toBe(gains[2]);
+  });
+
+  it('keeps other cars much quieter', () => {
+    const mine = moveSound(9, 5, true);
+    const other = moveSound(9, 5, false);
+    expect(other.gain).toBeLessThan(mine.gain / 2);
+    expect(other.squeal!.gain).toBeLessThan(mine.squeal!.gain / 2);
+    expect(other.hz).toBe(mine.hz);
   });
 });
 
@@ -81,6 +129,23 @@ describe('synth', () => {
     expect(starts).toEqual([1, 1.12]);
   });
 
+  it('plays a move as one engine note, with a noise burst on worn tires, and nothing while muted', () => {
+    const { ctx, starts, noise } = fakeContext();
+    let muted = true;
+    const synth = createSynth(
+      () => ctx,
+      () => muted
+    );
+    synth.unlock();
+    synth.playMove(4, 5, true);
+    expect([starts, noise]).toEqual([[], []]);
+    muted = false;
+    synth.playMove(4, 100, true);
+    expect([starts, noise]).toEqual([[1], []]);
+    synth.playMove(4, 5, true);
+    expect([starts, noise]).toEqual([[1, 1], [1]]);
+  });
+
   it('resumes a suspended context and survives a failing one', () => {
     const { ctx, resume } = fakeContext('suspended');
     createSynth(
@@ -93,7 +158,8 @@ describe('synth', () => {
     });
     expect(() => {
       broken.unlock();
-      broken.play('move');
+      broken.play('lap');
+      broken.playMove(9, 5, true);
     }).not.toThrow();
   });
 });
