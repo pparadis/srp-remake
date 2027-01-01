@@ -926,7 +926,8 @@ and host), `force_skip.contract.test.ts`.
 
 ### `grid-setup`
 
-**You see.** On your first turn the setup panel opens: tires, fuel, wing. It shows the
+**You see.** When the race opens, before the start lights, the setup panel opens: tires, fuel, wing. A choice made
+before your first turn is fitted when that turn comes. It shows the
 setup suggested for this race, the same one the bots start on. "Suggested" brings it back after you changed something.
 
 **The rule.**
