@@ -22,6 +22,7 @@ import {
   type Box,
   type KeepClear
 } from './layout';
+import { renderPodium } from './podium';
 import { bulbs, onPlatePress, renderTower } from './tower';
 import { withValues } from './values';
 
@@ -871,6 +872,8 @@ function renderFollow(root: HTMLElement, s: HudSnapshot) {
 
 /** Final standings for the results overlay. */
 export function renderResults(root: HTMLElement, s: HudSnapshot) {
+  const podium = root.querySelector<HTMLElement>('[data-testid="results-podium"]');
+  if (podium) renderPodium(podium, s.cars, s.myCarId);
   fillStandings(
     tbodyOf(q(root, 'results-standings')),
     s.cars,

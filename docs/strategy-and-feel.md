@@ -41,6 +41,9 @@
   reload never fires a toast or a sound. When the tires pass a mark a toast says "Worn tires: max 7 a move", once a mark and
   stint. Lap toasts, low-resource beeps and the your-turn ping are for the
   local player's car only; the finish (confetti and fanfare) is for everyone.
+- The win (#388): once the last car has arrived, a checkered flag covers the screen for about a second (a tap or key
+  ends it), then the results stand still under a podium of three, your own car the large one. No flag for a race that was
+  already over (reload, rejoin, old result, replay), with less motion, or in the e2e build without `?anim`.
 - The lap toast names the lap you just started ("Lap 2 / 5"), "Final lap" when the last lap starts. The first
   crossing of a car that started behind the line begins lap 1 silently; crossing after the last lap is the finish.
 

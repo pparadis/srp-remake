@@ -355,6 +355,12 @@ describe('main (solo flow)', () => {
     window.dispatchEvent(new CustomEvent('srp:race-finished', { detail: { winnerCarId: 1 } }));
     expect(byId('results').hidden).toBe(false);
     expect(byId('resultsWinner').textContent).toBe('Car 1 (you) wins');
+    // a race that was already over opens without the flag (#388)
+    expect(document.querySelector('.finish-flag')).toBeNull();
+    window.dispatchEvent(
+      new CustomEvent('srp:race-finished', { detail: { winnerCarId: 1, moment: true } })
+    );
+    expect(document.querySelector('.finish-flag')).not.toBeNull();
     goBack('/solo');
     expect(confirm).not.toHaveBeenCalled();
     expect(document.body.dataset.screen).toBe('lobby');

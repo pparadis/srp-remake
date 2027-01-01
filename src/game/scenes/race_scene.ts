@@ -173,6 +173,7 @@ export class RaceScene extends Phaser.Scene {
   private confetti: Confetti | null = null;
   // Set by the e2e hook: no celebration may run over a screenshot.
   private animationsFrozen = false;
+  private sawFlag = false;
   /** The board shows a saved race's states (the board replay). */
   private replaying = false;
   private stopStartLights: (() => void) | null = null;
@@ -676,6 +677,7 @@ export class RaceScene extends Phaser.Scene {
     this.queueGridSetupOffer();
     this.emitHud();
     this.reactToRace();
+    this.announceFinish();
   }
 
   private refreshAfterTurn() {
@@ -688,15 +690,23 @@ export class RaceScene extends Phaser.Scene {
     this.emitHud();
     this.reactToRace();
     this.maybeFollowMyCar();
-    if (this.session.takeFinish()) {
-      window.dispatchEvent(
-        new CustomEvent('srp:race-finished', {
-          detail: { winnerCarId: this.session.winnerCarId, recap: this.session.recapInfo() }
-        })
-      );
-    }
+    this.announceFinish();
     const planned = this.session.takePlannedSetup();
     if (planned) this.applyLocalAction({ type: 'setup', setup: planned });
+  }
+
+  // The results open once the last car is on the board (#388); no flag moment for a race that was already over.
+  private announceFinish() {
+    if (this.session.carsMoving() || !this.session.takeFinish()) return;
+    window.dispatchEvent(
+      new CustomEvent('srp:race-finished', {
+        detail: {
+          winnerCarId: this.session.winnerCarId,
+          recap: this.session.recapInfo(),
+          moment: this.sawFlag && !this.instantMoves()
+        }
+      })
+    );
   }
 
   // Toasts, confetti and sounds for what changed since the last render (nothing on the first one).
@@ -747,6 +757,7 @@ export class RaceScene extends Phaser.Scene {
         play('low');
         break;
       case 'finish':
+        this.sawFlag = true;
         if (!this.animationsFrozen) this.confetti = new Confetti(this);
         play('finish');
         break;

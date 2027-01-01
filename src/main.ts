@@ -17,6 +17,7 @@ import {
   type ToastKind
 } from './ui/hud';
 import { flashPlate } from './ui/tower';
+import { showFlag } from './ui/podium';
 import { must } from './game/must';
 import { fpsText, startFpsMeter } from './ui/fps_meter';
 import { currentlyMuted, initSound, setMuted } from './ui/sound';
@@ -1149,6 +1150,7 @@ function showResults(winnerCarId: number | null) {
   const shown = main.find((button) => !button.hidden);
   for (const button of [nextRace, ...main]) button.classList.toggle('primary', button === shown);
   results.hidden = false;
+  shown?.focus({ preventScroll: true });
 }
 
 // ---- routing -------------------------------------------------------------------------------
@@ -1988,6 +1990,8 @@ window.addEventListener('srp:race-finished', (event) => {
     event as CustomEvent<{
       winnerCarId: number | null;
       recap?: (FinishedRaceRecap & { order: number[] }) | null;
+      /** The flag fell in front of this player just now, and they did not ask for stillness. */
+      moment?: boolean;
     }>
   ).detail;
   const winner = detail?.winnerCarId ?? null;
@@ -2015,6 +2019,7 @@ window.addEventListener('srp:race-finished', (event) => {
     }
   }
   showResults(winner);
+  if (detail?.moment) showFlag(document.body);
   if (!detail?.recap && mode === 'online') void saveOnlineRace(winner);
 });
 resultsRecapBtn.addEventListener('click', () => {
