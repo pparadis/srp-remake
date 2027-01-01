@@ -185,6 +185,11 @@ export class RaceSession {
   private feel = createFeelMemory();
   private feelSeededOnline = false;
   private startPending: boolean;
+  /** The player's grid setup comes before the lights (#388): also when their car is not on turn yet. */
+  private readonly plans: boolean;
+  /** The setup confirmed before the player's first turn, played as their `setup` action when it comes. */
+  private plannedSetup: Car['setup'] | null = null;
+  private readonly soloStart: boolean;
   private botsHeld = false;
   // The race as data (#169): null online (the server keeps it) and once the sandbox has changed the race by hand.
   private log: RaceLog | null = null;
@@ -203,6 +208,8 @@ export class RaceSession {
     this.sandbox = setup.sandbox === true;
     this.editing = this.sandbox;
     this.startPending = setup.raceBegins !== undefined && !this.sandbox;
+    this.plans = this.startPending;
+    this.soloStart = setup.raceBegins === 'solo';
     this.startRace(setup.raceLaps);
   }
 
@@ -372,16 +379,40 @@ export class RaceSession {
     return !this.finished && this.canControlActiveCar() && !this.activeCar.isBot;
   }
 
+  /** The car the setup menu is about, with the setup already chosen for it fitted. */
+  setupCar(): Car {
+    const car = (this.plans ? this.localCar() : undefined) ?? this.activeCar;
+    if (!this.plannedSetup || car.carId !== this.localCar()?.carId) return car;
+    const fitted = structuredClone(car);
+    this.resources().gridSetup(fitted, structuredClone(this.plannedSetup));
+    return fitted;
+  }
+
   /** The grid setup (compound, wing) is open until the car's first turn is played. */
   canSetup(): boolean {
-    return (
-      !this.finished &&
-      !this.editing &&
-      !this.activeCar.setupLocked &&
-      this.activeCar.state === 'ACTIVE' &&
-      this.canControlActiveCar() &&
-      !this.activeCar.isBot
-    );
+    const car = this.setupCar();
+    if (this.finished || this.editing || car.setupLocked || car.state !== 'ACTIVE' || car.isBot) {
+      return false;
+    }
+    // before the lights, and on a page that plans, off turn too
+    if (this.plans && (this.startPending || car.carId !== this.activeCar.carId)) return true;
+    return this.canControlActiveCar();
+  }
+
+  /** Keeps a setup confirmed off turn; false when the car is on turn and the caller plays it now. */
+  planSetup(setup: Car['setup']): boolean {
+    const onTurn = this.setupCar().carId === this.activeCar.carId;
+    this.plannedSetup = onTurn ? null : structuredClone(setup);
+    return !onTurn;
+  }
+
+  /** Once, when the player's first turn has come: the setup to play before they can move. */
+  takePlannedSetup(): Car['setup'] | null {
+    const setup = this.plannedSetup;
+    const car = this.localCar();
+    if (!setup || !car || car.carId !== this.activeCar.carId) return null;
+    this.plannedSetup = null;
+    return car.setupLocked || this.finished ? null : setup;
   }
 
   /** Skip is only for a car with no move, or with the pit entry as its only one (#338). */
@@ -784,20 +815,18 @@ export class RaceSession {
   }
 
   /**
-   * True once, when the start lights should play: as soon as no grid setup panel covers the board. A player on turn
-   * at the start gets their panel first (`offered`) and the lights when it closes; one who is not sees them at once.
+   * True once, when the start lights should play: after the player's grid setup panel (`offered`) has closed.
    */
   takeStart(panel: { offered: boolean; open: boolean }): boolean {
     if (!this.startPending || panel.open || this.finished) return false;
-    const mine = this.localCar();
-    if (!mine || (mine.carId === this.activeCar.carId && !panel.offered)) return false;
+    if (!this.localCar() || (!panel.offered && this.canSetup())) return false;
     this.startPending = false;
     return true;
   }
 
   /** Solo, bots ahead of the player at the start: they wait for the green light. Online nothing ever waits. */
   holdBots() {
-    this.botsHeld = !this.online && this.activeCar.isBot;
+    this.botsHeld = this.startPending && this.soloStart && this.activeCar.isBot;
   }
 
   /** True when bots were waiting: the board has to let them play now. */
@@ -870,9 +899,9 @@ export class RaceSession {
   // The active car with `setup` fitted: on the grid the tank is the fuel load, at a stop it is topped up to it.
   private afterFitting(setup: Car['setup']): Pick<Car, 'tire' | 'fuel' | 'setup'> {
     const car = {
-      tire: this.activeCar.tire,
-      fuel: this.activeCar.fuel,
-      setup: this.activeCar.setup
+      tire: this.setupCar().tire,
+      fuel: this.setupCar().fuel,
+      setup: this.setupCar().setup
     };
     if (this.canSetup()) this.resources().gridSetup(car, setup);
     else this.resources().pitService(car, structuredClone(setup));
@@ -911,7 +940,7 @@ export class RaceSession {
     const plan = this.plan();
     // on the grid, exactly what createRace gave the car: the same from every row
     if (this.canSetup()) return bestSetup(this.raceLaps * plan.spineLen, plan);
-    return pitSetupFor(this.activeCar, this.cellMap, plan);
+    return pitSetupFor(this.setupCar(), this.cellMap, plan);
   }
 
   private resources() {
@@ -1002,7 +1031,7 @@ export class RaceSession {
   }
 
   private hudCar(car: Car): HudCar {
-    const index = this.cars.indexOf(car);
+    const index = this.cars.findIndex((c) => c.carId === car.carId); // `car` may be the fitted copy
     const driver = this.driverOf(car);
     return {
       carId: car.carId,
@@ -1074,7 +1103,9 @@ export class RaceSession {
       canSetup: this.canSetup(),
       zoomedIn: view.zoomedIn ?? false,
       carsMoving: this.moving,
-      cars: ordered.map((car) => this.hudCar(car)),
+      cars: ordered.map((car) =>
+        this.hudCar(this.plannedSetup && car.carId === mine?.carId ? this.setupCar() : car)
+      ),
       ...(this.sandbox ? { sandbox: this.editing ? ('edit' as const) : ('play' as const) } : {}),
       boxedIn,
       pitOrSkip: this.validTargets.size > 0 && this.canSkip() && !boxedIn,

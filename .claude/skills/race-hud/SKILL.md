@@ -169,10 +169,11 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
   test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. A move's sound (#286: engine and
   tire squeal, every number in `sound.ts`) is not a feel event: `syncTokens` plays it as each car's glide sets off. Details: `docs/strategy-and-feel.md`.
-- Race start (#388, `src/ui/start_lights.ts`): DOM lights and a green flag over the board, pointer-less, ended by a tap
-  or key. Solo bots ahead of the player are held (`holdBots`) until the green. `RaceSession.takeStart` says when (after the grid setup panel; at once for an online player not on turn), and
-  `main.ts` says whether the page is here for the start (`raceBegins`: not a reload, rejoin or replay). None in the e2e
-  build without `?anim`, or after `freezeAnimations`.
+- Race start (#388, `src/ui/start_lights.ts`): grid setup panel, then DOM lights and a green flag (pointer-less, ended
+  by a tap or key), then the cars. `RaceSession.takeStart` says when; solo bots ahead of the player are held
+  (`holdBots`) from the race's opening until the green; a setup confirmed off turn is kept and played on the first turn
+  (`planSetup`, `takePlannedSetup`). `main.ts` says whether the page is here for the start (`raceBegins`: not a
+  reload, rejoin or replay); the scene drops it in the e2e build without `?anim`.
 - The screen check (#357): `npm run check:screens` (`tools/screens/`, under the heavy lock) opens the pages, the race
   screen on both ovals, its panels and an online race with a turn timer on the two screens of "Browser tests" in
   `AGENTS.md`: 874x288 (the iPhone, in Chromium and WebKit; notch and home bar in Chromium only) and 1920x1080

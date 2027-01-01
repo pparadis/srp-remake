@@ -312,7 +312,11 @@ export class RaceScene extends Phaser.Scene {
       seed: (this.registry.get(REG_SEED) as number | undefined) ?? 0,
       ...((this.registry.get(REG_SEASON_CARS) as SeasonCars | null | undefined) ?? {}),
       sandbox: this.registry.get(REG_SANDBOX) === true,
-      raceBegins: this.registry.get(REG_RACE_BEGINS) as RaceSessionSetup['raceBegins']
+      // no lights, no holding and today's setup panel in the e2e build (without `?anim`), as for glides
+      raceBegins:
+        import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true
+          ? undefined
+          : (this.registry.get(REG_RACE_BEGINS) as RaceSessionSetup['raceBegins'])
     });
     this.cellMap = this.session.cellMap;
 
@@ -330,8 +334,7 @@ export class RaceScene extends Phaser.Scene {
     // the position first: the tokens are made where the cars are (nothing moves them before the first turn)
     this.loadStartPosition();
     this.spawnCarTokens();
-    // before the bots' first turns, which wait for the green. Online the server's race is not here yet.
-    if (this.registry.get(REG_RACE_BEGINS) === 'solo') this.maybeShowStartLights();
+    this.session.holdBots(); // solo bots ahead of the player wait for the green light
     this.initTurn();
     this.recomputeTargets();
     this.drawTargets();
@@ -672,6 +675,8 @@ export class RaceScene extends Phaser.Scene {
         })
       );
     }
+    const planned = this.session.takePlannedSetup();
+    if (planned) this.applyLocalAction({ type: 'setup', setup: planned });
   }
 
   // Toasts, confetti and sounds for what changed since the last render (nothing on the first one).
@@ -740,16 +745,16 @@ export class RaceScene extends Phaser.Scene {
   // The race does not wait for it, only solo bots ahead of the player, until the green. None in the e2e build (without `?anim`), as for glides.
   private maybeShowStartLights() {
     const panel = {
-      offered: this.offeredSetup.has(this.session.localCar()?.carId ?? -1),
+      offered: this.offeredSetup.has(this.session.setupCar().carId),
       open: this.modalActive()
     };
     if (!this.session.takeStart(panel)) return;
-    if (this.animationsFrozen) return;
-    if (import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true) return;
+    if (this.animationsFrozen) {
+      this.releaseBots();
+      return;
+    }
     const hud = must(document.getElementById('hud'), 'race HUD');
-    const still = this.stillMotion();
-    if (!still) this.session.holdBots();
-    this.stopStartLights = showStartLights(hud, still, () => this.releaseBots());
+    this.stopStartLights = showStartLights(hud, this.stillMotion(), () => this.releaseBots());
   }
 
   // Cars move at once in the e2e build (specs read where they are), under reduced motion, and in a frozen screenshot.
@@ -1427,7 +1432,8 @@ export class RaceScene extends Phaser.Scene {
       title: 'Grid setup',
       onConfirm: (setup) => {
         this.setupPanel.close();
-        this.applyLocalAction({ type: 'setup', setup });
+        if (this.session.planSetup(setup)) this.emitHud();
+        else this.applyLocalAction({ type: 'setup', setup });
       },
       onCancel: () => this.setupPanel.close()
     });
@@ -1439,7 +1445,7 @@ export class RaceScene extends Phaser.Scene {
     this.menuTurn = this.serverTurn;
     this.setupPanel.open({
       ...options,
-      setup: this.activeCar.setup,
+      setup: this.session.setupCar().setup,
       stints: (setup) => this.session.pitStints(setup),
       pace: (setup) => this.session.paceOf(setup),
       fuelNote: (setup) => this.session.fuelNote(setup),
@@ -1480,17 +1486,12 @@ export class RaceScene extends Phaser.Scene {
   // once per car, prefilled; Cancel keeps the dealt setup and the Setup button stays.
   private offerGridSetup() {
     if (!this.setupPanel || !this.gridSetupPending() || this.modalActive()) return;
-    // the panel would cover the green flag: it opens when the lights are gone, however they ended
-    if (document.querySelector('.start-lights')) {
-      this.time.delayedCall(100, () => this.offerGridSetup());
-      return;
-    }
-    this.offeredSetup.add(this.activeCar.carId);
+    this.offeredSetup.add(this.session.setupCar().carId);
     this.openGridSetup();
   }
 
   private gridSetupPending(): boolean {
-    return this.session.canSetup() && !this.offeredSetup.has(this.activeCar.carId);
+    return this.session.canSetup() && !this.offeredSetup.has(this.session.setupCar().carId);
   }
 
   // From the race menu. The toast says it: on a phone the race feed is in the closed drawer.
@@ -1561,6 +1562,8 @@ export class RaceScene extends Phaser.Scene {
     if (!this.modalActive()) return;
     const finished = lobby.status === 'FINISHED' || this.session.finished;
     if (!finished && this.serverTurn === this.menuTurn) return;
+    // a grid setup opened before the player's first turn stays while the others play theirs
+    if (!finished && !this.pendingPit && this.session.canSetup()) return;
     const what = this.pendingPit ? 'pit menu' : 'setup menu';
     // the refresh that follows moves a pit stop's car to where the server says
     if (this.pendingPit) this.closePitModal(true);
