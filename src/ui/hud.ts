@@ -124,6 +124,8 @@ export interface HudSnapshot {
   zoomedIn?: boolean;
   /** The board still plays earlier moves (cars gliding): the race is ahead of it and input waits. */
   carsMoving: boolean;
+  /** Solo bots wait for the start lights (#388): nobody is playing yet. */
+  getReady?: boolean;
   /** All cars in standings order. */
   cars: HudCar[];
   hover: HudHover | null;
@@ -537,6 +539,7 @@ export function bannerText(s: HudSnapshot): string {
   const winner = s.cars.find((c) => c.carId === s.winnerCarId);
   if (s.sandbox === 'edit') return 'Sandbox: editing - drag any car, E to play';
   if (s.finished) return `Race finished - ${winner ? winner.name : `Car ${s.winnerCarId}`} wins`;
+  if (s.getReady) return 'Get ready';
   const active = s.cars.find((c) => c.carId === s.activeCarId);
   if (!active) return '';
   if (active.carId === s.myCarId && s.canControl && s.boxedIn) {
