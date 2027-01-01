@@ -31,6 +31,8 @@ function boot() {
     scale: { width: 768, height: 1000 },
     game: { canvas: { getBoundingClientRect: () => new DOMRect(0, 0, 768, 1000) } },
     cameras: { main: camera },
+    // emitHud asks whether cars move by themselves here
+    registry: { get: () => undefined },
     session: {
       cars: [],
       hudSnapshot: () => ({}),
