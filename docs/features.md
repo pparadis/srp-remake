@@ -49,6 +49,7 @@ lives and what guards it. This page is the reference for the rules. There is one
 | [`wear-per-cell`](#wear-per-cell)               | A cell costs the same tires and fuel on every track, at every race length.                |
 | [`wear-by-move-size`](#wear-by-move-size)       | Small moves wear less per cell, big ones more.                                            |
 | [`bend-wear`](#bend-wear)                       | Bends wear the tires, the tighter the more.                                               |
+| [`corners`](#corners)                           | Running through a whole bend in one move wears extra tire.                                |
 | [`worn-tires`](#worn-tires)                     | Below 25, 17 and 10% tire a move costs at most 7, 6 and 5 points.                         |
 | [`worn-out`](#worn-out)                         | With no tires or no fuel left you move at most 4 points.                                  |
 
@@ -1178,12 +1179,46 @@ still to come, and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is wort
 **Tests.** `bend_wear.test.ts` (the factors on both ovals, a move priced cell by cell), `race_engine.test.ts` (the wear of a
 real move), `feature_reach.test.ts` (most moves pay for a bend, and lane 3 is still used).
 
-**Gaps and plans.** Nothing makes the outside faster in a bend yet: #267. A Loner bot alone on the track works its way
+**Gaps and plans.** Nothing makes the outside faster in a bend yet ([`corners`](#corners) makes it easier to stop in). A Loner bot alone on the track works its way
 inside (`bot_style_score.test.ts`).
 
 **When you change it.** Check both ovals: the factors come from their shapes. Read the lane shares that
 `feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing
 once the gap closes. That is good news: make it a normal test.
+
+### `corners`
+
+**You see.** An amber band across the two bends of the small oval. A move that drives right through one has a red ring,
+and its card says "Runs through the bend: +1.0% tire. Stop in it to save it."
+
+**The rule.**
+
+- A corner is a run of lane-1 cells that turn 20 degrees or more, measured in lap positions, so it spans all three lanes.
+  The small oval has two (lap positions 7 to 11 and 21 to 25). The big oval turns less a cell and has none.
+- A move that starts before a corner and ends past it pays extra tire: each lap position it gains past the corner's last
+  cell costs 2 cells of wear, scaled by the tire rate and the wing only (not by the move size, the lane or the tow).
+- A move that starts in the corner or ends in it pays nothing. Nor does a move into, along or out of the pit lane. A
+  [push past](#squeeze) pays like any move.
+
+![Corners: one approach, three landings](img/corners.svg)
+
+**Why.** A straight and a bend played the same. Now there is a reason to arrive at a bend right. #267
+
+**Works with.** [`bend-wear`](#bend-wear) (the cells of the bend still wear more, whatever the move does),
+[`wing`](#wing) and [`squeeze`](#squeeze).
+
+**In the code.** `cornersOf`, `cornerOvershoot` (`track_index.ts`), `CORNER_BEND_FACTOR` and `CORNER_WEAR_CELLS`
+(`constants.ts`), `TargetInfo.cornerTire` (`movement_system.ts`). Bots: nothing of their own, they only see the price, so they run through
+often. HUD: the band (`drawCorners`, `track_renderer.ts`), the red ring (`cornerTexture`),
+the card's line (`HudHover.cornerTire`).
+
+**Tests.** `movement_system.test.ts` (who pays and how much), `hud.test.ts` (the line), `feature_reach.test.ts` (moves
+run through on the small oval, never on the big one).
+
+**Gaps and plans.** A trial: the owner decides after racing it. In bot races the tire it costs brings no extra stop on 5
+or 8 laps. #267
+
+**When you change it.** Read the run-through share that `feature_reach.test.ts` prints. Look at the `corners` diagram.
 
 ### `worn-tires`
 
@@ -1259,6 +1294,7 @@ long races, but at most a quarter of a Normal field, and most Easy cars get home
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2027-01-01: `corners` is new: a move that runs through a whole bend of the small oval wears extra tire. #267
 - 2026-12-30: `slingshot` takes you one cell further than straight on, also past the cap, and makes a step to the side free as
   well. Playing it uses it up; before, it only waived the surcharge of a diagonal change and stayed ready. #345
 - 2026-12-29b: `worn-tires` is new: a car slows down below 25, 17 and 10% tire, no longer only when the tires are empty. The setup a

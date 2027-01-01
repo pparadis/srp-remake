@@ -98,6 +98,13 @@ export const WING_EFFECTS: Record<WingLevel, { pace: number; tire: number; fuel:
 export const FUEL_PER_CELL = 0.4;
 /** A cell where the lane turns this many degrees wears the tires twice as much as a straight one (`bend_wear.ts`, #297). */
 export const BEND_DEGREES = 20;
+/**
+ * A corner is a run of lane-1 cells that wear the tires at least this much (#267): they turn `BEND_DEGREES` or more. The
+ * small oval has two of 5 cells; the big oval's bends turn less a cell, so it has none.
+ */
+export const CORNER_BEND_FACTOR = 2;
+/** Cells of extra tire wear for each lap position a move gains past a corner it ran through (#267). */
+export const CORNER_WEAR_CELLS = 2;
 /** The three tire compounds, ordered from most durable to least. */
 export const COMPOUNDS = ['hard', 'medium', 'soft'] as const;
 /** One of the three compound strings. */

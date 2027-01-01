@@ -5,6 +5,7 @@ import { PALETTE } from '../../palette';
 import { must } from '../../must';
 import {
   bakeFactor,
+  cornerTexture,
   markerTexture,
   plusOneTexture,
   towTexture,
@@ -22,6 +23,8 @@ export interface TargetMarker {
   tow: boolean;
   /** The move leaves the tire under 10% or the fuel under 20% (low), or none of one (empty). */
   risk: 'none' | 'low' | 'empty';
+  /** The move runs through a whole corner. */
+  corner: boolean;
   /** In reach only thanks to the slingshot. */
   plusOne: boolean;
   /** Picked with a tap: Move here is next. */
@@ -31,6 +34,7 @@ export interface TargetMarker {
 
 interface Marker {
   tow: Phaser.GameObjects.Image;
+  corner: Phaser.GameObjects.Image;
   plate: Phaser.GameObjects.Image;
   warning: Phaser.GameObjects.Image;
   plusOne: Phaser.GameObjects.Image;
@@ -55,8 +59,9 @@ export class TargetMarkers {
   /** Shows `markers`; whatever was shown before is hidden or reused. */
   show(markers: readonly TargetMarker[]): void {
     markers.forEach((m, i) => {
-      const { tow, plate, warning, plusOne, cost } = (this.pool[i] ??= this.make());
+      const { tow, corner, plate, warning, plusOne, cost } = (this.pool[i] ??= this.make());
       tow.setPosition(m.x, m.y).setRotation(m.angle).setVisible(m.tow);
+      corner.setPosition(m.x, m.y).setVisible(m.corner);
 
       const key = markerTexture(this.scene, {
         shape: m.shape,
@@ -100,6 +105,7 @@ export class TargetMarkers {
         .setDepth(depth);
     return {
       tow: image(towTexture(this.scene), 10),
+      corner: image(cornerTexture(this.scene), 10),
       plate: image('__DEFAULT', 11),
       warning: image(warningTexture(this.scene), 47),
       plusOne: image(plusOneTexture(this.scene), 47),

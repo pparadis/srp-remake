@@ -1,11 +1,12 @@
 import type { TrackCell } from '../types/track';
 import type { CarSetup } from '../types/car';
-import { DIAGONAL_MIN_GAIN, lapAhead, type TrackIndex } from './track_index';
+import { cornerOvershoot, DIAGONAL_MIN_GAIN, lapAhead, type TrackIndex } from './track_index';
 import {
   INNER_MAIN_LANE,
   PIT_LANE,
   PIT_JOIN_PRICES,
   PIT_SPEED,
+  CORNER_WEAR_CELLS,
   DRAFT_FUEL_FACTOR,
   DRAFT_TIRE_FACTOR,
   SLINGSHOT_POINTS,
@@ -23,6 +24,8 @@ export interface TargetInfo {
   fuelCost: number;
   // Set only when the route runs through a bend: the part of `tireCost` its cells cost above straight ones (#297).
   bendTire?: number;
+  // Set only when the move runs through a whole corner: the part of `tireCost` its overshoot costs (#267).
+  cornerTire?: number;
   isPitTrigger: boolean;
   // Set only for squeeze targets ("push past" on screen): number of cars passed. Each adds
   // SQUEEZE_TIRE_PER_CAR to the tire cost.
@@ -72,25 +75,34 @@ export function setupFactors(setup: CarSetup): {
 
 // The wear of `distance` cells walked in a move that spends `movePoints` (#148); the move size scales it (a 9 burns
 // more per cell than an 8, a 7 less) and the cost is kept to 0.1. Fuel counts the cells, tire their bend factors
-// (`tireUnits`, their sum: #297, bend_wear.ts).
+// (`tireUnits`, their sum: #297, bend_wear.ts). A move that ran through a corner by `overshoot` lap positions wears
+// extra tire (#267), by the tire rate and the wing only.
 function computeCosts(
   distance: number,
   tireUnits: number,
   movePoints: number,
   costs: MovementCostContext,
-  drafting = false
-): Pick<TargetInfo, 'tireCost' | 'fuelCost' | 'bendTire'> {
+  drafting = false,
+  overshoot = 0
+): Pick<TargetInfo, 'tireCost' | 'fuelCost' | 'bendTire' | 'cornerTire'> {
   const { aeroTire, aeroFuel } = setupFactors(costs.setup);
   const draftTire = drafting ? DRAFT_TIRE_FACTOR : 1;
   const draftFuel = drafting ? DRAFT_FUEL_FACTOR : 1;
   const size = moveFactor(movePoints);
   const tirePerUnit = costs.tireRate * size.tire * aeroTire * draftTire;
 
-  const tireCost = roundWear(tireUnits * tirePerUnit);
+  const corner = overshoot * CORNER_WEAR_CELLS * costs.tireRate * aeroTire;
+  const tireCost = roundWear(tireUnits * tirePerUnit + corner);
+  const cornerTire = roundWear(corner);
   const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);
   const bendTire = roundWear((tireUnits - distance) * tirePerUnit);
 
-  return { tireCost, fuelCost, ...(bendTire > 0 ? { bendTire } : {}) };
+  return {
+    tireCost,
+    fuelCost,
+    ...(bendTire > 0 ? { bendTire } : {}),
+    ...(cornerTire > 0 ? { cornerTire } : {})
+  };
 }
 
 // The cheapest route to a cell: `steps` cells walked (what fuel is charged on), `tireUnits` their bend factors added up
@@ -334,7 +346,14 @@ export function computeValidTargets(
     const info: TargetInfo = {
       distance: steps,
       moveSpend,
-      ...computeCosts(steps, route?.tireUnits ?? steps, moveSpend, costs, drafted),
+      ...computeCosts(
+        steps,
+        route?.tireUnits ?? steps,
+        moveSpend,
+        costs,
+        drafted,
+        cornerOvershoot(trackIndex, startCell, cell)
+      ),
       isPitTrigger: false
     };
     if (route && route.laneChanges >= 2) info.laneChanges = route.laneChanges;
@@ -444,7 +463,9 @@ export function computeSqueezeTargets(
       continue;
     }
     if (passed === 0) continue;
-    const wear = computeCosts(steps, tireUnits, moveSpend, costs, drafted);
+    // from the pit exit nothing pays for a corner: `startCell` is in the pit lane
+    const overshoot = cornerOvershoot(trackIndex, startCell, ahead);
+    const wear = computeCosts(steps, tireUnits, moveSpend, costs, drafted, overshoot);
     targets.set(ahead.id, {
       distance: steps,
       moveSpend,

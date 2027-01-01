@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 792" width="840" height="792">
+<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#0b0f14"/><rect width="3" height="7" fill="#5aa9ff" opacity="0.5"/></pattern></defs>
+<rect x="0" y="0" width="840" height="792" fill="#0b0f14"/>
+<text x="40" y="44" fill="#e6edf3" font-size="22" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Run through a whole corner and it costs tire</text>
+<text x="40" y="70" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Stop in the corner, or start in it, and it costs nothing extra.</text>
+<rect x="40" y="100" width="760" height="531" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="128" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Six cells before the first corner of the small oval (cells 7 to 11)</text>
+<text x="60" y="146" fill="#8fa3b5" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Green: the moves offered, with their points.</text>
+<polyline points="150.4,575.0 102.1,467.4 114.2,349.8 183.6,254.3 291.2,206.0 408.8,218.2 504.3,287.5 582.2,383.3 660.0,479.2 737.9,575.0" fill="none" stroke="#5aa9ff" stroke-width="2" opacity="0.3"/>
+<circle cx="150.4" cy="575" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="150.4" y="579" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
+<circle cx="102.1" cy="467.4" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="102.1" y="471.4" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<circle cx="114.2" cy="349.8" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="114.2" y="353.8" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
+<circle cx="183.6" cy="254.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="183.6" y="258.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+<circle cx="291.2" cy="206" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="291.2" y="210" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">10</text>
+<circle cx="408.8" cy="218.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="408.8" y="222.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">11</text>
+<circle cx="504.3" cy="287.5" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="504.3" y="291.5" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">12</text>
+<circle cx="582.2" cy="383.3" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="582.2" y="387.3" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">13</text>
+<circle cx="660" cy="479.2" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="660" y="483.2" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">14</text>
+<circle cx="737.9" cy="575" r="20" fill="#0b0f14" stroke="#5aa9ff" stroke-width="1.5"/>
+<text x="737.9" y="579" fill="#8fa3b5" font-size="13" font-weight="400" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">15</text>
+<text x="60" y="178" fill="#5aa9ff" font-size="11" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lane 1 (inner)</text>
+<circle cx="102.1" cy="467.4" r="21" fill="#0b0f14"/>
+<circle cx="102.1" cy="467.4" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="102.1" y="472.4" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">1</text>
+<circle cx="114.2" cy="349.8" r="21" fill="#0b0f14"/>
+<circle cx="114.2" cy="349.8" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="114.2" y="354.8" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">2</text>
+<circle cx="183.6" cy="254.3" r="21" fill="#0b0f14"/>
+<circle cx="183.6" cy="254.3" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="183.6" y="259.3" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">3</text>
+<circle cx="291.2" cy="206" r="21" fill="#0b0f14"/>
+<circle cx="291.2" cy="206" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="291.2" y="211" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">4</text>
+<circle cx="408.8" cy="218.2" r="21" fill="#0b0f14"/>
+<circle cx="408.8" cy="218.2" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="408.8" y="223.2" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">5</text>
+<circle cx="504.3" cy="287.5" r="21" fill="#0b0f14"/>
+<circle cx="504.3" cy="287.5" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="504.3" y="292.5" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">6</text>
+<circle cx="582.2" cy="383.3" r="21" fill="#0b0f14"/>
+<circle cx="582.2" cy="383.3" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="582.2" y="388.3" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">7</text>
+<circle cx="660" cy="479.2" r="21" fill="#0b0f14"/>
+<circle cx="660" cy="479.2" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="660" y="484.2" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">8</text>
+<circle cx="737.9" cy="575" r="21" fill="#0b0f14"/>
+<circle cx="737.9" cy="575" r="21" fill="#5fd38a" fill-opacity="0.2" stroke="#5fd38a" stroke-width="2"/>
+<text x="737.9" y="580" fill="#5fd38a" font-size="15" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">9</text>
+
+<rect x="128.4" y="560" width="44" height="30" rx="7" fill="#e5484d" stroke="#ffd0d2" stroke-width="2"/>
+<text x="150.4" y="579" fill="#fff" font-size="12" font-weight="700" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">you</text>
+<rect x="40" y="651" width="760" height="120" rx="10" fill="#111821" stroke="#2a3642"/>
+<text x="60" y="679" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">What three of those cost</text>
+<text x="60" y="707" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z12_L1_00: 5 points, 7.3% tire</text>
+<text x="60" y="731" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z13_L1_00: 6 points, 9% tire, 1 of it for running through</text>
+<text x="60" y="755" fill="#e6edf3" font-size="13" font-weight="400" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">Z15_L1_00: 8 points, 12.9% tire, 3 of it for running through</text>
+</svg>

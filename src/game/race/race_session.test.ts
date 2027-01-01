@@ -219,6 +219,7 @@ describe('RaceSession: the marker of a target', () => {
     expect(inTow.get('Z06_L1_00')).toEqual({
       shape: 'move',
       tow: true,
+      corner: false,
       risk: 'none',
       plusOne: false
     });
@@ -240,7 +241,13 @@ describe('RaceSession: the marker of a target', () => {
     const [push, info] = [...session.validTargets].find(([, t]) => t.squeezePassed)!;
     expect(session.markerOf(session.cellMap.get(push)!, info).shape).toBe('push');
     const pit = markers({ cellId: 'Z20_L1_00', tire: 1 }, { cellId: 'Z05_L1_00' });
-    expect(pit.get('PIT_00')).toEqual({ shape: 'pit', tow: false, risk: 'none', plusOne: false });
+    expect(pit.get('PIT_00')).toEqual({
+      shape: 'pit',
+      tow: false,
+      corner: false,
+      risk: 'none',
+      plusOne: false
+    });
   });
 
   it('gives no warning in the pit lane, which is driven for free, however low the car', () => {

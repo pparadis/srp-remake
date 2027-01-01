@@ -1560,6 +1560,7 @@ export class RaceScene extends Phaser.Scene {
       track: this.track,
       cellMap: this.cellMap,
       boxes: this.labelPitBoxes(),
+      corners: this.session.ctx.trackIndex.corners,
       showForwardIndex: this.showForwardIndex,
       renderForwardIndexOverlay: () => this.renderForwardIndexOverlay(),
       scale: k

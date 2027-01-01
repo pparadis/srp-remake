@@ -800,18 +800,20 @@ export class RaceSession {
   ): {
     shape: 'move' | 'slingshot' | 'push' | 'pit';
     tow: boolean;
+    corner: boolean;
     risk: 'none' | 'low' | 'empty';
     plusOne: boolean;
   } {
     // the way to a stop, which refills both, so no warning (the step into the pits does cost tire and fuel)
     if (info.isPitTrigger || cell.tags?.includes('PIT_ENTRY')) {
-      return { shape: 'pit', tow: false, risk: 'none', plusOne: false };
+      return { shape: 'pit', tow: false, corner: false, risk: 'none', plusOne: false };
     }
     const left = this.resourcesAfter(info);
     const low = (['tire', 'fuel'] as const).some((r) => resourceLevel(r, left[r]) === 'crit');
     return {
       shape: info.squeezePassed ? 'push' : info.slingshot ? 'slingshot' : 'move',
       tow: this.endsTucked(cell.id),
+      corner: info.cornerTire !== undefined,
       // the pit lane is driven for free and ends at a stop: nothing to warn about there
       risk:
         cell.laneIndex === PIT_LANE
@@ -917,6 +919,7 @@ export class RaceSession {
       ...(target.slingshotCell ? { slingshotCell: true } : {}),
       ...(this.endsTucked(cell.id) ? { tucksIn: true } : {}),
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
+      ...(target.cornerTire ? { cornerTire: target.cornerTire } : {}),
       ...(wornCap !== null ? { wornCap } : {}),
       tireBefore: tire,
       fuelBefore: this.activeCar.fuel,

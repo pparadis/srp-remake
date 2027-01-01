@@ -86,7 +86,14 @@ describe('a move is priced by the cells it drives through [bend-wear]', () => {
         at(1, (from + 8) % 28).id
       )!;
     const bend = go(4); // cells 5 to 12: the whole first bend
-    expect(bend).toMatchObject({ distance: 8, fuelCost: 3.2, tireCost: 8.2, bendTire: 5 });
+    // it ends a cell past the corner, which costs 2 cells more (#267)
+    expect(bend).toMatchObject({
+      distance: 8,
+      fuelCost: 3.2,
+      tireCost: 9,
+      bendTire: 5,
+      cornerTire: 0.8
+    });
     expect(go(26)).toMatchObject({ distance: 8, fuelCost: 3.2, tireCost: 3.4 });
     const straight = computeValidTargets(smallIndex, at(1, 0).id, new Set(), 5, {}, costs).get(
       at(1, 5).id
@@ -108,7 +115,8 @@ describe('a move is priced by the cells it drives through [bend-wear]', () => {
       for (const [id, info] of targets) {
         if (smallIndex.cellMap.get(id)!.laneIndex === 0) continue;
         const size = info.moveSpend! < 8 ? 0.9 : info.moveSpend === 8 ? 1 : 1.1;
-        expect(info.tireCost, `${from.id} to ${id}`).toBeCloseTo(
+        // without what running through a corner costs (#267)
+        expect(info.tireCost - (info.cornerTire ?? 0), `${from.id} to ${id}`).toBeCloseTo(
           wearOf(from.id, id) * 100 * size,
           0
         );
@@ -152,7 +160,10 @@ describe('a move is priced by the cells it drives through [bend-wear]', () => {
       for (const [id, info] of targets) {
         if (cellMap.get(id)!.laneIndex === 0) continue;
         expect(info.moveSpend, `${from.id} to ${id}`).toBe(best.get(id)!.price);
-        expect(info.tireCost, `${from.id} to ${id}`).toBeCloseTo(best.get(id)!.units * 90, 0);
+        expect(info.tireCost - (info.cornerTire ?? 0), `${from.id} to ${id}`).toBeCloseTo(
+          best.get(id)!.units * 90,
+          0
+        );
       }
     }
   });

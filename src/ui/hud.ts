@@ -99,6 +99,8 @@ export interface HudHover {
   fuelPerCell?: number;
   /** The part of `tireCost` a bend on the way costs (absent on a straight) (#297). */
   bendTire?: number;
+  /** The part of `tireCost` running through a whole corner costs (#267). */
+  cornerTire?: number;
 }
 
 /** A point on the page. */
@@ -404,6 +406,16 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
         )
       );
       nodes.push(rate);
+    }
+    if (h.cornerTire) {
+      const note = document.createElement('div');
+      note.className = 'hud-warn hud-tooltip-warn';
+      note.append(
+        ...withValues(
+          `Runs through the bend: +${h.cornerTire.toFixed(1)}% tire. Stop in it to save it.`
+        )
+      );
+      nodes.push(note);
     }
     if (h.drafted || h.slingshot) {
       const note = document.createElement('div');

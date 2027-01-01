@@ -61,6 +61,7 @@ const marker = (x: number, cost: string, over: Partial<TargetMarker> = {}): Targ
   angle: 1,
   shape: 'move',
   tow: false,
+  corner: false,
   risk: 'none',
   plusOne: false,
   picked: false,
@@ -74,7 +75,11 @@ interface Part {
   texture: { key: string };
 }
 const pool = (markers: TargetMarkers) =>
-  (markers as unknown as { pool: Array<Record<'tow' | 'plate' | 'warning' | 'cost', Part>> }).pool;
+  (
+    markers as unknown as {
+      pool: Array<Record<'tow' | 'corner' | 'plate' | 'warning' | 'cost', Part>>;
+    }
+  ).pool;
 
 describe('TargetMarkers', () => {
   it('reuses its images and texts: a redraw makes nothing and rasterises only a changed cost', () => {
@@ -82,10 +87,10 @@ describe('TargetMarkers', () => {
     const markers = new TargetMarkers(scene);
     markers.show([marker(0, '1'), marker(10, '2')]);
     const first = { images: made.images, texts: made.texts, setText: made.setText };
-    expect(first).toEqual({ images: 8, texts: 2, setText: 2 });
+    expect(first).toEqual({ images: 10, texts: 2, setText: 2 });
 
     markers.show([marker(1, '1'), marker(11, '3')]);
-    expect(made.images).toBe(8);
+    expect(made.images).toBe(10);
     expect(made.texts).toBe(2);
     expect(made.setText).toBe(3); // only "2" became "3"
   });
@@ -93,11 +98,11 @@ describe('TargetMarkers', () => {
   it('hides what a shorter redraw no longer shows, and everything on clear', () => {
     const { scene } = fakeScene();
     const markers = new TargetMarkers(scene);
-    const all = { tow: true, risk: 'low', plusOne: true } as const;
+    const all = { tow: true, corner: true, risk: 'low', plusOne: true } as const;
     markers.show([marker(0, '1', all), marker(10, '2', all), marker(20, '3', all)]);
     markers.show([marker(0, '1', all)]);
     const shown = () => pool(markers).map((m) => Object.values(m).map((part) => part.visible));
-    expect(shown()).toEqual([Array(5).fill(true), Array(5).fill(false), Array(5).fill(false)]);
+    expect(shown()).toEqual([Array(6).fill(true), Array(6).fill(false), Array(6).fill(false)]);
     markers.clear();
     expect(shown().flat()).not.toContain(true);
   });
@@ -153,6 +158,6 @@ describe('TargetMarkers', () => {
     const markers = new TargetMarkers(scene);
     markers.show([marker(0, '1'), marker(10, '1'), marker(20, '1', { picked: true })]);
     markers.show([marker(0, '1')]);
-    expect(made.canvases).toHaveLength(5); // tow, warning, +1, plain, picked
+    expect(made.canvases).toHaveLength(6); // tow, corner ring, warning, +1, plain, picked
   });
 });

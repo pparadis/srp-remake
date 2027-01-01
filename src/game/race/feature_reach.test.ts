@@ -53,6 +53,8 @@ interface Reach {
   pitStops: number;
   /** turns on the track where an open pit entry changes the targets on the track: a move through the pit lane (#329) */
   pitDriveThroughs: number;
+  /** moves that ran through a whole corner (#267) */
+  ranThrough: number;
 }
 
 /** The active car's targets on the track with their prices, with the pit entry as it is or taken by one more car. */
@@ -77,6 +79,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     endedTucked: 0,
     slingshots: 0,
     slingshotOnly: 0,
+    ranThrough: 0,
     squeezes: 0,
     squeezesByChoice: 0,
     pitOrSkips: 0,
@@ -128,6 +131,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
         if (towBefore) reach.inTow += 1;
         if ((car.draftTurns ?? 0) >= 1) reach.endedTucked += 1;
         if (info.slingshotOnly) reach.slingshotOnly += 1;
+        if (info.cornerTire) reach.ranThrough += 1;
         if (info.squeezePassed) reach.squeezes += 1;
         if (info.squeezePassed && !maySkip) reach.squeezesByChoice += 1;
         if ((info.laneChanges ?? 0) >= 2) reach.multiLaneChange += 1;
@@ -190,6 +194,17 @@ describe.each([
       reach.slingshotOnly / reach.races,
       'slingshots per race to a cell only they reach'
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it('moves run through a corner now and then on the small oval, never on the big one [corners]', () => {
+    const share = pct(reach.ranThrough, reach.moves);
+    console.log(`${name}: moves that run through a corner ${share.toFixed(1)}%`);
+    if (raceCtx === bigCtx) {
+      expect(share).toBe(0);
+    } else {
+      expect(share, 'moves that run through a corner, %').toBeGreaterThanOrEqual(3);
+      expect(share, 'moves that run through a corner, %').toBeLessThanOrEqual(40);
+    }
   });
 
   it('a car with other moves pushes past the one ahead now and then, not all the time (#331) [squeeze]', () => {

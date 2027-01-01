@@ -81,7 +81,14 @@ cell and the way out of it, in the cell's own lane.
   points.
 - Before it, each lane had one tire factor (#268), fitted so that the outside paid back most of its extra length. Real
   tires do not work that way, and the outside then was a place to save tires. It is now a place to pass and to use the
-  slipstream, until bends have a speed of their own (#267).
+  slipstream.
+
+### Corners (#267)
+
+The rule is in [`corners`](features.md#corners). The corners are found from the track's own shape (`cornersOf`: the runs
+of lane-1 cells that wear the tires at least x2), so a track needs no tag. The extra wear is per lap position past the
+corner's last cell, so lanes are alike. It is added to `tireCost` before rounding; the route search does not see it, as
+every route to one cell runs through the same corner.
 
 ### Play order (#138)
 
