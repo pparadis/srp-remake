@@ -112,6 +112,11 @@ const SEASON_FIXED = [
   'season'
 ] as const;
 
+// A seat the lobby may take back while it waits: a guest who left or closed the tab. Never the host.
+function isAbsentGuest(player: LobbyPlayer): boolean {
+  return !player.isHost && !player.connected;
+}
+
 function toPublicPlayer(player: LobbyPlayer): PublicLobbyPlayer {
   return {
     playerId: player.playerId,
@@ -228,9 +233,9 @@ export class LobbyStore {
     return lobby;
   }
 
-  private findNextHumanSeat(lobby: Lobby): number {
+  private findNextHumanSeat(lobby: Lobby, humanCars = lobby.settings.humanCars): number {
     const used = new Set(lobby.players.map((p) => p.seatIndex));
-    for (let seat = 0; seat < lobby.settings.humanCars; seat += 1) {
+    for (let seat = 0; seat < humanCars; seat += 1) {
       if (!used.has(seat)) return seat;
     }
     throw new LobbyError(409, 'No human seats remaining in lobby settings.');
@@ -431,9 +436,15 @@ export class LobbyStore {
       throw new LobbyError(400, 'Player name is required for a new join.');
     }
 
-    const playerCount = lobby.players.length;
-    if (playerCount >= lobby.settings.humanCars) {
-      throw new LobbyError(409, 'Lobby human seats are full.');
+    // With every seat taken, the newcomer takes an absent guest's (the lowest): that guest's token stops working.
+    if (lobby.players.length >= lobby.settings.humanCars) {
+      const [absent] = lobby.players
+        .filter(isAbsentGuest)
+        .sort((a, b) => a.seatIndex - b.seatIndex);
+      if (!absent) {
+        throw new LobbyError(409, 'Lobby human seats are full.');
+      }
+      lobby.players.splice(lobby.players.indexOf(absent), 1);
     }
 
     const player: LobbyPlayer = {
@@ -507,13 +518,22 @@ export class LobbyStore {
         }
       }
     }
-    if (lobby.players.length > nextSettings.humanCars) {
+    // The host and the connected guests must fit; absent guests make room, only as many as needed.
+    const { humanCars } = nextSettings;
+    const excess = lobby.players.length - humanCars;
+    const absent = lobby.players.filter(isAbsentGuest).sort((a, b) => b.seatIndex - a.seatIndex);
+    if (excess > absent.length) {
       throw new LobbyError(409, 'Cannot set humanCars below current connected/joined players.');
     }
-    if (nextSettings.totalCars < lobby.players.length) {
-      throw new LobbyError(409, 'Cannot set totalCars below current player count.');
-    }
 
+    if (excess > 0) {
+      const dropped = new Set(absent.slice(0, excess));
+      lobby.players = lobby.players.filter((p) => !dropped.has(p));
+      for (const player of lobby.players) {
+        if (player.seatIndex < humanCars) continue;
+        player.seatIndex = this.findNextHumanSeat(lobby, humanCars);
+      }
+    }
     lobby.settings = nextSettings;
     lobby.updatedAt = Date.now();
     return lobby;
