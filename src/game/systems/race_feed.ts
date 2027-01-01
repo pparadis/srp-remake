@@ -44,19 +44,40 @@ export function carsMovedInOrder(before: RaceState, after: RaceState): Car[] {
     .sort((a, b) => rank(a.carId) - rank(b.carId));
 }
 
+/** Cells from the start line, as the standings measure them. */
+function progressIn({ cellMap, trackIndex }: RaceContext, car: Car): number {
+  return (
+    (car.lapCount ?? 0) * trackIndex.spineLen +
+    rankPosition(trackIndex, must(cellMap.get(car.cellId), 'cell of a car'))
+  );
+}
+
+/** What a pass is, everywhere: the cars of `after` that `car` (one of them) was behind in `before` and is now ahead of. */
+export function passedBy(ctx: RaceContext, before: RaceState, after: RaceState, car: Car): Car[] {
+  const was = (c: Car) =>
+    must(
+      before.cars.find((b) => b.carId === c.carId),
+      'car in the earlier state'
+    );
+  return after.cars.filter(
+    (c) =>
+      c !== car &&
+      progressIn(ctx, was(c)) > progressIn(ctx, was(car)) &&
+      progressIn(ctx, c) < progressIn(ctx, car)
+  );
+}
+
 export function feedLines(
   ctx: RaceContext,
   before: RaceState,
   after: RaceState,
   name: (car: Car) => string
 ): FeedLine[] {
-  const { cellMap, trackIndex } = ctx;
+  const { cellMap } = ctx;
   const lines: FeedLine[] = [];
   const say = (kind: FeedKind, car: Car, text: string) =>
     lines.push({ kind, carId: car.carId, text });
-  const progress = (car: Car) =>
-    (car.lapCount ?? 0) * trackIndex.spineLen +
-    rankPosition(trackIndex, must(cellMap.get(car.cellId), 'cell of a car'));
+  const progress = (car: Car) => progressIn(ctx, car);
   const place = (state: RaceState, car: Car) =>
     1 + state.cars.filter((c) => progress(c) > progress(car)).length;
   const was = (car: Car) => before.cars.find((c) => c.carId === car.carId);
@@ -96,12 +117,7 @@ export function feedLines(
       }
     }
 
-    const passed = after.cars.filter(
-      (c) =>
-        c !== car &&
-        progress(must(was(c), 'car in the earlier state')) > progress(prev) &&
-        progress(c) < progress(car)
-    );
+    const passed = passedBy(ctx, before, after, car);
     if (passed.length > 0) {
       say(
         'pass',

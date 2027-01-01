@@ -135,6 +135,10 @@ export interface HudSnapshot {
   getReady?: boolean;
   /** All cars in standings order. */
   cars: HudCar[];
+  /** While cars glide: the ids in the order the tower shows, which follows the board and lags `cars`. */
+  tower?: number[];
+  /** The tower changes order without a slide. */
+  still?: boolean;
   hover: HudHover | null;
   /** Tap to move: the target the local player picked, with Move here / Cancel. */
   selection?: HudHover | null;

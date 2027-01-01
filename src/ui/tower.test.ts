@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HudCar, HudSnapshot } from './hud';
-import { bulbs, onPlatePress, renderTower } from './tower';
+import { bulbs, flashPlate, onPlatePress, renderTower } from './tower';
 import styles from '../style.css?raw';
 
 const order = (...ids: number[]) =>
@@ -105,6 +105,37 @@ describe('the number tower', () => {
     expect(shown()).toEqual([['4'], ['1']]);
     show(order(5, 1));
     expect(shown()).toEqual([['5'], ['1']]);
+  });
+
+  it('keeps the plates of the cars that stay when one joins or leaves, and slides them', () => {
+    show(order(1, 2, 3));
+    const two = plate(2);
+    show(order(2, 1));
+    expect(plate(2)).toBe(two);
+    expect(moves.map(({ car, from }) => [car, from])).toEqual([
+      ['2', 'translateY(100%)'],
+      ['1', 'translateY(-100%)']
+    ]);
+  });
+
+  it('shows the order the board shows while cars glide, and none of it slides when told to stand still', () => {
+    const behind = { ...order(2, 1), tower: [1, 2] };
+    show(behind);
+    expect(shown().flat()).toEqual(['1', '2']);
+    expect(plate(2).getAttribute('aria-label')).toBe('P2 2');
+    show({ ...order(2, 1), still: true });
+    expect(shown().flat()).toEqual(['2', '1']);
+    expect(moves).toEqual([]);
+  });
+
+  it('flashes one plate, once at a time, and the flash goes when it ends', () => {
+    show(order(1, 2));
+    flashPlate(list, 2, true);
+    flashPlate(list, 2, false);
+    const flashes = list.querySelectorAll('.tower-flash');
+    expect([...flashes].map((f) => f.className)).toEqual(['tower-flash is-loss']);
+    flashes[0]!.dispatchEvent(new Event('animationend'));
+    expect(list.querySelector('.tower-flash')).toBeNull();
   });
 
   it('keeps the keyboard on the car it was on', () => {

@@ -129,6 +129,37 @@ describe('synth', () => {
     expect(starts).toEqual([1, 1.12]);
   });
 
+  it('rises for a place gained, and falls, quieter, for one lost', () => {
+    const heard = (event: 'overtake' | 'overtaken') => {
+      const { ctx } = fakeContext();
+      const pitches: number[] = [];
+      const gains: number[] = [];
+      const { createOscillator, createGain } = ctx;
+      ctx.createOscillator = () => {
+        const osc = createOscillator();
+        osc.start = () => pitches.push(osc.frequency.value);
+        return osc;
+      };
+      ctx.createGain = () => {
+        const amp = createGain();
+        amp.gain.setValueAtTime = (value: number) => (gains.push(value), amp.gain);
+        return amp;
+      };
+      const synth = createSynth(
+        () => ctx,
+        () => false
+      );
+      synth.unlock();
+      synth.play(event);
+      return { pitches, gain: gains[0]! };
+    };
+    const up = heard('overtake');
+    const down = heard('overtaken');
+    expect(up.pitches[1]).toBeGreaterThan(up.pitches[0]!);
+    expect(down.pitches[1]).toBeLessThan(down.pitches[0]!);
+    expect(down.gain).toBeLessThan(up.gain);
+  });
+
   it('plays a move as one engine note, with a noise burst on worn tires, and nothing while muted', () => {
     const { ctx, starts, noise } = fakeContext();
     let muted = true;
