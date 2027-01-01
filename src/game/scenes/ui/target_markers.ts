@@ -49,7 +49,7 @@ interface Marker {
 }
 
 // The odds sit under the marker, over its lower rim.
-const ODDS_BELOW = 14;
+const ODDS_BELOW = 17;
 
 /**
  * The markers over the cells a car can reach, each with its price. Redrawn on every turn change and tap, so nothing is
@@ -132,7 +132,7 @@ export class TargetMarkers {
       .text(0, 0, '', {
         fontFamily: UI_FONT,
         resolution: this.priceResolution,
-        fontSize: '15px',
+        fontSize: '17px',
         color: '#ffffff',
         backgroundColor: PALETTE.red,
         padding: { x: 2, y: 0 },
