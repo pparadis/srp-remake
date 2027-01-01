@@ -1009,6 +1009,7 @@ export class RaceSession {
       ...(target.bendTire ? { bendTire: target.bendTire } : {}),
       ...(target.cornerTire ? { cornerTire: target.cornerTire } : {}),
       ...(target.pushRisk !== undefined ? { pushRisk: target.pushRisk } : {}),
+      ...(target.pushBend ? { pushBend: true } : {}),
       ...(wornCap !== null ? { wornCap } : {}),
       tireBefore: tire,
       fuelBefore: this.activeCar.fuel,

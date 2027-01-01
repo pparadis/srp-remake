@@ -30,6 +30,8 @@ export interface TargetInfo {
   // Set only on a push target (#271, the push option): the points over the car's cap, and its lock-up odds in percent.
   push?: number;
   pushRisk?: number;
+  /** The push aims at a cell in a bend, which adds to its odds. */
+  pushBend?: true;
   // Set only for squeeze targets ("push past" on screen): number of cars passed. Each adds
   // SQUEEZE_TIRE_PER_CAR to the tire cost.
   squeezePassed?: number;

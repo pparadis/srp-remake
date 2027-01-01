@@ -173,5 +173,7 @@ export const PUSH_BASE: Readonly<Record<number, number>> = { 1: 10, 2: 25 };
 export const PUSH_TIRE_FROM = 50;
 export const PUSH_TIRE_STEP = 10;
 export const PUSH_WORN_STEP = 10;
+// Added when the cell the push aims at is in a bend.
+export const PUSH_BEND_STEP = 15;
 export const LOCKUP_SHORT = 3;
 export const LOCKUP_TIRE = 3;

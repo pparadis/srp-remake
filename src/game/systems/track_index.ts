@@ -21,6 +21,8 @@ export interface TrackIndex {
   bendFactor: Map<string, number>;
   // The lap positions of the first and last lane-1 cell of each corner (#267).
   corners: Corner[];
+  // The same for each bend as the board draws it, sharp enough for a corner or not: what a push reads (#271).
+  bends: Corner[];
 }
 
 interface Corner {
@@ -88,11 +90,12 @@ export function buildTrackIndex(track: TrackData): TrackIndex {
     laneLength,
     lapPos,
     bendFactor,
-    corners: cornersOf(spineCells, lapPos, bendFactor)
+    corners: cornersOf(spineCells, lapPos, bendFactor),
+    bends: bendsOf(spineCells, lapPos, bendFactor)
   };
 }
 
-// The runs of sharply turning lane-1 cells, a run across the start line included.
+// The runs of sharply turning lane-1 cells.
 function cornersOf(
   spineCells: TrackCell[],
   lapPos: Map<string, number>,
@@ -100,6 +103,34 @@ function cornersOf(
 ): Corner[] {
   const spine = [...spineCells].sort((a, b) => a.zoneIndex - b.zoneIndex);
   const bent = spine.map((c) => (bendFactor.get(c.id) ?? 1) >= CORNER_BEND_FACTOR);
+  return runsOf(spine, lapPos, bent);
+}
+
+// A turning lane-1 cell between two turning ones: the cell where a straight meets the curve is not in the bend.
+function bendsOf(
+  spineCells: TrackCell[],
+  lapPos: Map<string, number>,
+  bendFactor: Map<string, number>
+): Corner[] {
+  const spine = [...spineCells].sort((a, b) => a.zoneIndex - b.zoneIndex);
+  const turns = spine.map((c) => (bendFactor.get(c.id) ?? 1) > 1);
+  const inside = turns.map(
+    (t, i) => t && turns.at(i - 1) === true && turns[(i + 1) % turns.length] === true
+  );
+  return runsOf(spine, lapPos, inside);
+}
+
+/** Whether a main-lane cell is in a bend, with the corner option's half a cell at each end. */
+export function inBend({ bends, spineLen }: TrackIndex, at: number): boolean {
+  return bends.some(({ from, to }) => {
+    const past = Math.round(((((at - from + 0.5) % spineLen) + spineLen) % spineLen) * 10) / 10;
+    const length = Math.round((((to - from + spineLen) % spineLen) + 1) * 10) / 10;
+    return past > 0 && past < length;
+  });
+}
+
+// The runs of the marked lane-1 cells, a run across the start line included.
+function runsOf(spine: TrackCell[], lapPos: Map<string, number>, bent: boolean[]): Corner[] {
   const posAt = (i: number) =>
     must(lapPos.get(must(spine.at(i), 'lane-1 cell').id), 'lap position');
   const corners: Corner[] = [];

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
+import bigTrack from '../../../public/tracks/oval32_3lanes.json';
 import {
   applyAction,
   canSkipTurn,
@@ -17,7 +18,7 @@ import { detectFeel, createFeelMemory } from './feel_events';
 import { movePath } from './move_path';
 import { pushRisk } from './push_system';
 import { feedLines } from './race_feed';
-import { cornerOvershoot } from './track_index';
+import { buildTrackIndex, cornerOvershoot, inBend, rankPosition } from './track_index';
 
 const ctx = createRaceContext(track as unknown as TrackData);
 const SEATS = [
@@ -50,6 +51,82 @@ describe('[push] going over the move limit (#271)', () => {
     expect(at(40)).toEqual([20, 35]);
     expect(at(15)).toEqual([40, 55]);
     expect(at(1)).toEqual([50, 65]);
+  });
+
+  it('a target in a bend adds 15 to the odds, on top of the worn tire', () => {
+    expect([pushRisk(1, 100, true), pushRisk(2, 100, true)]).toEqual([25, 40]);
+    expect(pushRisk(2, 15, true)).toBe(70);
+    const seen = new Set<boolean>();
+    for (const id of mainCells) {
+      const state = raceAt(id);
+      for (const [target, info] of pushesOf(state)) {
+        const bend = inBend(ctx.trackIndex, rankPosition(ctx.trackIndex, cellOf(target)));
+        seen.add(bend);
+        expect(info.pushRisk).toBe(pushRisk(info.push!, getActiveCar(state).tire, bend));
+        expect(info.pushBend === true).toBe(bend);
+      }
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  // The zones of each lane's first and last cell of each bend, as the board draws them: the cells where a straight meets
+  // the curve (x 300 and 820 on the small oval, 388 and 1428 on the big one) are outside.
+  it.each([
+    {
+      size: 'small',
+      data: track,
+      // lane 1, 2, 3: an outer lane has more cells, so its bends are longer and start later
+      lanes: [
+        [
+          [8, 12],
+          [22, 26]
+        ],
+        [
+          [8, 13],
+          [23, 28]
+        ],
+        [
+          [8, 14],
+          [24, 30]
+        ]
+      ]
+    },
+    {
+      size: 'big',
+      data: bigTrack,
+      lanes: [
+        [
+          [16, 26],
+          [44, 54]
+        ],
+        [
+          [16, 27],
+          [45, 56]
+        ],
+        [
+          [16, 28],
+          [46, 58]
+        ]
+      ]
+    }
+  ])('the ends of each bend, in each lane of the $size oval', ({ data, lanes }) => {
+    const index = buildTrackIndex(data as unknown as TrackData);
+    lanes.forEach((bends, i) => {
+      const cells = index.track.cells.filter((c) => c.laneIndex === i + 1);
+      const inside = cells.filter((c) => inBend(index, rankPosition(index, c)));
+      const straight = cells.filter((c) => !inBend(index, rankPosition(index, c)));
+      // on the straights the lane stays on one y
+      expect(new Set(straight.map((c) => c.pos.y)).size).toBe(2);
+      const zones = inside.map((c) => c.zoneIndex).sort((a, b) => a - b);
+      const runs = zones
+        .filter((z) => !zones.includes(z - 1))
+        .map((z) => {
+          let end = z;
+          while (zones.includes(end + 1)) end += 1;
+          return [z, end];
+        });
+      expect(runs).toEqual(bends);
+    });
   });
 
   it('only main-lane cells 1 or 2 points over the cap, never to or from the pit lane, none with the option off', () => {

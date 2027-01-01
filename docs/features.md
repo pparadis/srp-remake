@@ -1238,9 +1238,9 @@ bot has nothing of its own for corners. #267
 A **race option**, "Push": off unless a player switches it on for a race. With it off, nothing below happens.
 
 **You see.** A dashed red ring round a target past your limit, with its price and under it the odds (`25%`). Its card
-says "Push: 25% lock-up (3 cells short, -3% tire)", on a phone over the button "Push here (25% lock-up)". A lock-up: your
-car stops short and spins once, the tires squeal, you get "Locked up!", and the race feed tells everybody. The recap
-marks the turn "locked up".
+says "Push: 25% lock-up (3 cells short, -3% tire)", on a phone over the button "Push here (25% lock-up)"; a target in a
+bend says "Push in a bend: 40% lock-up" and "Push here (40% lock-up, bend)". A lock-up: your car stops short and spins
+once, the tires squeal, you get "Locked up!", and the race feed tells everybody. The recap marks the turn "locked up".
 
 **The rule.**
 
@@ -1248,8 +1248,11 @@ marks the turn "locked up".
   has left. The points come out of the cycle like any move's.
 - Only main-lane cells: never into or out of the pit lane, and never through the cars
   ([push past](#squeeze) stays as it is).
-- Odds of a lock-up: 10% for +1, 25% for +2, and 10 more for each full 10% of tire under 50. The number shown is the
-  one used.
+- Odds of a lock-up: 10% for +1, 25% for +2, 15 more when the target is in a bend, and 10 more for each full 10% of
+  tire under 50. The number shown is the one used.
+- A bend is the track's curve as drawn, in every lane and on both ovals, with or without [`corners`](#corners): the
+  cells where a straight meets the curve are outside it, and a cell less than half a lap position outside its first or
+  last cell is in. The cell the player aims at decides, not the one a lock-up stops on.
 - A lock-up stops the car 3 cells short on its way. It pays the full points and the planned wear, 3% more tire, and
   loses its tow. With [`corners`](#corners) also on, it pays for a corner only where it still ran through it.
 - A push never decides anything else: a car whose only moves are pushes may skip.
@@ -1260,15 +1263,16 @@ marks the turn "locked up".
 
 **Works with.** [`move-budget`](#move-budget), [`squeeze`](#squeeze), [`corners`](#corners), [`drafting`](#drafting).
 
-**In the code.** `push_system.ts` (targets, odds, the lock-up), `lockupRoll` (`bot_style.ts`), `PUSH_BASE` and
-`LOCKUP_SHORT` (`constants.ts`), `RaceAction.roll` (`race_engine.ts`), the server's roll in `lobby_store.ts`. The option
-is named `push_limit` in the code. Bots: [bot-system.md](bot-system.md#push-271).
+**In the code.** `push_system.ts` (targets, odds, the lock-up), `inBend` (`track_index.ts`), `lockupRoll`
+(`bot_style.ts`), `PUSH_BASE`, `PUSH_BEND_STEP` and `LOCKUP_SHORT` (`constants.ts`), `RaceAction.roll`
+(`race_engine.ts`), the server's roll in `lobby_store.ts`. The option is named `push_limit` in the code. Bots:
+[bot-system.md](bot-system.md#push-271).
 
 **Tests.** `push_system.test.ts`, `race_log.test.ts` (a race with pushes replays), `backend/test/lobby_store.test.ts`
 (the server's roll), `feature_reach.test.ts` (bots push, and some lock up).
 
 **Gaps and plans.** Solo, the seed is in "Copy debug" and the address: a player who reads the code can know the next
-roll. A lock-up costs no more in a bend. #271
+roll. #271
 
 **When you change it.** Read the push and lock-up shares that `feature_reach.test.ts` prints.
 
