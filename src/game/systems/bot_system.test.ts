@@ -8,8 +8,7 @@ import {
   evaluateAutopilotTargets,
   evaluateBotTargets,
   evaluateEasyTargets,
-  evaluateNormalTargets as evaluateNormalTargetsOf,
-  pickBotMove
+  evaluateNormalTargets as evaluateNormalTargetsOf
 } from './bot_system';
 import type { BotPlanContext } from './bot_plan';
 import type { TrackCell } from '../types/track';
@@ -73,34 +72,6 @@ function makeCell(id: string, laneIndex = 1, tags: TrackCell['tags'] = []): Trac
     tags
   };
 }
-
-describe('pickBotMove', () => {
-  it('prefers max distance when resources are healthy', () => {
-    const car = makeCar({ tire: 80, fuel: 80 });
-    const targets = makeTargets([
-      ['A', { distance: 1, tireCost: 5, fuelCost: 5, isPitTrigger: false }],
-      ['B', { distance: 2, tireCost: 2, fuelCost: 2, isPitTrigger: false }]
-    ]);
-    const pick = pickBotMove(targets, car);
-    expect(pick?.cellId).toBe('B');
-  });
-
-  it('prefers pit box when resources are low', () => {
-    const car = makeCar({ tire: 20, fuel: 20 });
-    const targets = makeTargets([
-      ['A', { distance: 2, tireCost: 5, fuelCost: 5, isPitTrigger: false }],
-      ['P', { distance: 1, tireCost: 1, fuelCost: 1, isPitTrigger: true }]
-    ]);
-    const pick = pickBotMove(targets, car);
-    expect(pick?.cellId).toBe('P');
-  });
-
-  it('returns null when no targets', () => {
-    const car = makeCar();
-    const pick = pickBotMove(new Map(), car);
-    expect(pick).toBeNull();
-  });
-});
 
 describe('evaluateBotTargets', () => {
   it('produces deterministic candidates and selected target', () => {

@@ -1,39 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Car } from '../types/car';
-import { createMoveCycle } from './move_budget_system';
-import { advanceTurn, createTurnState, getCurrentCarId } from './turn_system';
-
-function makeCar(id: number): Car {
-  return {
-    carId: id,
-    ownerId: `P${id}`,
-    isBot: false,
-    cellId: `C${id}`,
-    lapCount: 0,
-    tire: 100,
-    fuel: 100,
-    setup: {
-      compound: 'soft',
-      psi: { fl: 23, fr: 23, rl: 21, rr: 21 },
-      wing: 'medium' as const
-    },
-    state: 'ACTIVE',
-    pitTurnsRemaining: 0,
-    pitServiced: false,
-    moveCycle: createMoveCycle()
-  };
-}
+import { advanceTurn, getCurrentCarId } from './turn_system';
 
 describe('turnSystem', () => {
-  it('creates a turn order from car ids and clamps start index', () => {
-    const cars = [makeCar(10), makeCar(11), makeCar(12)];
-    const state = createTurnState(cars, 99);
-    expect(state.order).toEqual([10, 11, 12]);
-    expect(state.index).toBe(2);
-  });
-
   it('returns null when there are no cars', () => {
-    const state = createTurnState([], 0);
+    const state = { order: [], index: 0 };
     expect(getCurrentCarId(state)).toBeNull();
   });
 
@@ -43,8 +13,7 @@ describe('turnSystem', () => {
   });
 
   it('advances and wraps turn index', () => {
-    const cars = [makeCar(1), makeCar(2)];
-    const state = createTurnState(cars, 0);
+    const state = { order: [1, 2], index: 0 };
     expect(getCurrentCarId(state)).toBe(1);
     advanceTurn(state);
     expect(getCurrentCarId(state)).toBe(2);
@@ -53,7 +22,7 @@ describe('turnSystem', () => {
   });
 
   it('does not advance when turn order is empty', () => {
-    const state = createTurnState([], 0);
+    const state = { order: [], index: 0 };
     advanceTurn(state);
     expect(state.index).toBe(0);
     expect(getCurrentCarId(state)).toBeNull();

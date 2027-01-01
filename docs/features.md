@@ -804,7 +804,7 @@ Formula 1 the line also crosses the pit lane ([details](movement-spec.md#why-f1)
 **Works with.** [`finish`](#finish), [`standings`](#standings), [`seeded-grid`](#seeded-grid), [`pit-lane`](#pit-lane).
 
 **In the code.** `crossesStartLine` (`move_commit_system.ts`), used by moves and stops; `lapCountAtSpawn` and
-`lapInProgress`, `hasStartedLap` and `hasFinishedRace` (`lap_progress.ts`). `Car.lapCount` is the number of laps
+`lapInProgress` and `hasFinishedRace` (`lap_progress.ts`). `Car.lapCount` is the number of laps
 **completed**: -1 behind the line, 0 in lap 1.
 Bots: the last lap is the one they do not stop in (`isFinalLap`). HUD: a toast and a sound for each new lap; the first
 crossing is silent (no toast, sound or feed line). After the last crossing a car shows "Finished".
