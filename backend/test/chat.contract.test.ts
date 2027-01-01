@@ -4,7 +4,7 @@ import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import type { ChatMessage } from '../src/types.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 type App = Awaited<ReturnType<typeof createApp>>;
 interface Seat {
@@ -62,7 +62,8 @@ function say(app: App, lobbyId: string, token: string, text: string) {
   return app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/chat`,
-    payload: { playerToken: token, text }
+    headers: bearer(token),
+    payload: { text }
   });
 }
 
@@ -177,7 +178,7 @@ test('the public lobby and race.state carry no chat', async (t) => {
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/start`,
-    payload: { playerToken: seat.token }
+    headers: bearer(seat.token)
   });
   await conn.waitFor(() => conn.events.some((e) => e.event === 'race.state'));
 
@@ -189,7 +190,8 @@ test('the public lobby and race.state carry no chat', async (t) => {
   }
   const read = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${lobbyId}?playerToken=${seat.token}`
+    url: `/api/v1/lobbies/${lobbyId}`,
+    headers: bearer(seat.token)
   });
   assert.equal('chat' in (read.json() as { lobby: object }).lobby, false);
   conn.ws.close();
@@ -208,7 +210,7 @@ test('chat works in the race and on the results screen, and survives play again'
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/start`,
-    payload: { playerToken: seat.token }
+    headers: bearer(seat.token)
   });
   assert.equal((await say(app, lobbyId, seat.token, 'in race')).statusCode, 201);
 
@@ -220,7 +222,7 @@ test('chat works in the race and on the results screen, and survives play again'
   const reset = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/reset`,
-    payload: { playerToken: seat.token }
+    headers: bearer(seat.token)
   });
   assert.equal(reset.statusCode, 200);
   const conn = await connect(app, lobbyId, seat.token);

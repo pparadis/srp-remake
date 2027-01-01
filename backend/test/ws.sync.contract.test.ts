@@ -3,7 +3,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../src/server.js';
 import type { RaceState } from '../src/types.js';
-import { legalMove, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, legalMove, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 interface WsEvent {
   event: string;
@@ -111,7 +111,7 @@ test('websocket ordering: race.started before race.state, turn.applied before ra
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -128,8 +128,8 @@ test('websocket ordering: race.started before race.state, turn.applied before ra
   const turnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'ordering-host-cmd-1',
       revision: 0,
       action: legalMove(startState)
@@ -189,7 +189,7 @@ test('two clients receive same turn.applied revision', async (t) => {
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -197,8 +197,8 @@ test('two clients receive same turn.applied revision', async (t) => {
   const turnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'sync-host-cmd-1',
       revision: 0,
       action: legalMove(startState)
@@ -256,7 +256,7 @@ test('websocket broadcasts backend bot turns after human submit', async (t) => {
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -264,8 +264,8 @@ test('websocket broadcasts backend bot turns after human submit', async (t) => {
   const turnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'host-cmd-with-bots-1',
       revision: 0,
       action: legalMove(startState)
@@ -341,7 +341,7 @@ test('reconnect websocket receives hydration race.state snapshot', async (t) => 
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
 
@@ -381,7 +381,7 @@ test('websocket announces race.ended with the winner after the final turn', asyn
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
 
@@ -424,8 +424,8 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
     })
   ).json() as { playerToken: string };
   const url = (action: string) => `/api/v1/lobbies/${lobbyId}/${action}`;
-  const hostBody = { playerToken: created.playerToken };
-  const readUrl = `/api/v1/lobbies/${lobbyId}?playerToken=${created.playerToken}`;
+  const asHost = bearer(created.playerToken);
+  const readUrl = `/api/v1/lobbies/${lobbyId}`;
 
   const guest = connectAndCollect(app, lobbyId, joined.playerToken);
   const host = connectAndCollect(app, lobbyId, created.playerToken);
@@ -434,9 +434,9 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
 
   // The two humans take turns, so each submits when its seat is active.
   const tokens = [created.playerToken, joined.playerToken];
-  await app.inject({ method: 'POST', url: url('start'), payload: hostBody });
+  await app.inject({ method: 'POST', url: url('start'), headers: asHost });
   for (let i = 0; i < 600; i += 1) {
-    const lobby = (await app.inject({ method: 'GET', url: readUrl })).json() as {
+    const lobby = (await app.inject({ method: 'GET', url: readUrl, headers: asHost })).json() as {
       lobby: { status: string; revision: number; raceState: RaceState };
     };
     if (lobby.lobby.status === 'FINISHED') break;
@@ -444,8 +444,8 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
     await app.inject({
       method: 'POST',
       url: url('turns'),
+      headers: bearer(tokens[seat]!),
       payload: {
-        playerToken: tokens[seat],
         clientCommandId: `r1-${i}`,
         revision: lobby.lobby.revision,
         action: legalMove(lobby.lobby.raceState)
@@ -457,12 +457,12 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
   const guestReset = await app.inject({
     method: 'POST',
     url: url('reset'),
-    payload: { playerToken: joined.playerToken }
+    headers: bearer(joined.playerToken)
   });
   assert.equal(guestReset.statusCode, 403);
 
   const mark = guest.events.length;
-  const reset = await app.inject({ method: 'POST', url: url('reset'), payload: hostBody });
+  const reset = await app.inject({ method: 'POST', url: url('reset'), headers: asHost });
   assert.equal(reset.statusCode, 200);
   const resetLobby = (
     reset.json() as { lobby: Record<string, unknown> & { players: Array<{ connected: boolean }> } }
@@ -494,7 +494,7 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
   assert.equal(guest.ws.readyState, 1);
 
   // Settings are kept; the same players race again to a finish.
-  const restart = await app.inject({ method: 'POST', url: url('start'), payload: hostBody });
+  const restart = await app.inject({ method: 'POST', url: url('start'), headers: asHost });
   assert.equal(restart.statusCode, 200);
   const restarted = (restart.json() as { lobby: { status: string; revision: number } }).lobby;
   assert.equal(restarted.status, 'IN_RACE');
@@ -502,22 +502,22 @@ test('reset returns a finished lobby to waiting for everyone, and it can race ag
   assert.ok(restarted.revision >= (reset.json() as { lobby: { revision: number } }).lobby.revision);
   assert.ok(restarted.revision > 0);
   for (let i = 0; i < 600; i += 1) {
-    const lobby = (await app.inject({ method: 'GET', url: readUrl })).json() as {
+    const lobby = (await app.inject({ method: 'GET', url: readUrl, headers: asHost })).json() as {
       lobby: { status: string; revision: number; raceState: RaceState };
     };
     if (lobby.lobby.status === 'FINISHED') break;
     await app.inject({
       method: 'POST',
       url: url('turns'),
+      headers: bearer(tokens[lobby.lobby.raceState.activeSeatIndex]!),
       payload: {
-        playerToken: tokens[lobby.lobby.raceState.activeSeatIndex],
         clientCommandId: `r2-${i}`,
         revision: lobby.lobby.revision,
         action: legalMove(lobby.lobby.raceState)
       }
     });
   }
-  const end = await app.inject({ method: 'GET', url: readUrl });
+  const end = await app.inject({ method: 'GET', url: readUrl, headers: asHost });
   assert.equal((end.json() as { lobby: { status: string } }).lobby.status, 'FINISHED');
 
   guest.ws.close(1000, 'done');

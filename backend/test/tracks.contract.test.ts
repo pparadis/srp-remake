@@ -4,7 +4,7 @@ import { replayRace } from '../../src/game/race/race_log';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext, knownTrackIds } from '../src/tracks.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A lobby races on the track of its settings (#175): the bigger oval is played to the flag, and its log replays on it.
 test('the server knows both ovals', () => {
@@ -41,7 +41,7 @@ test('a lobby on the bigger oval plays to the flag and its log replays there', a
   const started = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/start`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   assert.equal(started.statusCode, 200);
 
@@ -68,7 +68,8 @@ test('the host can change the track while the lobby waits, and an unknown track 
   const changed = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${lobby.lobbyId}/settings`,
-    payload: { playerToken, settings: { trackId: 'oval32_3lanes' } }
+    headers: bearer(playerToken),
+    payload: { settings: { trackId: 'oval32_3lanes' } }
   });
   assert.equal(changed.statusCode, 200);
   assert.equal(
@@ -79,7 +80,8 @@ test('the host can change the track while the lobby waits, and an unknown track 
   const refused = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${lobby.lobbyId}/settings`,
-    payload: { playerToken, settings: { trackId: 'nowhere' } }
+    headers: bearer(playerToken),
+    payload: { settings: { trackId: 'nowhere' } }
   });
   assert.equal(refused.statusCode, 400);
 });

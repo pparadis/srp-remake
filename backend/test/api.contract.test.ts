@@ -3,7 +3,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../src/server.js';
 import type { RaceState } from '../src/types.js';
-import { legalMove, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, legalMove, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 async function createTestApp() {
   return createApp(TEST_CONFIG, {
@@ -102,7 +102,7 @@ test('runs bot turns on backend', async (t) => {
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -111,8 +111,8 @@ test('runs bot turns on backend', async (t) => {
   const turnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'host-turn-with-bots',
       revision: 0,
       action: hostMove
@@ -125,7 +125,8 @@ test('runs bot turns on backend', async (t) => {
 
   const readRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=${encodeURIComponent(createdBody.playerToken)}`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(readRes.statusCode, 200);
   const readBody = readRes.json() as {
@@ -169,8 +170,8 @@ test('supports lobby create, settings patch, and join contracts', async (t) => {
   const settingsRes = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/settings`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       settings: {
         totalCars: 4,
         humanCars: 2,
@@ -201,7 +202,8 @@ test('supports lobby create, settings patch, and join contracts', async (t) => {
     app.inject({
       method: 'PATCH',
       url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/settings`,
-      payload: { playerToken: createdBody.playerToken, settings }
+      headers: bearer(createdBody.playerToken),
+      payload: { settings }
     });
   const lapsPatch = (raceLaps: number) => patch({ raceLaps });
   for (const key of ['totalCars', 'humanCars', 'botCars']) {
@@ -246,7 +248,8 @@ test('supports authenticated lobby read contract', async (t) => {
 
   const readRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=${encodeURIComponent(createdBody.playerToken)}`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(readRes.statusCode, 200);
   const readBody = readRes.json() as {
@@ -259,7 +262,8 @@ test('supports authenticated lobby read contract', async (t) => {
 
   const badTokenRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=invalid`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer('invalid')
   });
   assert.equal(badTokenRes.statusCode, 401);
 });
@@ -285,8 +289,8 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
   const settingsRes = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/settings`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       settings: {
         totalCars: 4,
         humanCars: 2,
@@ -311,7 +315,7 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startBody = startRes.json() as {
@@ -377,7 +381,8 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
 
   const readRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=${encodeURIComponent(joinBody.playerToken)}`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer(joinBody.playerToken)
   });
   assert.equal(readRes.statusCode, 200);
   const readBody = readRes.json() as { lobby: { raceState?: unknown } };
@@ -386,9 +391,8 @@ test('builds and exposes authoritative race state on start/reconnect', async (t)
   const reconnectRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/join`,
-    payload: {
-      playerToken: joinBody.playerToken
-    }
+    headers: bearer(joinBody.playerToken),
+    payload: {}
   });
   assert.equal(reconnectRes.statusCode, 200);
   const reconnectBody = reconnectRes.json() as {
@@ -420,8 +424,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const settingsRes = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/settings`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       settings: {
         totalCars: 2,
         humanCars: 2,
@@ -446,7 +450,7 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -455,8 +459,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const hostTurnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'host-turn-1',
       revision: 0,
       action: hostMove
@@ -470,8 +474,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const hostOutOfTurnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'host-turn-2',
       revision: 1,
       action: { type: 'skip' }
@@ -490,8 +494,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const hostOutOfTurnDedupeRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'host-turn-2',
       revision: 1,
       action: { type: 'skip' }
@@ -509,7 +513,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
 
   const afterHostRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=${encodeURIComponent(joinBody.playerToken)}`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer(joinBody.playerToken)
   });
   const guestMove = legalMove(
     (afterHostRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState
@@ -518,8 +523,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
   const guestTurnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(joinBody.playerToken),
     payload: {
-      playerToken: joinBody.playerToken,
       clientCommandId: 'guest-turn-1',
       revision: 1,
       action: guestMove
@@ -532,7 +537,8 @@ test('enforces active turn ownership and applies validated moves to the authorit
 
   const readRes = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}?playerToken=${encodeURIComponent(createdBody.playerToken)}`
+    url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}`,
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(readRes.statusCode, 200);
   const raceState = (readRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -564,13 +570,12 @@ test('enforces turn idempotency and stale revision contract', async (t) => {
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const startState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
 
   const turnPayload = {
-    playerToken: createdBody.playerToken,
     clientCommandId: 'cmd-1',
     revision: 0,
     action: legalMove(startState)
@@ -579,6 +584,7 @@ test('enforces turn idempotency and stale revision contract', async (t) => {
   const turnRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: turnPayload
   });
   assert.equal(turnRes.statusCode, 200);
@@ -590,6 +596,7 @@ test('enforces turn idempotency and stale revision contract', async (t) => {
   const dedupeRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: turnPayload
   });
   assert.equal(dedupeRes.statusCode, 200);
@@ -600,8 +607,8 @@ test('enforces turn idempotency and stale revision contract', async (t) => {
   const staleRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+    headers: bearer(createdBody.playerToken),
     payload: {
-      playerToken: createdBody.playerToken,
       clientCommandId: 'cmd-2',
       revision: 0,
       action: { type: 'skip' }
@@ -643,7 +650,7 @@ test('rejects expired player token', async (t) => {
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 401);
 });
@@ -701,7 +708,7 @@ test('host websocket disconnect revokes tokens and ends race after the grace per
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/start`,
-    payload: { playerToken: createdBody.playerToken }
+    headers: bearer(createdBody.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
 
@@ -741,8 +748,8 @@ test('host websocket disconnect revokes tokens and ends race after the grace per
     const turnRes = await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${createdBody.lobby.lobbyId}/turns`,
+      headers: bearer(createdBody.playerToken),
       payload: {
-        playerToken: createdBody.playerToken,
         clientCommandId: `after-host-disconnect-${attempt}`,
         revision: 0,
         action: { type: 'skip' }

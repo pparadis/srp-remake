@@ -5,7 +5,13 @@ import type { BackendConfig } from '../src/config.js';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { legalMove, playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import {
+  bearer,
+  legalMove,
+  playRaceToEnd,
+  readLobby,
+  BASE_CONFIG as TEST_CONFIG
+} from './helpers.js';
 
 type App = Awaited<ReturnType<typeof createApp>>;
 interface WsPayload {
@@ -51,7 +57,7 @@ async function setup(
     const started = await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/start`,
-      payload: { playerToken: host.playerToken }
+      headers: bearer(host.playerToken)
     });
     assert.equal(started.statusCode, 200);
   }
@@ -85,11 +91,12 @@ async function waitFor(predicate: () => boolean, timeoutMs = 4000) {
   throw new Error('Timed out waiting for condition.');
 }
 
-const post = (app: App, lobbyId: string, path: string, payload: unknown) =>
+const post = (app: App, lobbyId: string, path: string, token: string, payload?: object) =>
   app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/${path}`,
-    payload: payload as object
+    headers: bearer(token),
+    ...(payload ? { payload } : {})
   });
 
 const HUMANS = { totalCars: 2, humanCars: 2, botCars: 0, raceLaps: 3 };
@@ -163,8 +170,7 @@ test('turn timer: a human move re-arms it and the stale timer does not play the 
   await host.open;
   await delay(900);
   const lobby = await readLobby(app, lobbyId, hostToken);
-  const res = await post(app, lobbyId, 'turns', {
-    playerToken: hostToken,
+  const res = await post(app, lobbyId, 'turns', hostToken, {
     clientCommandId: 'm1',
     revision: lobby.revision,
     action: legalMove(lobby.raceState)
@@ -190,8 +196,7 @@ test('turn timer: a grid setup is not a turn, so it does not restart the timer (
   await host.open;
   await delay(900);
   const lobby = await readLobby(app, lobbyId, hostToken);
-  const res = await post(app, lobbyId, 'turns', {
-    playerToken: hostToken,
+  const res = await post(app, lobbyId, 'turns', hostToken, {
     clientCommandId: 's1',
     revision: lobby.revision,
     action: {
@@ -216,26 +221,19 @@ test('[autopilot] force-skip: 401 bad token, 403 non-host, 409 not in race / bot
     { start: false }
   );
   assert.equal(
-    (await post(app, lobbyId, 'force-skip', { playerToken: hostToken })).statusCode,
+    (await post(app, lobbyId, 'force-skip', hostToken)).statusCode,
     409,
     'waiting lobby'
   );
-  await post(app, lobbyId, 'start', { playerToken: hostToken });
+  await post(app, lobbyId, 'start', hostToken);
 
-  assert.equal((await post(app, lobbyId, 'force-skip', { playerToken: 'nope' })).statusCode, 401);
-  assert.equal(
-    (await post(app, lobbyId, 'force-skip', { playerToken: guestToken })).statusCode,
-    403
-  );
-  assert.equal(
-    (await post(app, 'missing', 'force-skip', { playerToken: hostToken })).statusCode,
-    404
-  );
+  assert.equal((await post(app, lobbyId, 'force-skip', 'nope')).statusCode, 401);
+  assert.equal((await post(app, lobbyId, 'force-skip', guestToken)).statusCode, 403);
+  assert.equal((await post(app, 'missing', 'force-skip', hostToken)).statusCode, 404);
   const lobby = await readLobby(app, lobbyId, hostToken);
   assert.equal(
     (
-      await post(app, lobbyId, 'force-skip', {
-        playerToken: hostToken,
+      await post(app, lobbyId, 'force-skip', hostToken, {
         revision: lobby.revision + 5
       })
     ).statusCode,
@@ -244,8 +242,7 @@ test('[autopilot] force-skip: 401 bad token, 403 non-host, 409 not in race / bot
 
   const host = connect(app, lobbyId, hostToken);
   await host.open;
-  const ok = await post(app, lobbyId, 'force-skip', {
-    playerToken: hostToken,
+  const ok = await post(app, lobbyId, 'force-skip', hostToken, {
     revision: lobby.revision
   });
   assert.equal(ok.statusCode, 200);
@@ -265,10 +262,7 @@ test('force-skip: 409 while a bot seat is active or after the race ended', async
     { totalCars: 2, humanCars: 1, botCars: 1, raceLaps: 1, turnTimerSec: 0 }
   );
   await playRaceToEnd(app, lobbyId, hostToken);
-  assert.equal(
-    (await post(app, lobbyId, 'force-skip', { playerToken: hostToken })).statusCode,
-    409
-  );
+  assert.equal((await post(app, lobbyId, 'force-skip', hostToken)).statusCode, 409);
 });
 
 test('host grace: a host reconnect within the grace period keeps the lobby', async (t) => {
@@ -310,7 +304,8 @@ test('host grace: a host reconnect within the grace period keeps the lobby', asy
     (
       await app.inject({
         method: 'GET',
-        url: `/api/v1/lobbies/${lobbyId}?playerToken=${hostToken}`
+        url: `/api/v1/lobbies/${lobbyId}`,
+        headers: bearer(hostToken)
       })
     ).statusCode,
     401
@@ -359,7 +354,7 @@ test('timers are cleared when the race finishes and when the lobby is reset', as
   assert.equal(lobby.status, 'FINISHED');
   assert.equal(lobby.raceState.turnRemainingMs, undefined, 'no countdown after the finish');
 
-  const reset = await post(app, lobbyId, 'reset', { playerToken: hostToken });
+  const reset = await post(app, lobbyId, 'reset', hostToken);
   assert.equal(reset.statusCode, 200);
   const waiting = await readLobby(app, lobbyId, hostToken);
   await delay(1800); // longer than the 1.5 s timer would have taken
@@ -368,7 +363,7 @@ test('timers are cleared when the race finishes and when the lobby is reset', as
   assert.equal(later.revision, waiting.revision);
 
   // a second race gets a fresh timer
-  await post(app, lobbyId, 'start', { playerToken: hostToken });
+  await post(app, lobbyId, 'start', hostToken);
   const second = await readLobby(app, lobbyId, hostToken);
   assert.ok(second.raceState.turnRemainingMs! > 1000);
 });
@@ -396,7 +391,7 @@ test('turn timer: an engine error in the autopilot turn is logged and the server
     }
   });
   const { lobby, playerToken } = created.json() as { lobby: PublicLobby; playerToken: string };
-  await post(app, lobby.lobbyId, 'start', { playerToken });
+  await post(app, lobby.lobbyId, 'start', playerToken);
 
   // The timer fires after 0.3 s; without the guard the uncaught error fails this test.
   await waitFor(() => lines.some((line) => line.includes('autopilot turn failed')));

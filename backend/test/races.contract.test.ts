@@ -13,7 +13,7 @@ import type { TrackData } from '../../src/game/types/track';
 import type { BackendConfig } from '../src/config.js';
 import { MemoryRaceStore, type RaceStore } from '../src/race_store.js';
 import { createApp } from '../src/server.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // The race history (#170): solo races uploaded by their players, online races stored by the server, all anonymous.
 const ctx = createRaceContext(track as unknown as TrackData);
@@ -172,7 +172,7 @@ test('an online race is stored by the server when it finishes, under its own sou
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/start`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   assert.equal((await raceStore.list(10)).length, 0, 'nothing is stored mid-race');
   await playRaceToEnd(app, lobby.lobbyId, playerToken, 'hist');
@@ -215,7 +215,7 @@ test('a store that is down costs a solo upload a 503 and an online race nothing'
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/start`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   const finished = await playRaceToEnd(app, lobby.lobbyId, playerToken, 'down');
   assert.equal(finished.status, 'FINISHED');

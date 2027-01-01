@@ -4,7 +4,7 @@ import { replayRace } from '../../src/game/race/race_log';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext } from '../src/tracks.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // GET /lobbies/:id/recap (#169): the finished race as data, for a seated player, and only once somebody has won.
 async function seatedRace(t: test.TestContext) {
@@ -26,13 +26,14 @@ async function seatedRace(t: test.TestContext) {
   const started = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/start`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   assert.equal(started.statusCode, 200);
   const recap = (token: string, lobbyId = lobby.lobbyId) =>
     app.inject({
       method: 'GET',
-      url: `/api/v1/lobbies/${lobbyId}/recap?playerToken=${encodeURIComponent(token)}`
+      url: `/api/v1/lobbies/${lobbyId}/recap`,
+      headers: bearer(token)
     });
   return { app, lobbyStore, lobbyId: lobby.lobbyId, token: playerToken, recap };
 }

@@ -3,7 +3,7 @@ import test, { mock } from 'node:test';
 import type { BackendConfig } from '../src/config.js';
 import { loadConfig } from '../src/config.js';
 import { createApp, redactTokens } from '../src/server.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A partial config, like the other contract tests: the rate limit is off unless a test turns it on.
 type App = Awaited<ReturnType<typeof createApp>>;
@@ -48,7 +48,8 @@ async function lobbyOf(app: App, settings: Record<string, unknown> = {}) {
 async function readStatus(app: App, lobbyId: string, token: string) {
   const res = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${lobbyId}?playerToken=${token}`
+    url: `/api/v1/lobbies/${lobbyId}`,
+    headers: bearer(token)
   });
   return res.statusCode;
 }
@@ -56,7 +57,8 @@ async function readStatus(app: App, lobbyId: string, token: string) {
 async function lobbyConnected(app: App, lobbyId: string, token: string): Promise<boolean> {
   const res = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${lobbyId}?playerToken=${token}`
+    url: `/api/v1/lobbies/${lobbyId}`,
+    headers: bearer(token)
   });
   const { lobby } = res.json() as { lobby: { players: { isHost: boolean; connected: boolean }[] } };
   return lobby.players.some((p) => p.isHost && p.connected);
@@ -119,8 +121,8 @@ test('input bounds: a 33-char name is 400, a body over 16 KiB is 413, an over-lo
   const longCommand = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/turns`,
+    headers: bearer(token),
     payload: {
-      playerToken: token,
       clientCommandId: 'c'.repeat(65),
       revision: 0,
       action: { type: 'skip' }
@@ -175,7 +177,7 @@ test('a finished lobby is reaped 10 minutes after its last socket closes', async
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/start`,
-    payload: { playerToken: token }
+    headers: bearer(token)
   });
   const ws = await openSocket(app, lobbyId, token);
   const lobby = await playRaceToEnd(app, lobbyId, token);
@@ -273,10 +275,12 @@ test('the request log carries the redacted url, never the player token', async (
     await app.close();
   });
   const { lobbyId, token } = await lobbyOf(app);
-  assert.equal(await readStatus(app, lobbyId, token), 200);
+  await app.ready();
+  const socket = await app.injectWS(`/ws?lobbyId=${lobbyId}&playerToken=${token}`);
+  socket.terminate();
 
   const log = lines.join('');
-  assert.ok(log.includes(`/api/v1/lobbies/${lobbyId}?playerToken=[redacted]`));
+  assert.ok(log.includes(`/ws?lobbyId=${lobbyId}&playerToken=[redacted]`));
   assert.ok(!log.includes(token));
 });
 
@@ -372,7 +376,7 @@ test('TRUST_PROXY and the other limits are read from the environment', () => {
 
 // Each route has its own limit; the limiter runs before validation, so any request counts.
 const ROUTE_LIMITS: [method: 'GET' | 'POST' | 'PATCH', url: string, max: number][] = [
-  ['GET', '/api/v1/lobbies/x?playerToken=t', 240],
+  ['GET', '/api/v1/lobbies/x', 240],
   ['POST', '/api/v1/lobbies/x/join', 30],
   ['PATCH', '/api/v1/lobbies/x/settings', 240],
   ['POST', '/api/v1/lobbies/x/start', 240],
@@ -382,7 +386,7 @@ const ROUTE_LIMITS: [method: 'GET' | 'POST' | 'PATCH', url: string, max: number]
 ];
 
 for (const [method, url, max] of ROUTE_LIMITS) {
-  test(`rate limit: ${method} ${url.split('?')[0]} allows ${max} a minute, then 429`, async (t) => {
+  test(`rate limit: ${method} ${url} allows ${max} a minute, then 429`, async (t) => {
     const app = await startApp(t, { RATE_LIMIT_ENABLED: true });
     for (let i = 0; i < max; i += 1) {
       const res = await app.inject({ method, url, payload: {} });

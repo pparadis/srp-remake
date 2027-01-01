@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BackendConfig } from '../src/config.js';
 import { createApp } from '../src/server.js';
-import { BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // Renaming a player in the lobby (#78): PATCH /lobbies/:id/player.
 type App = Awaited<ReturnType<typeof createApp>>;
@@ -41,7 +41,8 @@ const rename = (app: App, lobbyId: string, playerToken: string, name: unknown) =
   app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${lobbyId}/player`,
-    payload: { playerToken, name }
+    headers: bearer(playerToken),
+    payload: { name }
   });
 
 test('a rename answers with the new lobby and is broadcast to the other socket', async (t) => {
@@ -103,14 +104,15 @@ test('once the race has started a rename is 409 and the name stays', async (t) =
   const started = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/start`,
-    payload: { playerToken: hostToken }
+    headers: bearer(hostToken)
   });
   assert.equal(started.statusCode, 200);
 
   assert.equal((await rename(app, lobbyId, guestToken, 'Late')).statusCode, 409);
   const read = await app.inject({
     method: 'GET',
-    url: `/api/v1/lobbies/${lobbyId}?playerToken=${guestToken}`
+    url: `/api/v1/lobbies/${lobbyId}`,
+    headers: bearer(guestToken)
   });
   const lobby = (read.json() as { lobby: { players: Array<{ playerId: string; name: string }> } })
     .lobby;
