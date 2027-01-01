@@ -52,7 +52,7 @@ export interface RealtimeOptions {
   log: FastifyBaseLogger;
   // How often every socket is pinged (default 30 s); one that has not answered the last ping is dropped. For tests.
   pingIntervalMs?: number;
-  // A lobby was reaped: drop what else is kept per lobby.
+  // A lobby was removed: drop what else is kept per lobby.
   onReap?: (lobbyId: string) => void;
 }
 
@@ -385,20 +385,29 @@ export function createRealtime(options: RealtimeOptions) {
     }
   }
 
+  function hasSockets(lobbyId: string): boolean {
+    return socketsByLobby.has(lobbyId);
+  }
+
+  // Forgets a lobby nobody is connected to, and everything kept for it.
+  function removeLobby(lobbyId: string) {
+    clearTurnTimer(lobbyId);
+    cancelHostGrace(lobbyId);
+    options.onReap?.(lobbyId);
+    lobbyStore.deleteLobby(lobbyId);
+  }
+
   // A lobby nobody is connected to is dead weight once it is idle (or finished a while ago). One with an
   // open socket is never reaped.
   function reapDeadLobbies() {
     const now = Date.now();
     for (const lobby of lobbyStore.allLobbies()) {
       const { lobbyId } = lobby;
-      if (socketsByLobby.has(lobbyId)) continue;
+      if (hasSockets(lobbyId)) continue;
       const maxIdleMs =
         lobby.status === 'FINISHED' ? Math.min(FINISHED_LINGER_MS, lobbyIdleMs) : lobbyIdleMs;
       if (now - lobby.updatedAt <= maxIdleMs) continue;
-      clearTurnTimer(lobbyId);
-      cancelHostGrace(lobbyId);
-      options.onReap?.(lobbyId);
-      lobbyStore.deleteLobby(lobbyId);
+      removeLobby(lobbyId);
       logMultiplayer('lobby.reaped', {
         lobbyId,
         status: lobby.status,
@@ -458,6 +467,8 @@ export function createRealtime(options: RealtimeOptions) {
     runPendingBotTurns,
     announceTurn,
     keepSeason,
+    hasSockets,
+    removeLobby,
     reapDeadLobbies,
     start,
     stop
