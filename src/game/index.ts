@@ -8,6 +8,7 @@ import { renderScale, setHidpi } from './hidpi';
 import {
   REG_BOT_CARS,
   REG_ANIMATE,
+  REG_RACE_BEGINS,
   REG_BOT_LEVEL,
   REG_HUMAN_CARS,
   REG_POSITION,
@@ -41,6 +42,8 @@ interface GameOptions {
   hidpi?: boolean;
   // `?anim`: glide the cars in a test build too (they move at once there, so the specs read where cars are)
   animate?: boolean;
+  // this page is here for the race's start: the start lights play (RaceSessionSetup.raceBegins)
+  raceBegins?: boolean;
 }
 
 const isTestBuild = import.meta.env.MODE === 'test';
@@ -87,5 +90,6 @@ export function startGame(parent: HTMLElement, options: GameOptions) {
   game.registry.set(REG_SANDBOX, options.sandbox ?? false);
   game.registry.set(REG_POSITION, options.position ?? null);
   game.registry.set(REG_ANIMATE, options.animate ?? false);
+  game.registry.set(REG_RACE_BEGINS, options.raceBegins ?? false);
   return game;
 }

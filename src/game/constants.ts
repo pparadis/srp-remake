@@ -22,6 +22,7 @@ export const REG_SANDBOX = 'sandbox';
 export const REG_POSITION = 'position';
 /** URL key: enables move-preview animation in the race HUD. */
 export const REG_ANIMATE = 'animate';
+export const REG_RACE_BEGINS = 'raceBegins';
 /** URL / session key: a season race's driver names, styles and reversed-grid slot (`SeasonCars`). Absent outside a season (#273). */
 export const REG_SEASON_CARS = 'seasonCars';
 /** Lane index for the pit lane (all pit cells share laneIndex 0). */

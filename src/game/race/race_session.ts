@@ -86,6 +86,8 @@ export interface RaceSessionSetup extends SeasonCars {
   seed?: number;
   /** `?sandbox`: starts in edit mode. */
   sandbox?: boolean;
+  /** The page is here for the race's start, not a reload, a rejoin or a replay: it gets the start lights (#388). */
+  raceBegins?: boolean;
 }
 
 export type CarFrame = 'turn' | 'mine' | 'other';
@@ -182,6 +184,7 @@ export class RaceSession {
   private raceFinishedAnnounced = false;
   private feel = createFeelMemory();
   private feelSeededOnline = false;
+  private startPending: boolean;
   // The race as data (#169): null online (the server keeps it) and once the sandbox has changed the race by hand.
   private log: RaceLog | null = null;
 
@@ -198,6 +201,7 @@ export class RaceSession {
     setup.names?.forEach((name, i) => name && this.carNames.set(i + 1, name));
     this.sandbox = setup.sandbox === true;
     this.editing = this.sandbox;
+    this.startPending = setup.raceBegins === true && !this.sandbox;
     this.startRace(setup.raceLaps);
   }
 
@@ -776,6 +780,18 @@ export class RaceSession {
     // a lap or a finish drowns the plain move click
     const loud = events.some((e) => e.type !== 'move');
     return events.filter((event) => !(event.type === 'move' && loud));
+  }
+
+  /**
+   * True once, when the start lights should play: as soon as no grid setup panel covers the board. A player on turn
+   * at the start gets their panel first (`offered`) and the lights when it closes; one who is not sees them at once.
+   */
+  takeStart(panel: { offered: boolean; open: boolean }): boolean {
+    if (!this.startPending || panel.open || this.finished) return false;
+    const mine = this.localCar();
+    if (!mine || (mine.carId === this.activeCar.carId && !panel.offered)) return false;
+    this.startPending = false;
+    return true;
   }
 
   /** True once, the first time this is asked after the race finished. */

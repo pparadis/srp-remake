@@ -9,6 +9,7 @@ import type { BotLevel, Car } from '../types/car';
 import { trackSchema } from '../../validation/track_schema';
 import {
   REG_ANIMATE,
+  REG_RACE_BEGINS,
   REG_BOT_CARS,
   REG_BOT_LEVEL,
   REG_HUMAN_CARS,
@@ -35,6 +36,7 @@ import { positionAsTest, type CarEdit } from '../race/sandbox';
 import type { SandboxCommand } from '../../ui/sandbox_panel';
 import { validateTrack } from '../../validation/track_validation';
 import { SetupPanel, type SetupPanelOptions } from '../../ui/setup_panel';
+import { showStartLights } from '../../ui/start_lights';
 import { applyCarsMovesVisibility } from './ui/cars_moves_visibility';
 import { TargetMarkers, type TargetMarker } from './ui/target_markers';
 import {
@@ -165,6 +167,7 @@ export class RaceScene extends Phaser.Scene {
   private confetti: Confetti | null = null;
   // Set by the e2e hook: no celebration may run over a screenshot.
   private animationsFrozen = false;
+  private stopStartLights: (() => void) | null = null;
   /** Cars whose grid setup panel has opened by itself, so Cancel does not bring it back. */
   private readonly offeredSetup = new Set<number>();
   // The cell each car token stands on, or glides to (the board draws from what the session already knows).
@@ -307,7 +310,8 @@ export class RaceScene extends Phaser.Scene {
       botLevel: (this.registry.get(REG_BOT_LEVEL) as BotLevel | undefined) ?? 'normal',
       seed: (this.registry.get(REG_SEED) as number | undefined) ?? 0,
       ...((this.registry.get(REG_SEASON_CARS) as SeasonCars | null | undefined) ?? {}),
-      sandbox: this.registry.get(REG_SANDBOX) === true
+      sandbox: this.registry.get(REG_SANDBOX) === true,
+      raceBegins: this.registry.get(REG_RACE_BEGINS) === true
     });
     this.cellMap = this.session.cellMap;
 
@@ -357,12 +361,16 @@ export class RaceScene extends Phaser.Scene {
     const onUpdate = () => {
       governor.tick(this.isAnimating());
       if (this.session.carsMoving() && this.glides.size === 0) this.settleBoard();
+      this.maybeShowStartLights();
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
     const stopGoverning = () => {
       stopWatching();
       this.events.off(Phaser.Scenes.Events.UPDATE, onUpdate);
     };
+    const endStartLights = () => this.stopStartLights?.();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, endStartLights);
+    this.events.once(Phaser.Scenes.Events.DESTROY, endStartLights);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopGoverning);
     this.events.once(Phaser.Scenes.Events.DESTROY, stopGoverning);
     window.addEventListener('srp:toggle-cars-moves', this.onExternalToggleCarsMoves);
@@ -483,6 +491,7 @@ export class RaceScene extends Phaser.Scene {
           this.confetti?.stop();
           this.confetti = null;
           this.animationsFrozen = true;
+          this.stopStartLights?.();
           for (const carId of [...this.glides.keys()]) this.finishGlide(carId);
         },
         cellScreenPos: (cellId) => this.cellScreenPos(cellId),
@@ -718,6 +727,19 @@ export class RaceScene extends Phaser.Scene {
   private faceDroppedCell(action: RaceAction) {
     if (action.type === 'skip' || action.type === 'setup') return;
     this.glideTo(this.activeCar.carId, action.targetCellId);
+  }
+
+  // Nothing waits for it: the race goes on under the lights. None in the e2e build (without `?anim`), as for glides.
+  private maybeShowStartLights() {
+    const panel = {
+      offered: this.offeredSetup.has(this.session.localCar()?.carId ?? -1),
+      open: this.modalActive()
+    };
+    if (!this.session.takeStart(panel)) return;
+    if (this.animationsFrozen) return;
+    if (import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true) return;
+    const hud = must(document.getElementById('hud'), 'race HUD');
+    this.stopStartLights = showStartLights(hud, this.stillMotion());
   }
 
   // Cars move at once in the e2e build (specs read where they are), under reduced motion, and in a frozen screenshot.
