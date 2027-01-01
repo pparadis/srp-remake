@@ -525,7 +525,7 @@ level numbers in this section were measured before #297 unless they say so.
   point, the cap, the worn tires, the pace plan, every stop that pays) with `projectedMoves`, which models partial refuels
   (`pitService`: a stop tops up to the load, no further). A tie goes to the lightest tank. `stopIsDue` and Hard use
   `pitService` too instead of assuming a refill to 100. `strategy.ts` (`stintEstimate`, `pitAdvice`) is the same model.
-- **Bands** (`feature_reach.test.ts`, bot-only races): on 5 laps the median fuel at the flag is 15 or less and the
+- **Bands** (`feature_reach_wear.test.ts`, bot-only races): on 5 laps the median fuel at the flag is 15 or less and the
   tire 30 or less; at least 15% of the moves are 7 or less (crawls left out); soft cars play 9s in a 3-lap sprint; a car
   runs dry in some 12-lap races and in fewer than half; no stop at 6 laps or fewer, at least one at 12. Measured since #297
   at 5 laps: fuel 5.4, tire 18.1, 31% of moves 7 or less, no car crawled; over 3 laps soft 9s are 51% of soft moves; at 12
