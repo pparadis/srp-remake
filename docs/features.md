@@ -93,8 +93,8 @@ The steps are in `AGENTS.md`, "Changing a rule": the live code and its tests, a 
 and a comparison with `main`. For this page:
 
 1. Edit the entry, all eight parts, and its line in the overview. A new rule gets a new entry and a new id.
-2. Put `[id]` in the title of the tests that guard it. If the player can see its effect, `feature_reach.test.ts` checks
-   that it comes up in real races.
+2. Put `[id]` in the title of the tests that guard it. If the player can see its effect, a `feature_reach*.test.ts`
+   file checks that it comes up in real races.
 3. Read the entries under **Works with**: they are what your change can break. Do the entry's own **When you change it**.
 4. Look at the diagram, and regenerate it if the rule moved (`npm run gen:diagrams`).
 5. Add a dated line to the [history](#history).
@@ -198,7 +198,7 @@ due a stop starts moving inward early (`evaluateNormalTargets`, `bot_system.ts`)
 **Gaps and plans.** None known.
 
 **When you change it.** Bots that miss their stop were a problem before (#289): read the
-"passes missed" numbers that `feature_reach.test.ts` prints.
+"passes missed" numbers that `feature_reach_stops.test.ts` prints.
 
 ### `no-sideways-change`
 
@@ -307,7 +307,7 @@ to a normal move, an empty tire, boxed in, every bot level), `race_session.test.
 **Gaps and plans.** On the last lap tire is worth little, so a push is cheap there. #297 looks at the tuning.
 
 **When you change it.** Look at the `squeeze` and `blockers` diagrams. Compare the pushes, the cars that ran dry and the
-missed pit entries that `feature_reach.test.ts` prints.
+missed pit entries that `feature_reach.test.ts`, `feature_reach_wear.test.ts` and `feature_reach_stops.test.ts` print.
 
 ### `pit-exit-squeeze`
 
@@ -336,7 +336,7 @@ blocked - push out (-7% tire per car) or skip".
 **Tests.** `movement_system.test.ts` and `race_engine.test.ts`: prices, the 3-cell limit, nothing from other pit cells,
 the state after the exit.
 
-**Gaps and plans.** It needs a long race with many cars (`feature_reach.test.ts` checks that it comes up in 25 laps with 11
+**Gaps and plans.** It needs a long race with many cars (`feature_reach_traffic.test.ts` checks that it comes up in 25 laps with 11
 cars).
 
 **When you change it.** Look at the `pit-exit-squeeze` diagram.
@@ -507,7 +507,7 @@ cells away, no move through the pit lane in real races.
 traffic, 8 Normal bots over 16 laps miss it about 0.6 times a car on the small oval.
 
 **When you change it.** The drawing code has the same limit (`movePath`). Run the "bots that need a stop make it" part of
-`feature_reach.test.ts`. Look at the `pit-entry` diagram.
+`feature_reach_stops.test.ts`. Look at the `pit-entry` diagram.
 
 ### `pit-lane`
 
@@ -562,7 +562,7 @@ cell).
 **In the code.** `computePitLaneTargets` (`movement_system.ts`). HUD: `HudSnapshot.pitLaneBlocked`.
 
 **Tests.** `pit_lane.test.ts`: the queue, the pull-out, 11 cars in the pits at once all get served and leave.
-`feature_reach.test.ts`: over 24 bot races of 25 laps with 11 cars and about 780 stops, 290 turns shortened by a car ahead,
+`feature_reach_traffic.test.ts`: over 24 bot races of 25 laps with 11 cars and about 780 stops, 290 turns shortened by a car ahead,
 in the lane or on the track at the exit, and 10 spent waiting.
 
 **Gaps and plans.** None known.
@@ -587,7 +587,7 @@ in the lane or on the track at the exit, and 10 spent waiting.
 Board: `pitBoxViews` (`rendering/pit_boxes.ts`).
 
 **Tests.** `pit_lane.test.ts`: only the own box, taken or free. `track_validation.test.ts`: 11 boxes, each entered and left
-diagonally forward. `feature_reach.test.ts`: every box is used.
+diagonally forward. `feature_reach_traffic.test.ts`: every box is used.
 
 **Gaps and plans.** None known.
 
@@ -673,7 +673,7 @@ turn", a feed line. Server: refuses a box played as a plain move, or a wrong set
 **Gaps and plans.** None known.
 
 **When you change it.** The bots weigh a stop with measured numbers (see [`pit-lane`](#pit-lane)). Check that short races
-still have no stop and long ones do (`feature_reach.test.ts`).
+still have no stop and long ones do (`feature_reach_wear.test.ts`).
 
 ### `no-second-stop`
 
@@ -781,7 +781,7 @@ dim bulbs on the number tower, and are dimmed in the standings.
 plays the rest of the round ahead in this order. HUD: `HudSnapshot.toPlay`. Server: sends `turnOrder` with each state,
 and the page uses it.
 
-**Tests.** `race_engine.test.ts` (sorted when the round starts), `feature_reach.test.ts` (the order does change in play, and
+**Tests.** `race_engine.test.ts` (sorted when the round starts), `feature_reach_traffic.test.ts` (the order does change in play, and
 every round starts in standing order).
 
 **Gaps and plans.** None known.
@@ -1106,13 +1106,13 @@ same car wore its tires at another rate on another track. #297, #148
 `resourcesOf`, never from a constant. Bots: `turnsLeft` and `stopIsDue` (`bot_plan.ts`). HUD: `stintEstimate`
 (`strategy.ts`) and "Pit this lap".
 
-**Tests.** `resource_system.test.ts` (the same rates on both ovals and at every length), `feature_reach.test.ts` (bots
+**Tests.** `resource_system.test.ts` (the same rates on both ovals and at every length), `feature_reach_wear.test.ts` (bots
 reach the flag of a 5-lap race with little left, and stop in 12 laps but not in 5 or 6).
 
 **Gaps and plans.** None known.
 
 **When you change it.** Wear is the same on every track and at every race length: fit no constant to either. Read the
-lines "fuel at the flag" and "stops" that `feature_reach.test.ts` prints, for 5, 6 and 12
+lines "fuel at the flag" and "stops" that `feature_reach_wear.test.ts` prints, for 5, 6 and 12
 laps.
 
 ### `wear-by-move-size`
@@ -1141,7 +1141,7 @@ can keep up to the end.
 **In the code.** `MOVE_FACTOR` and `NORMAL_MOVE_POINTS` (`constants.ts`), `moveFactor` (`resource_system.ts`). Bots:
 `sustainablePace` (`bot_plan.ts`) is the size they try not to exceed. HUD: the same function, `HudCar.pace`.
 
-**Tests.** `resource_system.test.ts` and `car_resources.test.ts` (the three groups), `feature_reach.test.ts` (bots play some
+**Tests.** `resource_system.test.ts` and `car_resources.test.ts` (the three groups), `feature_reach_wear.test.ts` (bots play some
 moves of 7 or less, and soft cars play 9s).
 
 **Gaps and plans.** None known.
@@ -1184,13 +1184,13 @@ still to come, and `LANE_SPAN` (`bot_style.ts`) is what the shorter lane is wort
 `stintEstimate` (its `lapsInside` / `lapsOutside`).
 
 **Tests.** `bend_wear.test.ts` (the factors on both ovals, a move priced cell by cell), `race_engine.test.ts` (the wear of a
-real move), `feature_reach.test.ts` (most moves pay for a bend, and lane 3 is still used).
+real move), `feature_reach_traffic.test.ts` (most moves pay for a bend, and lane 3 is still used).
 
 **Gaps and plans.** Nothing makes the outside faster in a bend yet ([`corners`](#corners) makes it easier to stop in). A Loner bot alone on the track works its way
 inside (`bot_style_score.test.ts`).
 
 **When you change it.** Check both ovals: the factors come from their shapes. Read the lane shares that
-`feature_reach.test.ts` prints, and the tow share too. A known-gap test starts failing
+`feature_reach_traffic.test.ts` prints, and the tow share (`feature_reach.test.ts`) too. A known-gap test starts failing
 once the gap closes. That is good news: make it a normal test.
 
 ### `corners`
@@ -1226,12 +1226,12 @@ next move can stop in the corner (`cornerApproachCost`, `bot_plan.ts`). HUD: the
 the card's line (`HudHover.cornerTire`).
 
 **Tests.** `movement_system.test.ts` (who pays and how much), `race_log.test.ts` (a race with it on replays), `hud.test.ts`
-(the line), `feature_reach.test.ts` (with it on, moves run through on the small oval, never on the big one).
+(the line), `feature_reach_wear.test.ts` (with it on, moves run through on the small oval, never on the big one).
 
 **Gaps and plans.** In bot races on 5 and 8 laps the Normal bot picks another move about one time in seven. The Hard
 bot has nothing of its own for corners. #267
 
-**When you change it.** Read the run-through share that `feature_reach.test.ts` prints. Look at the `corners` diagram.
+**When you change it.** Read the run-through share that `feature_reach_wear.test.ts` prints. Look at the `corners` diagram.
 
 ### `push`
 
@@ -1269,12 +1269,12 @@ once, the tires squeal, you get "Locked up!", and the race feed tells everybody.
 [bot-system.md](bot-system.md#push-271).
 
 **Tests.** `push_system.test.ts`, `race_log.test.ts` (a race with pushes replays), `backend/test/lobby_store.test.ts`
-(the server's roll), `feature_reach.test.ts` (bots push, and some lock up).
+(the server's roll), `feature_reach_wear.test.ts` (bots push, and some lock up).
 
 **Gaps and plans.** Solo, the seed is in "Copy debug" and the address: a player who reads the code can know the next
 roll. #271
 
-**When you change it.** Read the push and lock-up shares that `feature_reach.test.ts` prints.
+**When you change it.** Read the push and lock-up shares that `feature_reach_wear.test.ts` prints.
 
 ### `worn-tires`
 
@@ -1309,7 +1309,7 @@ tire bar turns yellow at the first mark and red at the last), `paceText` and `fo
 
 **Tests.** `resource_system.test.ts`: every mark on every compound, and with the wing, a heavy tank and an empty one.
 `bot_plan.test.ts`: the turns of a stint. `bot_personalities.test.ts`: soft tires driven flat out win no more than an even
-share. `feature_reach.test.ts`: how often cars drive on worn tires.
+share. `feature_reach_wear.test.ts`: how often cars drive on worn tires.
 
 **Gaps and plans.** The bots count a stop as 8 turns and stop later than the fastest car would, so at 8 laps on the small
 oval, and at 5, 8 and 12 on the big one, a driver on soft tires with a stop beats the setup they suggest: #39.
@@ -1338,7 +1338,7 @@ empty one of them.
 `turnsLeft` (`bot_plan.ts`) weigh the slow cells against a stop. HUD: `resourceWarning` (`hud.ts`), a sound at 20% fuel
 and at 0, feed lines.
 
-**Tests.** `resource_system.test.ts`: the cap of 4 for each compound. `feature_reach.test.ts`: some cars run dry in
+**Tests.** `resource_system.test.ts`: the cap of 4 for each compound. `feature_reach_wear.test.ts` and `feature_reach_stops.test.ts`: some cars run dry in
 long races, but at most a quarter of a Normal field, and most Easy cars get home over 5 laps.
 
 **Gaps and plans.** None known.

@@ -50,8 +50,11 @@ jobs:
       # The files the two builds do not check: tools, the configs, the e2e specs and the backend tests (#318).
       - name: Type Check
         run: npm run typecheck
+      # Coverage doubles the time of the bot-race files and their lines are covered elsewhere, so they run plain, after.
       - name: Test Coverage
-        run: npm run test:coverage
+        run: npm run test:coverage -- --exclude 'src/game/race/feature_reach*.test.ts'
+      - name: Reachability Races
+        run: npx vitest run src/game/race/feature_reach
       - name: Build
         run: npm run build
       - name: Backend Test
