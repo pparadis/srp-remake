@@ -313,6 +313,7 @@ Built:
 - Lobby create/join by link, deterministic seats, bot seat fill, `raceLaps` setting.
 - Player tokens with expiry; host disconnect ends the lobby and revokes tokens.
 - Turn submission with `revision` checks, `clientCommandId` dedupe and active-seat ownership.
+- Rate limit on turn submission: 240 per minute per IP (`limit(240)` on `POST /turns`, `backend/src/server.ts`).
 - The server is authoritative over the race: it runs the shared race engine (`src/game/race`), so every
   move, pit stop (with its setup) and skip is validated against the real rules. An illegal action is refused
   with `409 invalid_action` + a `reason` and changes nothing.
@@ -342,6 +343,5 @@ Built:
 
 Not built yet:
 
-- Rate limiting of turn submissions.
 - Rematch seat reshuffling (leavers removed, late joiners filling free seats).
 - Pausing the countdown while a player is reconnecting (the timer keeps running by design).
