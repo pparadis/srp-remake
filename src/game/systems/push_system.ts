@@ -5,6 +5,7 @@ import {
   LOCKUP_TIRE,
   PIT_LANE,
   PUSH_BASE,
+  PUSH_BEND_STEP,
   PUSH_TIRE_FROM,
   PUSH_TIRE_STEP,
   PUSH_WORN_STEP
@@ -23,14 +24,15 @@ import {
   type TargetInfo
 } from './movement_system';
 import { roundWear } from './resource_system';
-import { cornerOvershoot, type TrackIndex } from './track_index';
+import { cornerOvershoot, inBend, rankPosition, type TrackIndex } from './track_index';
 
 const MOST_OVER = Math.max(...Object.keys(PUSH_BASE).map(Number));
 
-/** The lock-up odds, in percent, of going `extra` points over the cap on `tire` percent of tire. */
-export function pushRisk(extra: number, tire: number): number {
+/** The lock-up odds, in percent, of going `extra` points over the cap on `tire` percent of tire, into a bend or not. */
+export function pushRisk(extra: number, tire: number, bend = false): number {
   const worn = Math.floor(Math.max(0, PUSH_TIRE_FROM - tire) / PUSH_TIRE_STEP);
-  return must(PUSH_BASE[extra], 'odds of a push') + PUSH_WORN_STEP * worn;
+  const base = must(PUSH_BASE[extra], 'odds of a push') + (bend ? PUSH_BEND_STEP : 0);
+  return base + PUSH_WORN_STEP * worn;
 }
 
 /**
@@ -61,8 +63,14 @@ export function pushTargets(
   const targets: [string, TargetInfo][] = [];
   for (const [id, info] of reached) {
     const extra = (info.moveSpend ?? info.distance) - cap;
-    if (extra <= 0 || trackIndex.cellMap.get(id)?.laneIndex === PIT_LANE) continue;
-    targets.push([id, { ...info, push: extra, pushRisk: pushRisk(extra, car.tire) }]);
+    const to = trackIndex.cellMap.get(id);
+    if (extra <= 0 || !to || to.laneIndex === PIT_LANE) continue;
+    const bend = inBend(trackIndex, rankPosition(trackIndex, to));
+    const risk = pushRisk(extra, car.tire, bend);
+    targets.push([
+      id,
+      { ...info, push: extra, pushRisk: risk, ...(bend ? { pushBend: true } : {}) }
+    ]);
   }
   return targets;
 }

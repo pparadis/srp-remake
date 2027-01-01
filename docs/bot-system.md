@@ -253,7 +253,7 @@ order. Hard's edge is that margin.
 Only with the race option on. Bots read the odds of a lock-up, never the dice.
 
 - A push candidate loses the odds times what a lock-up costs (3 cells of progress, and the flat spot at the tire's
-  worth).
+  worth). The odds are the ones shown, so a target in a bend costs more.
 - Its points over the cap are not charged as running faster than the fuel and tires allow (`PACE_WEIGHT`), but
   `PUSH_RELUCTANCE` (13) a point, unless the car is saving: then they are, like any points. At the full pace charge bots
   pushed on under 2% of moves; with none, on 14 to 22% and many more cars ran dry.

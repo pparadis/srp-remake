@@ -105,6 +105,7 @@ export interface HudHover {
   cornerTire?: number;
   /** Set for a push target (#271): its lock-up odds in percent. */
   pushRisk?: number;
+  pushBend?: boolean;
 }
 
 /** A point on the page. */
@@ -428,7 +429,7 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
       note.className = 'hud-warn hud-tooltip-warn';
       note.append(
         ...withValues(
-          `Push: ${h.pushRisk}% lock-up (${LOCKUP_SHORT} cells short, -${LOCKUP_TIRE}% tire)`
+          `${h.pushBend ? 'Push in a bend' : 'Push'}: ${h.pushRisk}% lock-up (${LOCKUP_SHORT} cells short, -${LOCKUP_TIRE}% tire)`
         )
       );
       nodes.push(note);
@@ -799,7 +800,7 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
     q(card, 'hud-select-confirm').textContent = s.selection.isPit
       ? 'Pit here'
       : risk !== undefined
-        ? `Push here (${risk}% lock-up)`
+        ? `Push here (${risk}% lock-up${s.selection.pushBend ? ', bend' : ''})`
         : 'Move here';
     // In the infield (style.css) when it fits there, clear of every move; else beside its cell. Its width is the infield's
     // to limit, and it may lie on the pit boxes nobody can pick now: it is gone after the choice.

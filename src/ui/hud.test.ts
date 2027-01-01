@@ -437,6 +437,11 @@ describe('hud', () => {
     expect(text(root, 'hud-tooltip')).toContain('Push: 25% lock-up (3 cells short, -3% tire)');
     renderHud(root, snap({ selection: hover }));
     expect(text(root, 'hud-select-confirm')).toBe('Push here (25% lock-up)');
+    const bend = { ...hover, pushRisk: 40, pushBend: true };
+    renderHud(root, snap({ hover: bend }));
+    expect(text(root, 'hud-tooltip')).toContain('Push in a bend: 40% lock-up (3 cells short');
+    renderHud(root, snap({ selection: bend }));
+    expect(text(root, 'hud-select-confirm')).toBe('Push here (40% lock-up, bend)');
   });
 
   it('tooltip says when a move is drafted, and when it is a slingshot', () => {
