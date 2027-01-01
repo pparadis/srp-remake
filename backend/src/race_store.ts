@@ -392,11 +392,15 @@ export class PgRaceStore implements RaceStore {
  */
 export function createRaceStore(
   databaseUrl: string | undefined,
-  directUrl?: string | undefined
+  directUrl: string | undefined,
+  onConnectionError: (error: Error) => void
 ): RaceStore {
   if (!databaseUrl) return new MemoryRaceStore();
+  // A pool emits 'error' when an idle connection is cut, and Node ends the process if nobody listens. The pool has
+  // already dropped that connection, and opens another on the next query.
+  const pool = (config: pg.PoolConfig) => new pg.Pool(config).on('error', onConnectionError);
   return new PgRaceStore(
-    new pg.Pool({
+    pool({
       connectionString: databaseUrl,
       max: 3,
       idleTimeoutMillis: 30_000,
@@ -404,7 +408,7 @@ export function createRaceStore(
       connectionTimeoutMillis: 15_000
     }),
     directUrl
-      ? new pg.Pool({ connectionString: directUrl, max: 1, connectionTimeoutMillis: 15_000 })
+      ? pool({ connectionString: directUrl, max: 1, connectionTimeoutMillis: 15_000 })
       : null
   );
 }

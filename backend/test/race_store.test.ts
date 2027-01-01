@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { RULES_ID } from '../../src/game/rules/rules_id.js';
+import { once } from 'node:events';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import pg from 'pg';
 import { newDb } from 'pg-mem';
@@ -16,6 +19,7 @@ import { logAction, replayRace, startRaceLog, type RaceLog } from '../../src/gam
 import type { TrackData } from '../../src/game/types/track';
 import { newSeason, startSeasonRace } from '../../src/game/season';
 import {
+  createRaceStore,
   MemoryRaceStore,
   PgRaceStore,
   raceId,
@@ -340,3 +344,65 @@ for (const [name, make] of seasonStores) {
     assert.ok([season, started].some((s) => isDeepStrictEqual(s, kept)));
   });
 }
+
+// Enough of the Postgres protocol for a pool to connect and get an empty answer to any query.
+function fakePostgres(sockets: Socket[]) {
+  const message = (type: string, body: number[] = []) => {
+    const out = Buffer.alloc(5 + body.length);
+    out.write(type);
+    out.writeInt32BE(4 + body.length, 1);
+    out.set(body, 5);
+    return out;
+  };
+  const ready = message('Z', [0x49]);
+  const done = message('C', [...Buffer.from('SELECT 0\0')]);
+  const replies: Record<string, Buffer[]> = {
+    Q: [done, ready],
+    P: [message('1')],
+    B: [message('2')],
+    D: [message('n')],
+    E: [done],
+    S: [ready]
+  };
+  return createServer((socket) => {
+    sockets.push(socket);
+    let started = false;
+    let pending = Buffer.alloc(0);
+    socket.on('data', (data: Buffer) => {
+      pending = Buffer.concat([pending, data]);
+      if (!started) {
+        // the startup message has no type byte; it arrives alone
+        started = true;
+        pending = Buffer.alloc(0);
+        socket.write(Buffer.concat([message('R', [0, 0, 0, 0]), ready]));
+        return;
+      }
+      while (pending.length >= 5 && pending.length > pending.readInt32BE(1)) {
+        socket.write(Buffer.concat(replies[String.fromCharCode(pending[0]!)] ?? []));
+        pending = pending.subarray(1 + pending.readInt32BE(1));
+      }
+    });
+  });
+}
+
+test('a database connection cut while idle is reported, and the next query opens another', async (t) => {
+  const sockets: Socket[] = [];
+  const server = fakePostgres(sockets).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const errors: Error[] = [];
+  const { port } = server.address() as AddressInfo;
+  const store = createRaceStore(`postgres://u:p@127.0.0.1:${port}/db`, undefined, (error) =>
+    errors.push(error)
+  );
+  t.after(async () => {
+    await store.close();
+    server.close();
+  });
+  assert.deepEqual(await store.list(1), []);
+  sockets[0]!.destroy();
+  // bounded: without a listener nothing is ever pushed, and the run must still end
+  for (let i = 0; i < 200 && errors.length === 0; i++) await sleep(5);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(await store.list(1), []);
+  assert.equal(sockets.length, 2);
+});
