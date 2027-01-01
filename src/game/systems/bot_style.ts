@@ -111,6 +111,9 @@ export const HARD_ADAPT = { overtake: 14, tow: 5, innerLane: 0.3 } as const;
 export const LANE_SPAN = 12;
 // Points lost per move point above the pace the car can keep to the flag (bot_plan `sustainablePace`).
 export const PACE_WEIGHT = 30;
+// Points a bot charges each point of a push over its cap, on top of the expected lock-up (#271): set so that bots push
+// on a few moves in a hundred (a cell gained is 10 points).
+export const PUSH_RELUCTANCE = 13;
 
 // Easy: seeded noise on every score (points, 10 = one cell), and the chance it ignores its style.
 export const EASY_NOISE = 25;
@@ -131,6 +134,12 @@ function mix(...parts: number[]): number {
   }
   return h >>> 0;
 }
+
+/** The dice of a car's `pushes`-th push (#271), 0 to 99: a lock-up when below the odds. Solo races only roll these. */
+export function lockupRoll(seed: number, carId: number, pushes: number): number {
+  return mix(seed, PUSH_SALT, carId, pushes) % 100;
+}
+const PUSH_SALT = 0x70757368;
 
 export function personalityOf(seed: number, carId: number): Personality {
   return PERSONALITIES[styleKeyOf(seed, carId)];

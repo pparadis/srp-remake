@@ -115,3 +115,21 @@ test('a championship keeps its drivers by their new names and sends names that a
     );
   }
 });
+
+test("[push] the server draws a push's lock-up and logs it; a page's roll is dropped", () => {
+  const { store, lobbyId, host } = seatedLobby();
+  store.updateSettings(lobbyId, host.playerToken, { options: ['push_limit'] });
+  store.startRace(lobbyId, host.playerToken);
+  const log = () => store.getLobby(lobbyId)!.race!.log.actions;
+  const engine = store.getLobby(lobbyId)!.race!.engine;
+  for (let turn = 0; turn < 40 && engine.winnerCarId === null; turn += 1) {
+    const { action } = store.decideBotTurn(lobbyId, 'normal');
+    // a page that asks for a roll it likes
+    assert.equal(store.applyTurnAction(lobbyId, { ...action, roll: -1 } as typeof action).ok, true);
+  }
+  const rolls = log().flatMap((a) => (a.type === 'move' ? [a.roll] : []));
+  assert.ok(rolls.length > 0);
+  assert.ok(rolls.every((r) => r !== undefined && Number.isInteger(r) && r >= 0 && r < 100));
+  assert.ok(new Set(rolls).size > 1);
+  assert.deepEqual(engine.options, ['push_limit']);
+});

@@ -11,6 +11,7 @@ export type FeelEvent =
   /** The local car's tires passed a mark that lowers its limit: from now on a move spends at most `cap` points (#283). */
   | { type: 'worn'; cap: number }
   | { type: 'slingshot' }
+  | { type: 'lockup' }
   /** The local car's move ended tucked in behind a car: its next move is in the tow. */
   | { type: 'draft' }
   /** ... twice in a row: a lane change on its next move is free. */
@@ -33,6 +34,7 @@ export interface FeelView {
     setup: CarSetup;
     slingshots?: number;
     draftTurns?: number;
+    lockups?: number;
   }>;
 }
 
@@ -42,6 +44,7 @@ interface FeelMemory {
   laps: number;
   slingshots: number;
   draftTurns: number;
+  lockups: number;
   // 0 fine, 1 below 20%, 2 empty
   lowFuel: number;
   tire: number;
@@ -56,6 +59,7 @@ export function createFeelMemory(): FeelMemory {
     laps: 0,
     slingshots: 0,
     draftTurns: 0,
+    lockups: 0,
     lowFuel: 0,
     tire: 100,
     canControl: false,
@@ -79,6 +83,7 @@ export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
   const laps = mine?.lapCount ?? 0;
   const slingshots = mine?.slingshots ?? 0;
   const draftTurns = mine?.draftTurns ?? 0;
+  const lockups = mine?.lockups ?? 0;
 
   if (mem.seeded) {
     if (view.cars.some((car) => mem.cells.get(car.carId) !== car.cellId)) {
@@ -95,6 +100,7 @@ export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
       });
     }
     if (mine && slingshots > mem.slingshots) events.push({ type: 'slingshot' });
+    if (mine && lockups > mem.lockups) events.push({ type: 'lockup' });
     // once per stint in the tow: entering it, and the run reaching what opens the slingshot
     if (mine && draftTurns >= 1 && mem.draftTurns < 1) events.push({ type: 'draft' });
     if (mine && draftTurns >= DRAFT_SLINGSHOT_TURNS && mem.draftTurns < DRAFT_SLINGSHOT_TURNS) {
@@ -111,6 +117,7 @@ export function detectFeel(mem: FeelMemory, view: FeelView): FeelEvent[] {
   mem.laps = laps;
   mem.slingshots = slingshots;
   mem.draftTurns = draftTurns;
+  mem.lockups = lockups;
   mem.lowFuel = lowFuel;
   mem.tire = mine?.tire ?? 100;
   mem.canControl = view.canControl;

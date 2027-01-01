@@ -700,9 +700,19 @@ export class LobbyStore {
       throw new LobbyError(409, 'Race state not initialized.');
     }
 
-    const result = applyAction(ctx, race.engine, action);
+    // A push's lock-up (#271): the server draws it, never from the public seed, and logs it with the move. Whatever a
+    // page sent as `roll` is dropped.
+    const played: TurnSubmitAction =
+      action.type === 'move'
+        ? {
+            type: 'move',
+            targetCellId: action.targetCellId,
+            ...(race.engine.options?.includes('push_limit') ? { roll: randomInt(100) } : {})
+          }
+        : action;
+    const result = applyAction(ctx, race.engine, played);
     if (!result.ok) return result;
-    logAction(race.log, action);
+    logAction(race.log, played);
 
     // A grid setup is not a turn: the same car plays on, and the turn timer keeps running.
     if (action.type !== 'setup') race.turnIndex += 1;

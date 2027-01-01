@@ -8,6 +8,7 @@ import {
   cornerTexture,
   markerTexture,
   plusOneTexture,
+  pushRingTexture,
   towTexture,
   warningTexture,
   type MarkerShape
@@ -25,6 +26,8 @@ export interface TargetMarker {
   risk: 'none' | 'low' | 'empty';
   /** The move runs through a whole corner (#267). */
   corner?: boolean;
+  /** A push target's lock-up odds, in percent (#271). */
+  lockup?: number;
   /** In reach only thanks to the slingshot. */
   plusOne: boolean;
   /** Picked with a tap: Move here is next. */
@@ -36,11 +39,17 @@ interface Marker {
   tow: Phaser.GameObjects.Image;
   /** Made the first time the marker needs it (a race with the option on). */
   corner?: Phaser.GameObjects.Image;
+  /** Likewise, with the push option: the dashed ring and the odds under it. */
+  push?: Phaser.GameObjects.Image;
+  odds?: Phaser.GameObjects.Text;
   plate: Phaser.GameObjects.Image;
   warning: Phaser.GameObjects.Image;
   plusOne: Phaser.GameObjects.Image;
   cost: Phaser.GameObjects.Text;
 }
+
+// The odds sit under the marker, over its lower rim.
+const ODDS_BELOW = 14;
 
 /**
  * The markers over the cells a car can reach, each with its price. Redrawn on every turn change and tap, so nothing is
@@ -65,6 +74,14 @@ export class TargetMarkers {
       tow.setPosition(m.x, m.y).setRotation(m.angle).setVisible(m.tow);
       if (m.corner) marker.corner ??= this.image(cornerTexture(this.scene), 10);
       marker.corner?.setPosition(m.x, m.y).setVisible(m.corner === true);
+      if (m.lockup !== undefined) {
+        marker.push ??= this.image(pushRingTexture(this.scene), 12);
+        marker.odds ??= this.makeOdds();
+        const odds = `${m.lockup}%`;
+        if (marker.odds.text !== odds) marker.odds.setText(odds);
+      }
+      marker.push?.setPosition(m.x, m.y).setVisible(m.lockup !== undefined);
+      marker.odds?.setPosition(m.x, m.y + ODDS_BELOW).setVisible(m.lockup !== undefined);
 
       const key = markerTexture(this.scene, {
         shape: m.shape,
@@ -86,14 +103,17 @@ export class TargetMarkers {
       cost.setPosition(m.x, m.y).setVisible(true);
     });
     for (let i = markers.length; i < this.pool.length; i += 1) {
-      for (const part of Object.values(must(this.pool[i], 'marker'))) part.setVisible(false);
+      for (const part of Object.values(must(this.pool[i], 'marker'))) part?.setVisible(false);
     }
   }
 
   /** The board is shown at `zoom` canvas pixels per unit: a price rasterised at less than that is blurry (#383). */
   sharpen(zoom: number): void {
     this.priceResolution = Math.max(textResolution(), zoom);
-    for (const { cost } of this.pool) cost.setResolution(this.priceResolution);
+    for (const { cost, odds } of this.pool) {
+      cost.setResolution(this.priceResolution);
+      odds?.setResolution(this.priceResolution);
+    }
   }
 
   clear(): void {
@@ -105,6 +125,21 @@ export class TargetMarkers {
       .image(0, 0, key)
       .setScale(1 / bakeFactor())
       .setDepth(depth);
+  }
+
+  private makeOdds(): Phaser.GameObjects.Text {
+    return this.scene.add
+      .text(0, 0, '', {
+        fontFamily: UI_FONT,
+        resolution: this.priceResolution,
+        fontSize: '15px',
+        color: '#ffffff',
+        backgroundColor: PALETTE.red,
+        padding: { x: 2, y: 0 },
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(48);
   }
 
   private make(): Marker {

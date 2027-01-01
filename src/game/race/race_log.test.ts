@@ -56,6 +56,27 @@ describe('race log (#169)', () => {
     }
   );
 
+  it("replays a bot race with pushes, the seed's dice and drawn ones alike [push]", () => {
+    for (const drawn of [undefined, 0]) {
+      const state = createRace(ctx, SEATS, 5, 1, undefined, ['corners', 'push_limit']);
+      const log = startRaceLog(SEATS, 5, 1, undefined, state.options);
+      for (let turn = 0; turn < 2000 && state.winnerCarId === null; turn += 1) {
+        const { action } = decideBotAction(ctx, state);
+        const played =
+          action.type === 'move' && drawn !== undefined ? { ...action, roll: drawn } : action;
+        expect(applyAction(ctx, state, played).ok).toBe(true);
+        logAction(log, played);
+      }
+      const pushes = state.cars.reduce((sum, c) => sum + (c.pushes ?? 0), 0);
+      expect(pushes).toBeGreaterThan(0);
+      if (drawn === 0) {
+        expect(state.cars.reduce((sum, c) => sum + (c.lockups ?? 0), 0)).toBe(pushes);
+      }
+      expect(replayEnd(ctx, log)).toEqual(state);
+      expect(replayRace(ctx, log).at(-1)).toEqual(state);
+    }
+  });
+
   it('replays a race with the corner option on to the same state, and not as without it [corners]', () => {
     const state = createRace(ctx, SEATS, 5, 1, undefined, ['corners']);
     const log = startRaceLog(SEATS, 5, 1, undefined, state.options);

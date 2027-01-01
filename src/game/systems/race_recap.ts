@@ -43,6 +43,8 @@ export interface RecapMove {
   passed: number[];
   squeeze: boolean;
   slingshot: boolean;
+  /** A push that locked up (#271). */
+  lockup?: true;
   /** It ended in another car's tow. */
   tow: boolean;
   /** Its place after the move. */
@@ -226,6 +228,7 @@ export function raceRecap(
       passed,
       squeeze,
       slingshot,
+      ...((car.lockups ?? 0) > (prev.lockups ?? 0) ? { lockup: true as const } : {}),
       tow: (car.draftTurns ?? 0) > 0,
       place: placeOf(after.cars, car),
       pit: choice

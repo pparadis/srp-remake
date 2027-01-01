@@ -27,6 +27,9 @@ export interface TargetInfo {
   // Set only when the move runs through a whole corner: the part of `tireCost` its overshoot costs (#267).
   cornerTire?: number;
   isPitTrigger: boolean;
+  // Set only on a push target (#271, the push option): the points over the car's cap, and its lock-up odds in percent.
+  push?: number;
+  pushRisk?: number;
   // Set only for squeeze targets ("push past" on screen): number of cars passed. Each adds
   // SQUEEZE_TIRE_PER_CAR to the tire cost.
   squeezePassed?: number;
@@ -43,7 +46,7 @@ export interface TargetInfo {
   slingshotOnly?: true;
 }
 
-interface MovementOptions {
+export interface MovementOptions {
   // The car's number, which is its pit box.
   box?: number;
   // The car ended its last move tucked in behind a car (not where it stands now: the leader has moved on by then).
@@ -59,7 +62,7 @@ interface MovementCostRates {
   fuelRate: number;
 }
 
-interface MovementCostContext extends MovementCostRates {
+export interface MovementCostContext extends MovementCostRates {
   setup: CarSetup;
   /** The race has the corner option on (#267). */
   corners?: boolean;
@@ -73,6 +76,11 @@ export function setupFactors(setup: CarSetup): {
 } {
   const { tire: aeroTire, fuel: aeroFuel } = WING_EFFECTS[setup.wing];
   return { aeroTire, aeroFuel };
+}
+
+/** The tire a move wears for running `overshoot` lap positions past a corner (#267), not rounded. */
+export function cornerWear(overshoot: number, costs: MovementCostContext): number {
+  return overshoot * CORNER_WEAR_CELLS * costs.tireRate * setupFactors(costs.setup).aeroTire;
 }
 
 // The wear of `distance` cells walked in a move that spends `movePoints` (#148); the move size scales it (a 9 burns
@@ -93,7 +101,7 @@ function computeCosts(
   const size = moveFactor(movePoints);
   const tirePerUnit = costs.tireRate * size.tire * aeroTire * draftTire;
 
-  const corner = overshoot * CORNER_WEAR_CELLS * costs.tireRate * aeroTire;
+  const corner = cornerWear(overshoot, costs);
   const tireCost = roundWear(tireUnits * tirePerUnit + corner);
   const cornerTire = roundWear(corner);
   const fuelCost = roundWear(distance * costs.fuelRate * size.fuel * aeroFuel * draftFuel);

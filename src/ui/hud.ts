@@ -1,6 +1,8 @@
 // Race HUD as a DOM overlay. `renderHud` is pure over the snapshot RaceScene emits as `srp:hud`.
 import {
   DRAFT_SLINGSHOT_TURNS,
+  LOCKUP_SHORT,
+  LOCKUP_TIRE,
   MOVE_BUDGET,
   SQUEEZE_TIRE_PER_CAR,
   WORN_TIRES,
@@ -101,6 +103,8 @@ export interface HudHover {
   bendTire?: number;
   /** The part of `tireCost` running through a whole corner costs (#267). */
   cornerTire?: number;
+  /** Set for a push target (#271): its lock-up odds in percent. */
+  pushRisk?: number;
 }
 
 /** A point on the page. */
@@ -415,6 +419,16 @@ function renderTooltip(tip: HTMLElement, h: HudHover) {
       note.append(
         ...withValues(
           `Runs through the bend: +${h.cornerTire.toFixed(1)}% tire. Stop in it to save it.`
+        )
+      );
+      nodes.push(note);
+    }
+    if (h.pushRisk !== undefined) {
+      const note = document.createElement('div');
+      note.className = 'hud-warn hud-tooltip-warn';
+      note.append(
+        ...withValues(
+          `Push: ${h.pushRisk}% lock-up (${LOCKUP_SHORT} cells short, -${LOCKUP_TIRE}% tire)`
         )
       );
       nodes.push(note);
@@ -781,7 +795,12 @@ export function renderHud(root: HTMLElement, s: HudSnapshot) {
   root.classList.toggle('is-picking', Boolean(s.selection));
   if (s.selection) {
     renderTooltip(q(card, 'hud-select-info'), s.selection);
-    q(card, 'hud-select-confirm').textContent = s.selection.isPit ? 'Pit here' : 'Move here';
+    const risk = s.selection.pushRisk;
+    q(card, 'hud-select-confirm').textContent = s.selection.isPit
+      ? 'Pit here'
+      : risk !== undefined
+        ? `Push here (${risk}% lock-up)`
+        : 'Move here';
     // In the infield (style.css) when it fits there, clear of every move; else beside its cell. Its width is the infield's
     // to limit, and it may lie on the pit boxes nobody can pick now: it is gone after the choice.
     card.removeAttribute('style');

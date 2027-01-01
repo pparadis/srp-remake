@@ -4,7 +4,7 @@ Every rule of a race, one entry each: what the player sees, the exact rule, why 
 lives and what guards it. This page is the reference for the rules. There is one set of rules for every race, plus a few named options a player
 switches on for a race, off by default; there are no versions of one rule.
 
-**Race options** (the entry of each says it is one): [`corners`](#corners). To add one: its name and text in
+**Race options** (the entry of each says it is one): [`corners`](#corners), [`push`](#push). To add one: its name and text in
 `src/game/rules/race_options.ts` (that gives the switch, the lobby setting, the championship, the log and the recap),
 then read `state.options` where its rule applies, with an entry here, a tagged test and a `feature_reach` line with it on.
 
@@ -55,6 +55,7 @@ then read `state.options` where its rule applies, with an entry here, a tagged t
 | [`wear-by-move-size`](#wear-by-move-size)       | Small moves wear less per cell, big ones more.                                            |
 | [`bend-wear`](#bend-wear)                       | Bends wear the tires, the tighter the more.                                               |
 | [`corners`](#corners)                           | Option: running through a whole bend in one move wears extra tire.                        |
+| [`push`](#push)                                 | Option: go 1 or 2 points over your limit, at the risk of locking up.                      |
 | [`worn-tires`](#worn-tires)                     | Below 25, 17 and 10% tire a move costs at most 7, 6 and 5 points.                         |
 | [`worn-out`](#worn-out)                         | With no tires or no fuel left you move at most 4 points.                                  |
 
@@ -1232,6 +1233,45 @@ bot has nothing of its own for corners. #267
 
 **When you change it.** Read the run-through share that `feature_reach.test.ts` prints. Look at the `corners` diagram.
 
+### `push`
+
+A **race option**, "Push": off unless a player switches it on for a race. With it off, nothing below happens.
+
+**You see.** A dashed red ring round a target past your limit, with its price and under it the odds (`25%`). Its card
+says "Push: 25% lock-up (3 cells short, -3% tire)", on a phone over the button "Push here (25% lock-up)". A lock-up: your
+car stops short and spins once, the tires squeal, you get "Locked up!", and the race feed tells everybody. The recap
+marks the turn "locked up".
+
+**The rule.**
+
+- A car on a main lane with tire and fuel above 0 may spend 1 or 2 points over its move limit, inside what its move cycle
+  has left. The points come out of the cycle like any move's.
+- Only main-lane cells: never into or out of the pit lane, and never through the cars
+  ([push past](#squeeze) stays as it is).
+- Odds of a lock-up: 10% for +1, 25% for +2, and 10 more for each full 10% of tire under 50. The number shown is the
+  one used.
+- A lock-up stops the car 3 cells short on its way. It pays the full points and the planned wear, 3% more tire, and
+  loses its tow. With [`corners`](#corners) also on, it pays for a corner only where it still ran through it.
+- A push never decides anything else: a car whose only moves are pushes may skip.
+- Solo, the dice come from the race's seed and how many times that car has pushed. Online the server draws them when the
+  move is played and logs them with it, so nobody can work them out first, and a replay shows the same.
+
+**Why.** A move was arithmetic. Now there is a risk to take or leave, to get past a car or into its tow. #271
+
+**Works with.** [`move-budget`](#move-budget), [`squeeze`](#squeeze), [`corners`](#corners), [`drafting`](#drafting).
+
+**In the code.** `push_system.ts` (targets, odds, the lock-up), `lockupRoll` (`bot_style.ts`), `PUSH_BASE` and
+`LOCKUP_SHORT` (`constants.ts`), `RaceAction.roll` (`race_engine.ts`), the server's roll in `lobby_store.ts`. The option
+is named `push_limit` in the code. Bots: [bot-system.md](bot-system.md#push-271).
+
+**Tests.** `push_system.test.ts`, `race_log.test.ts` (a race with pushes replays), `backend/test/lobby_store.test.ts`
+(the server's roll), `feature_reach.test.ts` (bots push, and some lock up).
+
+**Gaps and plans.** Solo, the seed is in "Copy debug" and the address: a player who reads the code can know the next
+roll. A lock-up costs no more in a bend. #271
+
+**When you change it.** Read the push and lock-up shares that `feature_reach.test.ts` prints.
+
 ### `worn-tires`
 
 **You see.** Three notches on the tire bar. "Max 7 a move (worn tires)" on the car card, and a short message when your tires
@@ -1306,6 +1346,7 @@ long races, but at most a quarter of a Normal field, and most Easy cars get home
 What changed, and when. Races played before the 2026-12-27 rules keep their result but have no recap or replay. The
 name in brackets is what those stored races carry, and the git tag, where there is one, holds the code of that time.
 
+- 2027-01-01: `push` is new, as a race option. #271
 - 2027-01-01: `corners` is new, as a race option: with it on, a move that runs through a whole bend of the small oval
   wears extra tire. With it off the rules are unchanged, so the rules id stays. #267
 - 2026-12-30: `slingshot` takes you one cell further than straight on, also past the cap, and makes a step to the side free as

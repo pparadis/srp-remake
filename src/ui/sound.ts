@@ -121,15 +121,18 @@ const SQUEAL = {
 } as const;
 
 /** What one move sounds like. `tire` is what the car had when it set off. */
-export function moveSound(points: number, tire: number, mine: boolean) {
+export function moveSound(points: number, tire: number, mine: boolean, lockup = false) {
   const share = mine ? 1 : ENGINE.others;
   const hz = ENGINE.baseHz + ENGINE.perPointHz * points;
   const marks = WORN_TIRES.filter((mark) => tire < mark.below).length;
-  const squeal = marks
-    ? SQUEAL.levels[marks]
-    : points >= SQUEAL.fastFrom
-      ? SQUEAL.levels[0]
-      : undefined;
+  // a lock-up (#271) is the loudest squeal there is
+  const squeal = lockup
+    ? SQUEAL.levels[3]
+    : marks
+      ? SQUEAL.levels[marks]
+      : points >= SQUEAL.fastFrom
+        ? SQUEAL.levels[0]
+        : undefined;
   return {
     hz,
     endHz: points >= ENGINE.bigFrom ? hz * ENGINE.sweep : hz,
@@ -235,10 +238,10 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
       }
     },
     /** One car's move: the engine, and the tires when the move is hard on them. */
-    playMove(points: number, tire: number, mine: boolean) {
+    playMove(points: number, tire: number, mine: boolean, lockup = false) {
       if (!ctx || muted()) return;
       try {
-        const { hz, endHz, length, gain, squeal } = moveSound(points, tire, mine);
+        const { hz, endHz, length, gain, squeal } = moveSound(points, tire, mine, lockup);
         const t0 = ctx.currentTime;
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';

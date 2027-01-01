@@ -23,6 +23,8 @@ description: Online play and backend guide: turn timer, lobby settings (every si
 - Race options (#267, `src/game/rules/race_options.ts`): the setting `options` is a list of names, absent when none is
   on; the patch route refuses unknown names; fixed once a championship runs. A new option is a name in that file, not a
   new setting.
+- Push (#271, option `push_limit`): `applyTurnAction` (`lobby_store.ts`) draws the lock-up roll and logs it on the move;
+  a page's `roll` is never used.
 - Lobby championship (#273): the host switches `settings.season`; the server then plays the fixed 4-race calendar
   (`SEASON_CALENDAR`), the same seats all season. `LobbyStore.beginSeasonRace` makes the `Season` (`newSeason`, humans
   first as cars 1..humanCars, then the bots with pinned names and styles; the id is a `randomUUID`, since it picks the

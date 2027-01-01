@@ -166,3 +166,12 @@ export const SLINGSHOT_POINTS = 2;
  * `computeSqueezeTargets`; see `docs/movement-spec.md`).
  */
 export const SQUEEZE_TIRE_PER_CAR = 7;
+
+// The push option (#271): the lock-up odds of 1 or 2 points over the move cap, in percent, plus PUSH_WORN_STEP for each
+// full PUSH_TIRE_STEP of tire below PUSH_TIRE_FROM. A lock-up stops LOCKUP_SHORT cells short and costs LOCKUP_TIRE tire.
+export const PUSH_BASE: Readonly<Record<number, number>> = { 1: 10, 2: 25 };
+export const PUSH_TIRE_FROM = 50;
+export const PUSH_TIRE_STEP = 10;
+export const PUSH_WORN_STEP = 10;
+export const LOCKUP_SHORT = 3;
+export const LOCKUP_TIRE = 3;

@@ -735,6 +735,20 @@ describe('RaceSession: solo', () => {
     expect(session.moveSoundOf(bot.carId)).toMatchObject({ mine: false });
   });
 
+  it('marks a push target with its odds, and a locked-up move says so in its sound [push]', () => {
+    const session = solo({ botCars: 1, options: ['push_limit'] });
+    session.recomputeTargets();
+    const me = session.localCar()!;
+    const [cellId, info] = [...session.validTargets].find(([, t]) => t.push !== undefined)!;
+    const cell = session.cellMap.get(cellId)!;
+    expect(session.markerOf(cell, info).lockup).toBe(info.pushRisk);
+    session.selectTarget(cellId);
+    expect(hud(session).selection).toMatchObject({ pushRisk: info.pushRisk });
+
+    expect(session.applyLocal({ type: 'move', targetCellId: cellId, roll: 0 })).toBe(true);
+    expect(session.moveSoundOf(me.carId)).toMatchObject({ lockup: true });
+  });
+
   it('keeps a race log that replays to the race it played, and drops it once the sandbox edits the race (#169)', () => {
     const session = solo({ botCars: 3, raceLaps: 2, botLevel: 'normal' });
     for (let turn = 0; turn < 120 && !session.finished; turn += 1) playMyTurn(session);

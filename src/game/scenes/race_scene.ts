@@ -705,6 +705,12 @@ export class RaceScene extends Phaser.Scene {
         );
         play('slingshot');
         break;
+      case 'lockup':
+        // the squeal is the move's own (playMoveOf)
+        window.dispatchEvent(
+          new CustomEvent('srp:toast', { detail: { text: 'Locked up!', kind: 'worn' } })
+        );
+        break;
       case 'draft':
         window.dispatchEvent(
           new CustomEvent('srp:toast', { detail: { text: 'In the tow: less wear', kind: 'draft' } })
@@ -740,6 +746,8 @@ export class RaceScene extends Phaser.Scene {
   // of its target cell instead of sliding back to the old one; a tapped car glides there at once.
   private faceDroppedCell(action: RaceAction) {
     if (action.type === 'skip' || action.type === 'setup') return;
+    // a push may lock up short of the target (#271): the car waits for the server to say where it stopped
+    if (this.validTargets.get(action.targetCellId)?.push) return;
     this.glideTo(this.activeCar.carId, action.targetCellId);
   }
 
@@ -796,7 +804,9 @@ export class RaceScene extends Phaser.Scene {
     toCellId: string,
     afterCarId: number | null = null,
     capMs: number = GLIDE.maxMs,
-    onSetOff?: () => void
+    onSetOff?: () => void,
+    // the car locked up (#271): it spins once where it stopped
+    spin = false
   ) {
     const token = this.carTokens.get(carId);
     const cell = this.cellMap.get(toCellId);
@@ -866,6 +876,9 @@ export class RaceScene extends Phaser.Scene {
       onComplete: () => {
         this.glides.delete(carId);
         arrive();
+        if (spin) {
+          this.tweens.add({ targets: body, rotation: body.rotation + 2 * Math.PI, duration: 350 });
+        }
         this.drawTow(); // the tows were hidden while cars glided
         startNext();
       }
@@ -888,7 +901,7 @@ export class RaceScene extends Phaser.Scene {
 
   private playMoveOf(carId: number) {
     const move = this.session.moveSoundOf(carId);
-    if (move) playMove(move.points, move.tire, move.mine);
+    if (move) playMove(move.points, move.tire, move.mine, move.lockup);
   }
 
   // Puts every token where its car is: cars that moved glide there one after another, in the order they moved.
@@ -921,7 +934,8 @@ export class RaceScene extends Phaser.Scene {
     let after: number | null = null;
     for (const car of moving) {
       const sound = order.includes(car.carId) ? () => this.playMoveOf(car.carId) : undefined;
-      this.glideTo(car.carId, car.cellId, after, cap, sound);
+      const spin = order.includes(car.carId) && this.session.moveSoundOf(car.carId)?.lockup;
+      this.glideTo(car.carId, car.cellId, after, cap, sound, spin);
       if (this.glides.has(car.carId)) after = car.carId;
     }
     // The race is already ahead of the board: nobody acts until the last car has arrived (see settleBoard).
