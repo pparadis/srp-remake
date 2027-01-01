@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeSqueezeTargets, computeValidTargets } from './movement_system';
-import { buildTrackIndex, cornerOvershoot, rankPosition } from './track_index';
+import { buildTrackIndex, cornerOvershoot, lapAhead, rankPosition } from './track_index';
 import { roundWear } from './resource_system';
 import bigTrack from '../../../public/tracks/oval32_3lanes.json';
 import type { TrackData } from '../types/track';
@@ -1396,7 +1396,7 @@ describe('[corners] a move that runs through a whole corner (#267)', () => {
     for (const [id, info] of targetsFrom('Z05_L3_00')) {
       const cell = index.cellMap.get(id)!;
       const past = rankPosition(index, cell) - 11;
-      expect(info.cornerTire ?? 0).toBe(past > 0 ? roundWear(past * 3) : 0);
+      expect(info.cornerTire ?? 0).toBe(past >= 0.5 ? roundWear(past * 3) : 0);
     }
   });
 
@@ -1416,6 +1416,42 @@ describe('[corners] a move that runs through a whole corner (#267)', () => {
   it('charges a squeeze too', () => {
     const squeeze = computeSqueezeTargets(index, 'Z07_L1_00', new Set(['Z08_L1_00']), 9, costs);
     expect(squeeze.get('Z14_L1_00')?.cornerTire).toBe(6);
+  });
+
+  // the outer lanes' cells at the ends of both bends stand a tenth outside them: drawn in the band, so in the corner
+  it.each([
+    ['Z08_L2_00', 'Z13_L2_00', 'Z14_L1_00'],
+    ['Z08_L3_00', 'Z14_L3_00', 'Z14_L1_00'],
+    ['Z23_L2_00', 'Z28_L2_00', 'Z28_L1_00'],
+    ['Z24_L3_00', 'Z30_L3_00', 'Z28_L1_00']
+  ])('counts %s and %s as in the corner, to start from and to land on', (entry, exit, beyond) => {
+    const cell = (id: string) => index.cellMap.get(id)!;
+    const back = `Z${String(Number(exit.slice(1, 3)) - 7).padStart(2, '0')}${exit.slice(3)}`;
+    expect(cornerOvershoot(index, cell(back), cell(exit))).toBe(0);
+    expect(lapAhead(index, cell(entry), cell(beyond))).toBeGreaterThan(0);
+    expect(cornerOvershoot(index, cell(entry), cell(beyond))).toBe(0);
+  });
+
+  it('lets a move land on every cell drawn in the band, and start there, for free', () => {
+    const main = index.track.cells.filter((c) => c.laneIndex !== 0);
+    // the band: half a cell before the first cell of a corner to half a cell after its last
+    const drawn = main.filter((c) =>
+      index.corners.some(({ from, to }) => {
+        const pos = rankPosition(index, c);
+        return pos > from - 0.5 && pos < to + 0.5;
+      })
+    );
+    expect(drawn.length).toBeGreaterThanOrEqual(30);
+    const near = (a: (typeof main)[number], b: (typeof main)[number]) => {
+      const ahead = lapAhead(index, a, b);
+      return ahead > 0 && ahead <= 9;
+    };
+    for (const inBand of drawn) {
+      for (const other of main) {
+        if (near(other, inBand)) expect(cornerOvershoot(index, other, inBand)).toBe(0);
+        if (near(inBand, other)) expect(cornerOvershoot(index, inBand, other)).toBe(0);
+      }
+    }
   });
 
   it('charges nothing into or out of the pit lane', () => {

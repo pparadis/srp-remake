@@ -1206,6 +1206,8 @@ option was on.
   The small oval has two (lap positions 7 to 11 and 21 to 25). The big oval turns less a cell and has none.
 - A move that starts before a corner and ends past it pays extra tire: each lap position it gains past the corner's last
   cell costs 6 cells of wear, scaled by the tire rate and the wing only (not by the move size, the lane or the tow).
+- A cell less than half a lap position outside the first or last cell is in the corner too (the outer lanes' cells at the
+  ends of a bend), as the band on the board is drawn.
 - A move that starts in the corner or ends in it pays nothing. Nor does a move into, along or out of the pit lane. A
   [push past](#squeeze) pays like any move.
 

@@ -18,7 +18,7 @@ import { setupFactors } from './movement_system';
 import { isHeavy } from './resource_system';
 import type { LaneTable } from './bend_wear';
 import type { Personality } from './bot_style';
-import { trackFwd, type TrackIndex } from './track_index';
+import { cornerExitAhead, trackFwd, type TrackIndex } from './track_index';
 
 // The pressures change nothing; compound, wing and fuel load are the real choice (see bestSetup).
 const NEUTRAL_PSI = { fl: 32, fr: 32, rl: 32, rr: 32 } as const;
@@ -501,13 +501,13 @@ export function cornerApproachCost(
   plan: BotPlanContext
 ): number {
   const pos = plan.lapPos?.get(cell.id) ?? cell.forwardIndex;
-  const ahead = (to: number) => (to - pos + plan.spineLen) % plan.spineLen;
   const wear =
     CORNER_WEAR_CELLS * plan.resources.wearRates(setup).tireRate * setupFactors(setup).aeroTire;
-  for (const { from, to } of plan.corners ?? []) {
-    const entry = ahead(from);
-    const over = pace - ahead(to);
-    if (entry > 0 && entry <= ahead(to) && over > 0) return over * Math.min(10, wear * tireWeight);
+  for (const corner of plan.corners ?? []) {
+    const exit = cornerExitAhead(corner, pos, plan.spineLen);
+    if (exit === null) continue;
+    const over = pace - exit;
+    if (over >= 0.5) return over * Math.min(10, wear * tireWeight);
   }
   return 0;
 }
