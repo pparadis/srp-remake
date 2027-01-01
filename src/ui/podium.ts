@@ -41,7 +41,8 @@ export function renderPodium(list: HTMLElement, cars: HudCar[], myCarId: number 
       name.className = 'podium-name';
       name.textContent = [
         car.name,
-        car.carId === myCarId ? '(you)' : '',
+        // without a name of their own, the player's car is already called "You"
+        car.carId === myCarId && car.name !== 'You' ? '(you)' : '',
         car.state === 'DNF' ? '- out' : ''
       ]
         .filter(Boolean)

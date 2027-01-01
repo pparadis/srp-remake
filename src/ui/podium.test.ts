@@ -38,6 +38,12 @@ describe('the podium (#388)', () => {
     expect(list.textContent).toContain('Car 1 (you)');
     expect(list.textContent).toContain('Car 2 - out');
   });
+
+  it('does not say you twice when the car has no name of its own', () => {
+    const list = document.createElement('ol');
+    renderPodium(list, [{ ...cars(1)[0]!, name: 'You' }], 1);
+    expect(list.querySelector('.podium-name')?.textContent).toBe('You');
+  });
 });
 
 describe('the flag moment (#388)', () => {
