@@ -398,6 +398,66 @@ describe('main multiplayer screens', () => {
       expect(banner().hidden).toBe(true);
     });
 
+    it('ignores an older lobby state that arrives late', async () => {
+      await joinAsGuest('late');
+      let answer!: (value: unknown) => void;
+      readLobbyMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      FakeWebSocket.instances[0]!.emit('open');
+      FakeWebSocket.instances[0]!.emit('message', {
+        data: JSON.stringify({
+          event: 'race.state',
+          payload: { ...makeRaceLobby('late', 1), revision: 11 }
+        })
+      });
+      const applied = vi.fn();
+      window.addEventListener('srp:backend-lobby-state', applied);
+
+      answer({
+        lobby: { ...makeRaceLobby('late', 0), revision: 10 },
+        playerId: 'guest-player-id'
+      });
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(applied).not.toHaveBeenCalled();
+      expect(document.body.dataset.screen).toBe('race');
+    });
+
+    it('applies a lobby state with the same revision', async () => {
+      await joinAsGuest('same');
+      const lobby = makeLobby('same');
+      lobby.players[0]!.connected = false;
+      FakeWebSocket.instances[0]!.emit('message', {
+        data: JSON.stringify({ event: 'lobby.state', payload: lobby })
+      });
+      expect(banner().textContent).toContain('Host disconnected');
+    });
+
+    it('applies another lobby with a lower revision after leaving', async () => {
+      await joinAsGuest('first');
+      FakeWebSocket.instances[0]!.emit('message', {
+        data: JSON.stringify({
+          event: 'lobby.state',
+          payload: { ...makeLobby('first'), revision: 9 }
+        })
+      });
+      byId('lobbyLeaveBtn').click();
+      await vi.waitFor(() => expect(document.body.dataset.screen).toBe('home'));
+
+      joinLobbyMock.mockResolvedValue({
+        lobby: makeLobby('second'),
+        playerId: 'guest-player-id',
+        playerToken: 'guest-token',
+        isReconnect: false
+      });
+      byId<HTMLInputElement>('homeJoinCode').value = 'second';
+      byId('homeJoinBtn').click();
+
+      // the link is only filled once the new lobby's state is applied
+      await vi.waitFor(() =>
+        expect(byId<HTMLInputElement>('lobbyInviteLink').value).toContain('/lobby/second')
+      );
+    });
+
     it('tells a guest while the host is away', async () => {
       await joinAsGuest('hostaway');
       const lobby = makeLobby('hostaway');
