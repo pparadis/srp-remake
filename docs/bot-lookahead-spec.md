@@ -73,7 +73,7 @@ Lookahead should improve pit decisions by valuing:
 
 Possible extension in `botSystem`:
 
-- `pickBotMove(targets, car, context, options)`
+- a bot move pick over `targets` and `car` (the old `pickBotMove` is gone; `decideBotActionWithTrace` is the live entry)
 - `options.lookaheadEnabled`
 - `options.lookaheadWeight`
 

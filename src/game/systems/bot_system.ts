@@ -36,11 +36,6 @@ import { shouldOpenPitModal } from './pit_system';
 
 export type { BotLevel };
 
-interface BotPick {
-  cellId: string;
-  info: TargetInfo;
-}
-
 type BotAction =
   | { type: 'skip' }
   | { type: 'pit'; target: TrackCell; info: TargetInfo }
@@ -420,18 +415,6 @@ export function evaluateNormalTargets(
     }
   }
   return { lowResources, heuristics, candidates, selectedCellId };
-}
-
-export function pickBotMove(
-  targets: Map<string, TargetInfo>,
-  car: Car,
-  options: BotHeuristicOptions = {}
-): BotPick | null {
-  const trace = evaluateBotTargets(targets, car, options);
-  if (!trace.selectedCellId) return null;
-  const selected = trace.candidates.find((candidate) => candidate.cellId === trace.selectedCellId);
-  if (!selected) return null;
-  return { cellId: selected.cellId, info: selected.info };
 }
 
 /**

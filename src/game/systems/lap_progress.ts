@@ -4,11 +4,6 @@ export function lapCountAtSpawn(forwardIndex: number): number {
   return forwardIndex > 0 ? -1 : 0;
 }
 
-/** True once the car has crossed the line and is in a lap (a front-row car is already in lap 1). */
-export function hasStartedLap(lapCount: number | undefined): boolean {
-  return (lapCount ?? 0) >= 0;
-}
-
 export function hasFinishedRace(lapCount: number | undefined, raceLaps: number): boolean {
   return (lapCount ?? 0) >= raceLaps;
 }

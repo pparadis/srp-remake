@@ -64,8 +64,6 @@ export interface StandingRow {
   places: (number | null)[];
 }
 
-export const HUMAN_CAR_ID = 1;
-
 /**
  * The season of `humanCars` humans (cars 1 to humanCars; solo is one, named "You") and `botCars` bots. Names, styles and
  * race seeds come from `seed`, so they are fixed. `id` is for a lobby's season, which is picked up again by it and so

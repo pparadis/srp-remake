@@ -4,7 +4,7 @@ import type { Car } from '../types/car';
 import type { TrackData } from '../types/track';
 import { createRaceContext } from '../race/race_engine';
 import { applyMove } from './move_commit_system';
-import { hasFinishedRace, hasStartedLap, lapCountAtSpawn, lapInProgress } from './lap_progress';
+import { hasFinishedRace, lapCountAtSpawn, lapInProgress } from './lap_progress';
 import { spawnCars } from './spawn_system';
 
 const ctx = createRaceContext(track as unknown as TrackData);
@@ -39,8 +39,6 @@ describe('lap helpers', () => {
   });
 
   it('lap in progress is 1-based, 0 behind the line, capped at raceLaps', () => {
-    expect(hasStartedLap(-1)).toBe(false);
-    expect(hasStartedLap(0)).toBe(true);
     expect(lapInProgress(-1, 5)).toBe(0);
     expect(lapInProgress(0, 5)).toBe(1);
     expect(lapInProgress(4, 5)).toBe(5);

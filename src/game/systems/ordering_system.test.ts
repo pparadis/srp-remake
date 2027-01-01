@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Car } from '../types/car';
-import type { TrackCell, TrackData, TrackTag } from '../types/track';
+import type { TrackCell, TrackData } from '../types/track';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import { createRaceContext } from '../race/race_engine';
-import {
-  buildProgressMap,
-  computeCarSortKey,
-  getCellForwardIndex,
-  sortCarsByProgress
-} from './ordering_system';
+import { computeCarSortKey, getCellForwardIndex, sortCarsByProgress } from './ordering_system';
 
 function makeCell(id: string, forwardIndex: number): TrackCell {
   return {
@@ -140,98 +135,6 @@ describe('orderingSystem helpers', () => {
     const key = computeCarSortKey(car, cellMap, progressMap);
     expect(key.progressIndex).toBe(2.5);
     expect(key.lapCount).toBe(0);
-  });
-});
-
-describe('buildProgressMap', () => {
-  it('builds progress scaled to the spine lane length', () => {
-    const track: TrackData = {
-      trackId: 'progress',
-      zones: 3,
-      lanes: 4,
-      cells: [
-        makeCell('S0', 0),
-        makeCell('S1', 1),
-        makeCell('S2', 2),
-        {
-          ...makeCell('L0a', 0),
-          laneIndex: 0,
-          tags: ['PIT_ENTRY'] as TrackTag[],
-          next: ['L0b']
-        },
-        {
-          ...makeCell('L0b', 1),
-          laneIndex: 0,
-          next: ['L0a']
-        },
-        {
-          ...makeCell('L2b', 1),
-          laneIndex: 2,
-          next: ['L2a']
-        },
-        {
-          ...makeCell('L2a', 0),
-          laneIndex: 2,
-          next: ['L2b']
-        }
-      ]
-    };
-
-    const cell0 = track.cells[0]!;
-    const cell1 = track.cells[1]!;
-    const cell2 = track.cells[2]!;
-    track.cells[0] = { ...cell0, laneIndex: 1, tags: ['START_FINISH'] as TrackTag[], next: ['S1'] };
-    track.cells[1] = { ...cell1, laneIndex: 1, next: ['S2'] };
-    track.cells[2] = { ...cell2, laneIndex: 1, next: ['S0'] };
-
-    const progress = buildProgressMap(track);
-    expect(progress.get('S0')).toBe(0);
-    expect(progress.get('S1')).toBe(1);
-    expect(progress.get('S2')).toBe(2);
-    expect(progress.get('L0a')).toBe(0);
-    expect(progress.get('L0b')).toBe(2);
-    expect(progress.get('L2a')).toBe(0);
-    expect(progress.get('L2b')).toBe(2);
-  });
-
-  it('falls back to forwardIndex range when the spine lane is missing', () => {
-    const track: TrackData = {
-      trackId: 'no-spine',
-      zones: 3,
-      lanes: 3,
-      cells: [
-        { ...makeCell('A0', 0), laneIndex: 0, next: ['A1'] },
-        { ...makeCell('A1', 1), laneIndex: 0, next: ['A2'] },
-        { ...makeCell('A2', 2), laneIndex: 0, next: ['A0'] }
-      ]
-    };
-
-    const progress = buildProgressMap(track);
-    expect(progress.get('A0')).toBe(0);
-    expect(progress.get('A1')).toBe(1);
-    expect(progress.get('A2')).toBe(2);
-  });
-
-  it('includes disconnected lane cells by forwardIndex fallback order', () => {
-    const track: TrackData = {
-      trackId: 'disconnected-lane',
-      zones: 4,
-      lanes: 3,
-      cells: [
-        { ...makeCell('S0', 0), laneIndex: 1, tags: ['START_FINISH'] as TrackTag[], next: ['S1'] },
-        { ...makeCell('S1', 1), laneIndex: 1, next: ['S2'] },
-        { ...makeCell('S2', 2), laneIndex: 1, next: ['S3'] },
-        { ...makeCell('S3', 3), laneIndex: 1, next: ['S0'] },
-        { ...makeCell('L2_0', 0), laneIndex: 2, next: ['L2_1'] },
-        { ...makeCell('L2_1', 1), laneIndex: 2, next: [] },
-        { ...makeCell('L2_2', 2), laneIndex: 2, next: [] }
-      ]
-    };
-
-    const progress = buildProgressMap(track);
-    expect(progress.get('L2_0')).toBe(0);
-    expect(progress.get('L2_1')).toBe(1.5);
-    expect(progress.get('L2_2')).toBe(3);
   });
 });
 

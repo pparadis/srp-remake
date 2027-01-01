@@ -1,6 +1,5 @@
 import type { Car } from '../types/car';
-import type { TrackCell, TrackData } from '../types/track';
-import { buildLaneSequence } from './lane_sequence';
+import type { TrackCell } from '../types/track';
 import { lane1FwdByZoneOf, rankPosition, trackFwd, type TrackIndex } from './track_index';
 
 interface CarSortKey {
@@ -62,29 +61,4 @@ export function sortCarsByProgress(
         a.carId - b.carId
     )
     .map(({ car }) => car);
-}
-
-export function buildProgressMap(track: TrackData, spineLane = 1): Map<string, number> {
-  const byId = new Map(track.cells.map((c) => [c.id, c]));
-  const spineSeq = buildLaneSequence(track.cells, byId, spineLane);
-  const spineLen =
-    spineSeq.length > 0
-      ? spineSeq.length
-      : Math.max(1, Math.max(...track.cells.map((c) => c.forwardIndex)) + 1);
-
-  const progressMap = new Map<string, number>();
-  const laneIndices = new Set(track.cells.map((c) => c.laneIndex));
-  for (const laneIndex of laneIndices) {
-    const seq = buildLaneSequence(track.cells, byId, laneIndex);
-    if (seq.length === 0) continue;
-    const denom = Math.max(1, seq.length - 1);
-    let i = 0;
-    for (const cell of seq) {
-      const progress = i / denom;
-      const progressIndex = progress * (spineLen - 1);
-      progressMap.set(cell.id, progressIndex);
-      i += 1;
-    }
-  }
-  return progressMap;
 }
