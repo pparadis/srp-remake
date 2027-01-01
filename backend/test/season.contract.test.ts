@@ -12,7 +12,7 @@ import { LobbyStore } from '../src/lobby_store.js';
 import { MemoryRaceStore, type RaceStore } from '../src/race_store.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // A lobby's championship (#273): the host switches `season`, the server keeps the standings, the same seats race the
 // calendar, and a season is picked up again by its id.
@@ -22,14 +22,19 @@ async function start(t: test.TestContext, raceStore: RaceStore = new MemoryRaceS
   const lobbyStore = new LobbyStore();
   const app = await createApp(TEST_CONFIG, { logger: false, lobbyStore, raceStore });
   t.after(() => app.close());
-  const post = (url: string, payload: object) =>
-    app.inject({ method: 'POST', url: `/api/v1${url}`, payload });
+  const post = (url: string, payload: object, token?: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/v1${url}`,
+      payload,
+      headers: token ? bearer(token) : {}
+    });
   const create = async (extra: object = {}) => {
     const res = await post('/lobbies', { name: 'Host', settings: SETTINGS, ...extra });
     return { res, ...(res.json() as { lobby: PublicLobby; playerToken: string }) };
   };
   const begin = async (lobbyId: string, playerToken: string) => {
-    const res = await post(`/lobbies/${lobbyId}/start`, { playerToken });
+    const res = await post(`/lobbies/${lobbyId}/start`, {}, playerToken);
     assert.equal(res.statusCode, 200);
     return (res.json() as { lobby: PublicLobby }).lobby;
   };
@@ -67,7 +72,7 @@ test('a championship lobby races the calendar: race 1 is pinned, its result is s
   assert.deepEqual(stored, after);
 
   // the next race: the lobby shows its track, and the seats and the points stay
-  const reset = await post(`/lobbies/${lobby.lobbyId}/reset`, { playerToken });
+  const reset = await post(`/lobbies/${lobby.lobbyId}/reset`, {}, playerToken);
   assert.equal(reset.statusCode, 200);
   const waiting = (reset.json() as { lobby: PublicLobby }).lobby;
   assert.equal(waiting.settings.trackId, SEASON_CALENDAR[1]!.trackId);
@@ -76,7 +81,8 @@ test('a championship lobby races the calendar: race 1 is pinned, its result is s
     app.inject({
       method: 'PATCH',
       url: `/api/v1/lobbies/${lobby.lobbyId}/settings`,
-      payload: { playerToken, settings }
+      headers: bearer(playerToken),
+      payload: { settings }
     });
   assert.equal((await patch({ botLevel: 'easy' })).statusCode, 409);
   assert.equal((await patch({ botCars: 1, totalCars: 2 })).statusCode, 409);
@@ -214,8 +220,13 @@ test('a finished lobby nobody is connected to does not keep its championship (#2
   );
   t.after(() => app.close());
   await app.ready();
-  const post = (url: string, payload: object) =>
-    app.inject({ method: 'POST', url: `/api/v1${url}`, payload });
+  const post = (url: string, payload: object, token?: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/v1${url}`,
+      payload,
+      headers: token ? bearer(token) : {}
+    });
   const begin = async () => {
     const created = (await post('/lobbies', { name: 'Host', settings: SETTINGS })).json() as {
       lobby: PublicLobby;
@@ -223,7 +234,7 @@ test('a finished lobby nobody is connected to does not keep its championship (#2
     };
     const { lobbyId } = created.lobby;
     const socket = await app.injectWS(`/ws?lobbyId=${lobbyId}&playerToken=${created.playerToken}`);
-    const started = await post(`/lobbies/${lobbyId}/start`, { playerToken: created.playerToken });
+    const started = await post(`/lobbies/${lobbyId}/start`, {}, created.playerToken);
     const id = (started.json() as { lobby: PublicLobby }).lobby.season!.id;
     const resume = () => post('/lobbies', { name: 'Back', resumeSeasonId: id });
     return { lobbyId, playerToken: created.playerToken, socket, resume };

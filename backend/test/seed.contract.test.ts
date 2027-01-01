@@ -3,7 +3,7 @@ import test from 'node:test';
 import { gridSlots, turnOrderOf } from '../../src/game/systems/bot_style.js';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 async function startRace(seedEnv: string | undefined) {
   if (seedEnv === undefined) delete process.env.BOT_SEED;
@@ -18,7 +18,7 @@ async function startRace(seedEnv: string | undefined) {
   const started = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${body.lobby.lobbyId}/start`,
-    payload: { playerToken: body.playerToken }
+    headers: bearer(body.playerToken)
   });
   assert.equal(started.statusCode, 200);
   await app.close();

@@ -4,7 +4,7 @@ import { replayRace } from '../../src/game/race/race_log';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp } from '../src/server.js';
 import { getRaceContext } from '../src/tracks.js';
-import { playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 // The server keeps every accepted action of a race (#169): human turns, bot turns and the host's force-skip. Replaying
 // the log must land on the race the server ended with.
@@ -29,7 +29,7 @@ test('the server race log replays to the finished race, force-skip and bots incl
   const started = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/start`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   assert.equal(started.statusCode, 200);
 
@@ -37,7 +37,7 @@ test('the server race log replays to the finished race, force-skip and bots incl
   const skipped = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobby.lobbyId}/force-skip`,
-    payload: { playerToken }
+    headers: bearer(playerToken)
   });
   assert.equal(skipped.statusCode, 200);
 

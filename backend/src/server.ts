@@ -38,8 +38,8 @@ class RecentResults extends Map<string, TurnCommandResult> {
   }
 }
 
-// The player token travels in the URL of the WebSocket (a browser cannot set headers on one) and, for a page from before
-// #194 step 3, of the lobby read; keep it out of the request log.
+// The player token travels in the URL of the WebSocket (a browser cannot set headers on one); keep it out of the request
+// log.
 export function redactTokens(url: string): string {
   return url.replace(/([?&]playerToken=)[^&#]*/g, '$1[redacted]');
 }
@@ -89,10 +89,6 @@ function toSettingsPatch(
 const playerNameSchema = z.string().trim().min(1).max(32);
 const playerTokenSchema = z.string().min(1).max(64);
 
-// The player's token (#194 step 3) comes in `Authorization: Bearer`. The body or query field of the schemas below still
-// works for one release, for a page loaded before the deploy; then those fields and `playerTokenOf`'s second argument go.
-const optionalPlayerTokenSchema = playerTokenSchema.optional();
-
 interface BearerRequest {
   headers: { authorization?: string | undefined };
 }
@@ -102,10 +98,9 @@ function bearerOf(request: BearerRequest): string | undefined {
   return /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1];
 }
 
-// The header wins; `fromBodyOrQuery` is the one-release fallback. No token, or one that is too long, is a 401 like a token
-// the lobby does not know.
-function playerTokenOf(request: BearerRequest, fromBodyOrQuery: string | undefined): string {
-  const token = bearerOf(request) ?? fromBodyOrQuery;
+// The player's token. None, or one that is too long, is a 401 like a token the lobby does not know.
+function playerTokenOf(request: BearerRequest): string {
+  const token = bearerOf(request);
   if (!token || !playerTokenSchema.safeParse(token).success) {
     throw new LobbyError(401, 'A player token is required.');
   }
@@ -133,28 +128,19 @@ const createLobbySchema = z.object({
 const joinLobbySchema = z.object({
   name: playerNameSchema.optional(),
   rulesId: rulesIdSchema.optional(),
-  playerToken: optionalPlayerTokenSchema
+  // Refused, not stripped like other unknown fields: it would seat a second player for one who meant to reconnect.
+  playerToken: z.never().optional()
 });
 
 const renamePlayerSchema = z.object({
-  playerToken: optionalPlayerTokenSchema,
   name: playerNameSchema
 });
 
 const updateLobbySchema = z.object({
-  playerToken: optionalPlayerTokenSchema,
   settings: lobbySettingsPatchSchema
 });
 
-// No body at all is fine now: the token is in the header.
-const startRaceSchema = z.object({
-  playerToken: optionalPlayerTokenSchema
-});
-
-const resetLobbySchema = startRaceSchema;
-
 const forceSkipSchema = z.object({
-  playerToken: optionalPlayerTokenSchema,
   // The revision the host saw; refuses the skip if the stuck player moved in the meantime.
   revision: z.number().int().min(0).optional()
 });
@@ -180,7 +166,6 @@ const turnActionSchema = z.discriminatedUnion('type', [
 ]);
 
 const submitTurnSchema = z.object({
-  playerToken: optionalPlayerTokenSchema,
   clientCommandId: z.string().min(1).max(64),
   revision: z.number().int().min(0),
   action: turnActionSchema
@@ -228,7 +213,6 @@ const raceListQuerySchema = z.object({
 const racePathSchema = z.object({ raceId: z.string().min(1).max(64) });
 
 const chatSchema = z.object({
-  playerToken: optionalPlayerTokenSchema,
   // Generous: normalizeChatText applies the real limit (100 graphemes, 400 code units); this only bounds the work.
   text: z.string().max(2000)
 });
@@ -240,10 +224,6 @@ const lobbyPathSchema = z.object({
 const wsQuerySchema = z.object({
   lobbyId: z.string().min(1),
   playerToken: playerTokenSchema
-});
-
-const lobbyReadQuerySchema = z.object({
-  playerToken: optionalPlayerTokenSchema
 });
 
 export async function createApp(config: BackendConfig, options: CreateAppOptions = {}) {
@@ -499,14 +479,12 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   // The log of the finished race (#169); 409 until somebody has won. Fetched once, at the end of the race.
   app.get(`${API_V1_PREFIX}/lobbies/:lobbyId/recap`, { config: limit(60) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
-    const query = lobbyReadQuerySchema.parse(request.query);
-    return lobbyStore.getRaceRecap(params.lobbyId, playerTokenOf(request, query.playerToken));
+    return lobbyStore.getRaceRecap(params.lobbyId, playerTokenOf(request));
   });
 
   app.get(`${API_V1_PREFIX}/lobbies/:lobbyId`, { config: limit(240) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
-    const query = lobbyReadQuerySchema.parse(request.query);
-    const playerToken = playerTokenOf(request, query.playerToken);
+    const playerToken = playerTokenOf(request);
     const { lobby, player } = lobbyStore.requirePlayer(params.lobbyId, playerToken, () =>
       logMultiplayer('lobby.read.rejected', {
         lobbyId: params.lobbyId,
@@ -537,7 +515,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     const { lobby, player, isReconnect } = lobbyStore.joinLobby(
       params.lobbyId,
       body.name,
-      optionalPlayerTokenSchema.parse(bearerOf(request) ?? body.playerToken)
+      playerTokenSchema.optional().parse(bearerOf(request))
     );
     const publicLobby = toPublicLobby(lobby);
     broadcast(lobby.lobbyId, 'lobby.state', publicLobby);
@@ -647,11 +625,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
   app.patch(`${API_V1_PREFIX}/lobbies/:lobbyId/player`, { config: limit(60) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
     const body = renamePlayerSchema.parse(request.body);
-    const lobby = lobbyStore.renamePlayer(
-      params.lobbyId,
-      playerTokenOf(request, body.playerToken),
-      body.name
-    );
+    const lobby = lobbyStore.renamePlayer(params.lobbyId, playerTokenOf(request), body.name);
     const publicLobby = toPublicLobby(lobby);
     broadcast(lobby.lobbyId, 'lobby.state', publicLobby);
     return { lobby: publicLobby };
@@ -665,7 +639,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
       const body = updateLobbySchema.parse(request.body);
       const lobby = lobbyStore.updateSettings(
         params.lobbyId,
-        playerTokenOf(request, body.playerToken),
+        playerTokenOf(request),
         toSettingsPatch(body.settings) ?? {}
       );
       const publicLobby = toPublicLobby(lobby);
@@ -682,8 +656,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
 
   app.post(`${API_V1_PREFIX}/lobbies/:lobbyId/start`, { config: limit(240) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
-    const body = startRaceSchema.parse(request.body ?? {});
-    const lobby = lobbyStore.startRace(params.lobbyId, playerTokenOf(request, body.playerToken));
+    const lobby = lobbyStore.startRace(params.lobbyId, playerTokenOf(request));
     keepSeason(lobby.season);
     armTurnTimer(lobby.lobbyId);
     const publicLobby = toPublicLobby(lobby);
@@ -702,8 +675,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
 
   app.post(`${API_V1_PREFIX}/lobbies/:lobbyId/reset`, { config: limit(240) }, async (request) => {
     const params = lobbyPathSchema.parse(request.params);
-    const body = resetLobbySchema.parse(request.body ?? {});
-    const lobby = lobbyStore.resetLobby(params.lobbyId, playerTokenOf(request, body.playerToken));
+    const lobby = lobbyStore.resetLobby(params.lobbyId, playerTokenOf(request));
     clearTurnTimer(lobby.lobbyId);
     const publicLobby = toPublicLobby(lobby);
     broadcast(lobby.lobbyId, 'lobby.state', publicLobby);
@@ -721,7 +693,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     async (request) => {
       const params = lobbyPathSchema.parse(request.params);
       const body = forceSkipSchema.parse(request.body ?? {});
-      const playerToken = playerTokenOf(request, body.playerToken);
+      const playerToken = playerTokenOf(request);
       const lobby = lobbyStore.requireHost(
         params.lobbyId,
         playerToken,
@@ -748,11 +720,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     async (request, reply) => {
       const params = lobbyPathSchema.parse(request.params);
       const body = chatSchema.parse(request.body);
-      const message = lobbyStore.addChatMessage(
-        params.lobbyId,
-        playerTokenOf(request, body.playerToken),
-        body.text
-      );
+      const message = lobbyStore.addChatMessage(params.lobbyId, playerTokenOf(request), body.text);
       broadcast(params.lobbyId, 'chat.message', message);
       return reply.code(201).send({ message });
     }
@@ -764,7 +732,7 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
     async (request, reply) => {
       const params = lobbyPathSchema.parse(request.params);
       const body = submitTurnSchema.parse(request.body);
-      const playerToken = playerTokenOf(request, body.playerToken);
+      const playerToken = playerTokenOf(request);
       const { lobby, player } = lobbyStore.requirePlayer(params.lobbyId, playerToken, () =>
         logMultiplayer('turn.submit.rejected', {
           lobbyId: params.lobbyId,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import { bearer, playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
 
 async function createTestApp(t: { after: (fn: () => Promise<void>) => void }) {
   const app = await createApp(TEST_CONFIG, { logger: false });
@@ -41,7 +41,8 @@ test('botLevel defaults to normal and round-trips through create, patch, join an
   const patched = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${lobbyId}/settings`,
-    payload: { playerToken: body.playerToken, settings: { botLevel: 'easy' } }
+    headers: bearer(body.playerToken),
+    payload: { settings: { botLevel: 'easy' } }
   });
   assert.equal(patched.statusCode, 200);
   assert.equal((patched.json() as { lobby: PublicLobby }).lobby.settings.botLevel, 'easy');
@@ -50,7 +51,8 @@ test('botLevel defaults to normal and round-trips through create, patch, join an
   const other = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${lobbyId}/settings`,
-    payload: { playerToken: body.playerToken, settings: { raceLaps: 2 } }
+    headers: bearer(body.playerToken),
+    payload: { settings: { raceLaps: 2 } }
   });
   assert.equal((other.json() as { lobby: PublicLobby }).lobby.settings.botLevel, 'easy');
 
@@ -68,7 +70,8 @@ test('an unknown botLevel is rejected with 400 on create and on patch', async (t
   const patched = await app.inject({
     method: 'PATCH',
     url: `/api/v1/lobbies/${body.lobby.lobbyId}/settings`,
-    payload: { playerToken: body.playerToken, settings: { botLevel: 'godlike' } }
+    headers: bearer(body.playerToken),
+    payload: { settings: { botLevel: 'godlike' } }
   });
   assert.equal(patched.statusCode, 400);
   const read = await readLobby(app, body.lobby.lobbyId, body.playerToken);
@@ -89,7 +92,7 @@ for (const level of ['easy', 'normal', 'hard'] as const) {
     const start = await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/start`,
-      payload: { playerToken: body.playerToken }
+      headers: bearer(body.playerToken)
     });
     assert.equal(start.statusCode, 200);
 

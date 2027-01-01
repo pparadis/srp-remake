@@ -4,7 +4,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../src/server.js';
 import type { PublicLobby } from '../src/types.js';
-import { BASE_CONFIG as CONFIG } from './helpers.js';
+import { bearer, BASE_CONFIG as CONFIG } from './helpers.js';
 
 async function lobbyWithTwoSeats(t: { after: (fn: () => Promise<void>) => void }) {
   const app = await createApp(CONFIG, { logger: false, pingIntervalMs: 60 });
@@ -30,7 +30,8 @@ async function lobbyWithTwoSeats(t: { after: (fn: () => Promise<void>) => void }
   const guestConnected = async () => {
     const res = await app.inject({
       method: 'GET',
-      url: `/api/v1/lobbies/${host.lobby.lobbyId}?playerToken=${encodeURIComponent(host.playerToken)}`
+      url: `/api/v1/lobbies/${host.lobby.lobbyId}`,
+      headers: bearer(host.playerToken)
     });
     const { lobby } = res.json() as { lobby: PublicLobby };
     return lobby.players.find((p) => !p.isHost)?.connected;

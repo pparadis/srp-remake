@@ -420,18 +420,11 @@ export class BackendApiClient {
   // absent on an older server). A server out of reach is asked once more: it may only be restarting (#356).
   // Not `/health`: EasyPrivacy, a default list of uBlock Origin, blocks `||onrender.com/health`.
   async health(): Promise<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }> {
-    const get = (path: string) =>
-      this.request<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }>('GET', path);
-    const ask = async () => {
-      try {
-        return await get('/api/v1/server');
-      } catch (error) {
-        if (!(error instanceof BackendApiError && error.status === 404)) throw error;
-        // shortcut: for a server older than the page (a preview, or the page deployed first); it can go once the live
-        // server has `/api/v1/server`.
-        return get('/health');
-      }
-    };
+    const ask = () =>
+      this.request<{ ok: boolean; lobbies?: number; sha?: string; rulesId?: string }>(
+        'GET',
+        '/api/v1/server'
+      );
     try {
       return await ask();
     } catch (error) {

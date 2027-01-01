@@ -151,8 +151,7 @@ carries events to the client.
 
 The player token (#194) travels in `Authorization: Bearer <playerToken>` on every REST route below that has a seat to
 speak for, so it is never in a URL or a body (and not in a proxy's log). A missing token, or one over 64 characters, is
-`401`. For one release the old forms still work, for a page loaded before the deploy: `playerToken` in the body, or in
-the query of the two `GET`s. The header wins when both are sent. Those fields go in the release after.
+`401`. A `playerToken` in a body or a query is not read (`/join` answers `400` to one in its body).
 
 REST:
 

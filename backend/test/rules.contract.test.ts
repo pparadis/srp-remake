@@ -4,7 +4,13 @@ import test from 'node:test';
 import { LobbyStore } from '../src/lobby_store.js';
 import { createApp, MAX_DEDUPED_RESULTS } from '../src/server.js';
 import type { RaceState } from '../src/types.js';
-import { legalMove, playRaceToEnd, readLobby, BASE_CONFIG as TEST_CONFIG } from './helpers.js';
+import {
+  bearer,
+  legalMove,
+  playRaceToEnd,
+  readLobby,
+  BASE_CONFIG as TEST_CONFIG
+} from './helpers.js';
 
 async function startRace(
   settings: Record<string, number> = { totalCars: 2, humanCars: 1, botCars: 1, raceLaps: 3 }
@@ -19,7 +25,7 @@ async function startRace(
   const startRes = await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${created.lobby.lobbyId}/start`,
-    payload: { playerToken: created.playerToken }
+    headers: bearer(created.playerToken)
   });
   assert.equal(startRes.statusCode, 200);
   const raceState = (startRes.json() as { lobby: { raceState: RaceState } }).lobby.raceState;
@@ -27,7 +33,8 @@ async function startRace(
     app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${created.lobby.lobbyId}/turns`,
-      payload: { playerToken: created.playerToken, clientCommandId, revision, action }
+      headers: bearer(created.playerToken),
+      payload: { clientCommandId, revision, action }
     });
   return { app, lobbyId: created.lobby.lobbyId, token: created.playerToken, raceState, submit };
 }
@@ -145,7 +152,7 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
   await app.inject({
     method: 'POST',
     url: `/api/v1/lobbies/${lobbyId}/start`,
-    payload: { playerToken: created.playerToken }
+    headers: bearer(created.playerToken)
   });
   // Park the host's worn car in the pit lane, on the cell before its own box (still behind the start line).
   const hostCar = store.getLobby(lobbyId)!.race!.engine.cars[0]!;
@@ -159,8 +166,8 @@ test('a pit stop needs a legal setup; a valid one refills the car and costs the 
     app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/turns`,
+      headers: bearer(created.playerToken),
       payload: {
-        playerToken: created.playerToken,
         clientCommandId,
         revision,
         action: { type: 'pit', targetCellId: 'BOX_01', setup: payloadSetup }
@@ -195,7 +202,7 @@ test('reset: only the host may reset, only a naturally finished lobby, and a res
     app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/${action}`,
-      payload: { playerToken }
+      headers: bearer(playerToken)
     });
   const create = async () =>
     (
@@ -238,7 +245,8 @@ test('reset: only the host may reset, only a naturally finished lobby, and a res
     app.inject({
       method: 'PATCH',
       url: `/api/v1/lobbies/${id}/settings`,
-      payload: { playerToken, settings: { raceLaps: 2 } }
+      headers: bearer(playerToken),
+      payload: { settings: { raceLaps: 2 } }
     });
   assert.equal((await settings('bogus')).statusCode, 401);
   assert.equal((await settings(guest.playerToken)).statusCode, 403);
@@ -252,8 +260,8 @@ test('reset: only the host may reset, only a naturally finished lobby, and a res
     await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${id}/turns`,
+      headers: bearer(tokens[state.raceState.activeSeatIndex]!),
       payload: {
-        playerToken: tokens[state.raceState.activeSeatIndex],
         clientCommandId: `one-${i}`,
         revision: state.revision,
         action: legalMove(state.raceState)
@@ -399,7 +407,7 @@ test('a pit stop fits fresh tires and refuels to the load, and never takes fuel 
     await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/start`,
-      payload: { playerToken: created.playerToken }
+      headers: bearer(created.playerToken)
     });
     Object.assign(store.getLobby(lobbyId)!.race!.engine.cars[0]!, {
       cellId: 'PIT_04',
@@ -409,8 +417,8 @@ test('a pit stop fits fresh tires and refuels to the load, and never takes fuel 
     const res = await app.inject({
       method: 'POST',
       url: `/api/v1/lobbies/${lobbyId}/turns`,
+      headers: bearer(created.playerToken),
       payload: {
-        playerToken: created.playerToken,
         clientCommandId: `pit-${load}`,
         revision: 0,
         action: {

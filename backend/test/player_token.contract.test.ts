@@ -9,11 +9,9 @@ import {
   BASE_CONFIG as TEST_CONFIG
 } from './helpers.js';
 
-// The player token in a header (#194 step 3): every lobby route reads `Authorization: Bearer`. The body or query field
-// still works for one release, for a page loaded before the deploy; the WebSocket keeps its query (a browser sets no
-// header on one, see ws.sync.contract.test.ts).
+// The player token in a header (#194 step 3): every lobby route reads `Authorization: Bearer` and nothing else. The
+// WebSocket keeps its query (a browser sets no header on one, see ws.sync.contract.test.ts).
 type App = Awaited<ReturnType<typeof createApp>>;
-type How = 'header' | 'legacy';
 
 async function start(t: test.TestContext): Promise<App> {
   const app = await createApp(TEST_CONFIG, { logger: false });
@@ -37,81 +35,86 @@ async function createLobby(app: App) {
   return { lobbyId: lobby.lobbyId, token: playerToken, base: `/api/v1/lobbies/${lobby.lobbyId}` };
 }
 
-// The same call in the new form (a bearer token) or the old one (the token in the query of a GET, in the body otherwise).
 function call(
   app: App,
-  how: How,
   method: 'GET' | 'POST' | 'PATCH',
   url: string,
   token: string,
   payload?: Record<string, unknown>
 ) {
-  if (how === 'header') {
-    return app.inject({ method, url, headers: bearer(token), ...(payload ? { payload } : {}) });
-  }
-  if (method === 'GET') return app.inject({ method, url: `${url}?playerToken=${token}` });
-  return app.inject({ method, url, payload: { ...payload, playerToken: token } });
+  return app.inject({ method, url, headers: bearer(token), ...(payload ? { payload } : {}) });
 }
 
 // Every lobby route once, in the order a lobby lives: read, rename, settings, chat, reconnect, start, recap (not yet),
 // force-skip, a turn, the rest of the race, reset.
-async function walkEveryRoute(app: App, how: How) {
+async function walkEveryRoute(app: App) {
   const { lobbyId, token, base } = await createLobby(app);
   const expect = (label: string, res: { statusCode: number; body: string }, status: number) =>
-    assert.equal(res.statusCode, status, `${how}: ${label} -> ${res.statusCode} ${res.body}`);
+    assert.equal(res.statusCode, status, `${label} -> ${res.statusCode} ${res.body}`);
 
-  expect('read the lobby', await call(app, how, 'GET', base, token), 200);
-  expect('rename', await call(app, how, 'PATCH', `${base}/player`, token, { name: 'Ann' }), 200);
+  expect('read the lobby', await call(app, 'GET', base, token), 200);
+  expect('rename', await call(app, 'PATCH', `${base}/player`, token, { name: 'Ann' }), 200);
   expect(
     'settings',
-    await call(app, how, 'PATCH', `${base}/settings`, token, { settings: { raceLaps: 1 } }),
+    await call(app, 'PATCH', `${base}/settings`, token, { settings: { raceLaps: 1 } }),
     200
   );
-  expect('chat', await call(app, how, 'POST', `${base}/chat`, token, { text: 'hi' }), 201);
-  const rejoined = await call(app, how, 'POST', `${base}/join`, token, { name: 'Ann' });
+  expect('chat', await call(app, 'POST', `${base}/chat`, token, { text: 'hi' }), 201);
+  const rejoined = await call(app, 'POST', `${base}/join`, token, { name: 'Ann' });
   expect('reconnect', rejoined, 200);
   assert.equal((rejoined.json() as { isReconnect: boolean }).isReconnect, true);
 
-  expect('start', await call(app, how, 'POST', `${base}/start`, token), 200);
-  expect('recap before a winner', await call(app, how, 'GET', `${base}/recap`, token), 409);
-  expect('force-skip', await call(app, how, 'POST', `${base}/force-skip`, token), 200);
+  expect('start', await call(app, 'POST', `${base}/start`, token), 200);
+  expect('recap before a winner', await call(app, 'GET', `${base}/recap`, token), 409);
+  expect('force-skip', await call(app, 'POST', `${base}/force-skip`, token), 200);
 
   const lobby = await readLobby(app, lobbyId, token);
-  const turn = await call(app, how, 'POST', `${base}/turns`, token, {
-    clientCommandId: `${how}-turn`,
+  const turn = await call(app, 'POST', `${base}/turns`, token, {
+    clientCommandId: 'turn',
     revision: lobby.revision,
     action: legalMove(lobby.raceState)
   });
   expect('a turn', turn, 200);
 
-  await playRaceToEnd(app, lobbyId, token, `${how}-rest`);
-  expect('recap after the finish', await call(app, how, 'GET', `${base}/recap`, token), 200);
-  const reset = await call(app, how, 'POST', `${base}/reset`, token);
+  await playRaceToEnd(app, lobbyId, token, 'rest');
+  expect('recap after the finish', await call(app, 'GET', `${base}/recap`, token), 200);
+  const reset = await call(app, 'POST', `${base}/reset`, token);
   expect('reset', reset, 200);
   assert.equal((reset.json() as { lobby: { status: string } }).lobby.status, 'WAITING');
 }
 
 test('every lobby route reads the player token from Authorization: Bearer, with no body where it needs none', async (t) => {
-  await walkEveryRoute(await start(t), 'header');
+  await walkEveryRoute(await start(t));
 });
 
-test('the old body and query forms still work for one release, on every route', async (t) => {
-  await walkEveryRoute(await start(t), 'legacy');
-});
-
-test('the header wins over the body, and a wrong header is not rescued by a right body', async (t) => {
+test('a token in the body or the query is refused, and /join seats nobody for it', async (t) => {
   const app = await start(t);
   const { token, base } = await createLobby(app);
-  const wrong = 'not-a-real-token';
-  const rename = (headers: Record<string, string>, bodyToken: string) =>
-    app.inject({
-      method: 'PATCH',
-      url: `${base}/player`,
-      headers,
-      payload: { playerToken: bodyToken, name: 'Ann' }
-    });
-  assert.equal((await rename(bearer(token), wrong)).statusCode, 200);
-  assert.equal((await rename(bearer(wrong), token)).statusCode, 401);
+  const inBody = (method: 'POST' | 'PATCH', url: string, payload?: object) =>
+    app.inject({ method, url, payload: { ...payload, playerToken: token } });
+  const refused = [
+    await app.inject({ method: 'GET', url: `${base}?playerToken=${token}` }),
+    await app.inject({ method: 'GET', url: `${base}/recap?playerToken=${token}` }),
+    await inBody('PATCH', `${base}/player`, { name: 'Ann' }),
+    await inBody('PATCH', `${base}/settings`, { settings: { raceLaps: 2 } }),
+    await inBody('POST', `${base}/chat`, { text: 'hi' }),
+    await inBody('POST', `${base}/start`),
+    await inBody('POST', `${base}/reset`),
+    await inBody('POST', `${base}/force-skip`),
+    await inBody('POST', `${base}/turns`, {
+      clientCommandId: 'c',
+      revision: 0,
+      action: { type: 'skip' }
+    })
+  ];
+  assert.deepEqual(
+    refused.map((res) => res.statusCode),
+    refused.map(() => 401)
+  );
+
+  assert.equal((await inBody('POST', `${base}/join`, { name: 'Host' })).statusCode, 400);
+  const read = await app.inject({ method: 'GET', url: base, headers: bearer(token) });
+  assert.equal((read.json() as { lobby: { players: unknown[] } }).lobby.players.length, 1);
 });
 
 test('no token, a token that is too long or another scheme is a 401, not a 400', async (t) => {
@@ -150,7 +153,7 @@ test("a token that is not this lobby's is a 401 on every route (the header gives
     ['POST', `${base}/turns`, { clientCommandId: 'c', revision: 0, action: { type: 'skip' } }]
   ];
   for (const [method, url, payload] of routes) {
-    const res = await call(app, 'header', method, url, other.token, payload);
+    const res = await call(app, method, url, other.token, payload);
     assert.equal(res.statusCode, 401, `${method} ${url} -> ${res.statusCode} ${res.body}`);
   }
 });

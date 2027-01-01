@@ -149,8 +149,8 @@ races group by 1 order by 2 desc limit 10` (50 is the per-device cap; many owner
 
 - A player token is a bearer secret: whoever has it plays that seat until it expires (`PLAYER_TOKEN_TTL_SECONDS`,
   24 h) or the lobby ends. It travels in `Authorization: Bearer` (#194), which the request log never records; only the
-  WebSocket URL still carries it (a browser cannot set a header there), and a page from before that change put it in the
-  URL of the lobby read too, so the request log replaces `playerToken=` values with `[redacted]`. App log lines carry a
+  WebSocket URL still carries it (a browser cannot set a header there), so the request log replaces `playerToken=`
+  values with `[redacted]`. App log lines carry a
   short fingerprint instead.
 - Set `CORS_ALLOWED_ORIGINS` to the frontend origin in production. The default `*` is for local development
   (CORS is not an auth boundary here, but there is no reason to leave it open).

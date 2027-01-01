@@ -47,7 +47,7 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   twice, 2.5 s apart, which covers page open, create, join and resume.
 - `GET /health` and `GET /api/v1/server` are one handler on two paths, not to be merged (#356): Render's health check and
   our scripts use `/health`, which EasyPrivacy blocks in browsers (`||onrender.com/health`), so the page asks
-  `/api/v1/server` and falls back to `/health` on a 404. Check a new path the page calls against EasyList, EasyPrivacy
+  `/api/v1/server`. Check a new path the page calls against EasyList, EasyPrivacy
   and uBlock Origin's lists.
 - Rename (#78): every player has a "Racing as" field in the lobby card (`lobby-name`); `PATCH /lobbies/:id/player`
   `{ name }` (same 1-32 name rule, 60 a minute, 401 bad token, 409 once the race has started: names are
@@ -98,12 +98,10 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   moves between the lobby card and the race HUD; messages go in with `textContent` only. Keys typed in any form field
   are skipped by `onKeyDown` and the C/M handler (`isTypingTarget`). Solo has no chat.
 - Player token in a header (#194 step 3): every lobby route reads it from `Authorization: Bearer` through
-  `playerTokenOf` in `server.ts` (the header wins; none, or over 64 characters, is a 401), so a new lobby route calls
-  that and never reads `playerToken` from its body or query. `BackendApiClient` sends it that way (`bearer()`), `start`,
-  `reset` and `force-skip` take no body, and the WebSocket keeps `?playerToken=` (a browser sets no header on one). For
-  one release the body and query fields still work, for a page loaded before the deploy: then delete the
-  `optionalPlayerTokenSchema` fields, `playerTokenOf`'s second argument, the `legacy` half of
-  `backend/test/player_token.contract.test.ts` and the old-form usages in the other contract tests. Who is asking is
+  `playerTokenOf` in `server.ts` (none, or over 64 characters, is a 401), so a new lobby route calls
+  that and never reads `playerToken` from its body or query (`/join` refuses one in its body, so it seats no second
+  player). `BackendApiClient` sends it that way (`bearer()`), `start`, `reset` and `force-skip` take no body, and the
+  WebSocket keeps `?playerToken=` (a browser sets no header on one). Who is asking is
   answered in one place (#213): `LobbyStore.requirePlayer(lobbyId, token, onInvalidToken?)` (lobby 404, token 401) and
   `requireHost(lobbyId, token, notHostMessage)` (then host 403). A new route or store method calls one of them and
   checks the lobby's state (409, #208) after, so a stranger learns nothing about the race; a route that logs a rejected
