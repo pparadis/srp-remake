@@ -120,7 +120,7 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   5. Compare with `main`: push, run `gh workflow run measure.yml -f after=<branch> -f full=true` (the full `npm run measure`,
      `tools/measure.ts`, #371, on GitHub) and paste the table of its summary in the PR or
      the proposal (a change to the bots only needs it too). What it does not count is in the numbers
-     `feature_reach.test.ts` prints.
+     `feature_reach*.test.ts` print.
 - What a new rules id does (`rules_id.ts`): races stored under any other id (in the history or a browser) keep their result, but
   have no recap or replay (`replayBlock`), and nothing stored is rewritten. A running championship carries on under the
   new rules with its points. A page and a server with different ids do not play together: the server answers 426 to create,
@@ -199,8 +199,8 @@ and home bar). Other phones and tablets keep working as they do, but nobody chec
      CI has a Postgres service), next to the pg-mem run; SQL changes get checked there, pg-mem is only the fast default;
   5. e2e (Playwright): whole journeys across pages or sockets, real pointer input, pixels and layout.
 - A rule with an effect the player can see needs a reachability check, not only a test on a position you build:
-  `src/game/race/feature_reach.test.ts` plays seeded bot-only races (nobody placing cars) and asserts how often each
-  rule comes up, in wide bands, and prints the numbers. A new such rule gets a line there. Drafting passed every
+  `src/game/race/feature_reach*.test.ts` play seeded bot-only races (nobody placing cars), assert how often each
+  rule comes up, in wide bands, and print the numbers. A new such rule gets a line there. Drafting passed every
   constructed-position test while it fired on 0 of 498 real turns (#98).
 - A new e2e test must justify that it needs a real browser (a journey across pages or sockets, real pointer input, or
   pixels); everything else goes in a unit, session, page-controller or contract test.
