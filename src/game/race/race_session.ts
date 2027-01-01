@@ -87,7 +87,7 @@ export interface RaceSessionSetup extends SeasonCars {
   /** `?sandbox`: starts in edit mode. */
   sandbox?: boolean;
   /** The page is here for the race's start, not a reload, a rejoin or a replay: it gets the start lights (#388). */
-  raceBegins?: boolean;
+  raceBegins?: 'solo' | 'online' | undefined;
 }
 
 export type CarFrame = 'turn' | 'mine' | 'other';
@@ -185,6 +185,7 @@ export class RaceSession {
   private feel = createFeelMemory();
   private feelSeededOnline = false;
   private startPending: boolean;
+  private botsHeld = false;
   // The race as data (#169): null online (the server keeps it) and once the sandbox has changed the race by hand.
   private log: RaceLog | null = null;
 
@@ -201,7 +202,7 @@ export class RaceSession {
     setup.names?.forEach((name, i) => name && this.carNames.set(i + 1, name));
     this.sandbox = setup.sandbox === true;
     this.editing = this.sandbox;
-    this.startPending = setup.raceBegins === true && !this.sandbox;
+    this.startPending = setup.raceBegins !== undefined && !this.sandbox;
     this.startRace(setup.raceLaps);
   }
 
@@ -332,7 +333,7 @@ export class RaceSession {
   }
 
   canControlActiveCar(): boolean {
-    if (this.moving) return false;
+    if (this.moving || this.botsHeld) return false;
     if (!this.online) return true;
     if (!this.localPlayerId) return false;
     if (this.isAwaitingServer()) return false;
@@ -442,7 +443,7 @@ export class RaceSession {
 
   /** Solo: plays the bots until a human (or nobody: race over, edit mode) is on turn. Returns the bot turns played. */
   runBots(): number {
-    if (this.finished || this.editing) return 0;
+    if (this.finished || this.editing || this.botsHeld) return 0;
     if (this.online) return 0;
     const maxBots = Math.max(1, this.cars.length);
     let steps = 0;
@@ -792,6 +793,18 @@ export class RaceSession {
     if (!mine || (mine.carId === this.activeCar.carId && !panel.offered)) return false;
     this.startPending = false;
     return true;
+  }
+
+  /** Solo, bots ahead of the player at the start: they wait for the green light. Online nothing ever waits. */
+  holdBots() {
+    this.botsHeld = !this.online && this.activeCar.isBot;
+  }
+
+  /** True when bots were waiting: the board has to let them play now. */
+  releaseBots(): boolean {
+    const held = this.botsHeld;
+    this.botsHeld = false;
+    return held;
   }
 
   /** True once, the first time this is asked after the race finished. */

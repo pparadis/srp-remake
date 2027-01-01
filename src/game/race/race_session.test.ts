@@ -1503,7 +1503,7 @@ describe('RaceSession: start lights (#388)', () => {
   const none = { offered: false, open: false };
 
   it('wait for the grid setup panel of a player on pole, then play once', () => {
-    const session = solo({ raceBegins: true });
+    const session = solo({ raceBegins: 'solo' });
     expect(session.takeStart(none)).toBe(false); // the panel is about to open
     expect(session.takeStart({ offered: true, open: true })).toBe(false);
     expect(session.takeStart({ offered: true, open: false })).toBe(true);
@@ -1516,7 +1516,7 @@ describe('RaceSession: start lights (#388)', () => {
       humanCars: 2,
       botCars: 0,
       raceLaps: 2,
-      raceBegins: true
+      raceBegins: 'online'
     });
     const cars = session.race.cars;
     session.applyServerState(
@@ -1528,12 +1528,39 @@ describe('RaceSession: start lights (#388)', () => {
       cars[1]!.ownerId
     );
     expect(session.takeStart(none)).toBe(true);
+    session.holdBots(); // online nothing waits
+    expect(session.releaseBots()).toBe(false);
   });
 
   it.each([
     ['a page that did not see the race begin', {}],
-    ['the sandbox', { raceBegins: true, sandbox: true }]
+    ['the sandbox', { raceBegins: 'solo' as const, sandbox: true }]
   ])('never play for %s', (_name, over) => {
     expect(solo(over).takeStart({ offered: true, open: false })).toBe(false);
+  });
+
+  it('off pole, the bots wait for the green light, then play up to the player', () => {
+    const session = solo({ raceBegins: 'solo', grid: [2, 0, 1] });
+    expect(session.takeStart(none)).toBe(true);
+    session.holdBots();
+    expect(session.runBots()).toBe(0);
+    session.recomputeTargets();
+    expect(session.activeCar.carId).toBe(2);
+    expect(session.canControlActiveCar()).toBe(false);
+
+    expect(session.releaseBots()).toBe(true);
+    expect(session.runBots()).toBe(2);
+    expect(session.activeCar.carId).toBe(1);
+    expect(session.canSetup()).toBe(true);
+    // no second set of lights on the player's first turn, and nothing left to release
+    expect(session.takeStart({ offered: true, open: false })).toBe(false);
+    expect(session.releaseBots()).toBe(false);
+  });
+
+  it('on pole nothing is held', () => {
+    const session = solo({ raceBegins: 'solo' });
+    session.holdBots();
+    expect(session.canControlActiveCar()).toBe(true);
+    expect(session.releaseBots()).toBe(false);
   });
 });

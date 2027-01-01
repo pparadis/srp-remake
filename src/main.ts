@@ -1065,7 +1065,13 @@ async function ensureGameStarted() {
     // The player may have left while the chunk loaded.
     if (document.body.dataset.screen !== 'race' || game) return;
     // a solo game is always a new race (none is resumed), a replay never one
-    const raceBegins = !replayBar.current() && (mode === 'solo' || onlineRaceBegins);
+    const raceBegins = replayBar.current()
+      ? undefined
+      : mode === 'solo'
+        ? 'solo'
+        : onlineRaceBegins
+          ? 'online'
+          : undefined;
     onlineRaceBegins = false;
     game = startGame(app, { ...getComposition(), hidpi, animate, raceBegins });
     // `?hidpi` (src/game/hidpi.ts): a line with what the browser really draws, to compare on a phone

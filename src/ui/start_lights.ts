@@ -11,9 +11,10 @@ const END_MS = 2400;
 
 /**
  * Plays the start in `root` and returns what takes it down. A tap or a key ends it too. `still` (the device asks for
- * less motion) shows only the green flag, for as long as it would have flown.
+ * less motion) shows only the green flag, for as long as it would have flown. `go` is called once, at the green flag
+ * or at the tap or key that ends the lights before it; taking them down with the returned function does not call it.
  */
-export function showStartLights(root: Element, still: boolean): () => void {
+export function showStartLights(root: Element, still: boolean, go: () => void): () => void {
   const box = document.createElement('div');
   box.className = 'start-lights';
   box.dataset.testid = 'start-lights';
@@ -25,26 +26,37 @@ export function showStartLights(root: Element, still: boolean): () => void {
   row.append(...lamps);
   root.append(box);
 
+  let gone = false;
+  const signal = () => {
+    if (gone) return;
+    gone = true;
+    go();
+  };
   const timers: Array<ReturnType<typeof setTimeout>> = [];
   const after = (ms: number, what: () => void) => timers.push(setTimeout(what, ms));
   const stop = () => {
     for (const timer of timers) clearTimeout(timer);
-    window.removeEventListener('pointerdown', stop, true);
+    window.removeEventListener('pointerdown', end, true);
     window.removeEventListener('keydown', onKey, true);
     box.remove();
   };
+  const end = () => {
+    stop();
+    signal();
+  };
   // a held key (Enter on the setup's Confirm) is not a new press
   const onKey = (event: KeyboardEvent) => {
-    if (!event.repeat) stop();
+    if (!event.repeat) end();
   };
   const green = () => {
     const flag = document.createElement('b');
     flag.textContent = 'GO!';
     box.replaceChildren(flag);
     play('green');
+    signal();
   };
 
-  window.addEventListener('pointerdown', stop, true);
+  window.addEventListener('pointerdown', end, true);
   window.addEventListener('keydown', onKey, true);
   if (still) {
     green();

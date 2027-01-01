@@ -30,7 +30,8 @@ import {
   RaceSession,
   SERVER_WAIT_MS,
   type MovePreview,
-  type SeasonCars
+  type SeasonCars,
+  type RaceSessionSetup
 } from '../race/race_session';
 import { positionAsTest, type CarEdit } from '../race/sandbox';
 import type { SandboxCommand } from '../../ui/sandbox_panel';
@@ -311,7 +312,7 @@ export class RaceScene extends Phaser.Scene {
       seed: (this.registry.get(REG_SEED) as number | undefined) ?? 0,
       ...((this.registry.get(REG_SEASON_CARS) as SeasonCars | null | undefined) ?? {}),
       sandbox: this.registry.get(REG_SANDBOX) === true,
-      raceBegins: this.registry.get(REG_RACE_BEGINS) === true
+      raceBegins: this.registry.get(REG_RACE_BEGINS) as RaceSessionSetup['raceBegins']
     });
     this.cellMap = this.session.cellMap;
 
@@ -329,6 +330,8 @@ export class RaceScene extends Phaser.Scene {
     // the position first: the tokens are made where the cars are (nothing moves them before the first turn)
     this.loadStartPosition();
     this.spawnCarTokens();
+    // before the bots' first turns, which wait for the green. Online the server's race is not here yet.
+    if (this.registry.get(REG_RACE_BEGINS) === 'solo') this.maybeShowStartLights();
     this.initTurn();
     this.recomputeTargets();
     this.drawTargets();
@@ -492,6 +495,7 @@ export class RaceScene extends Phaser.Scene {
           this.confetti = null;
           this.animationsFrozen = true;
           this.stopStartLights?.();
+          this.releaseBots();
           for (const carId of [...this.glides.keys()]) this.finishGlide(carId);
         },
         cellScreenPos: (cellId) => this.cellScreenPos(cellId),
@@ -729,7 +733,11 @@ export class RaceScene extends Phaser.Scene {
     this.glideTo(this.activeCar.carId, action.targetCellId);
   }
 
-  // Nothing waits for it: the race goes on under the lights. None in the e2e build (without `?anim`), as for glides.
+  private releaseBots() {
+    if (this.session.releaseBots()) this.refreshAfterTurn();
+  }
+
+  // The race does not wait for it, only solo bots ahead of the player, until the green. None in the e2e build (without `?anim`), as for glides.
   private maybeShowStartLights() {
     const panel = {
       offered: this.offeredSetup.has(this.session.localCar()?.carId ?? -1),
@@ -739,7 +747,9 @@ export class RaceScene extends Phaser.Scene {
     if (this.animationsFrozen) return;
     if (import.meta.env.MODE === 'test' && this.registry.get(REG_ANIMATE) !== true) return;
     const hud = must(document.getElementById('hud'), 'race HUD');
-    this.stopStartLights = showStartLights(hud, this.stillMotion());
+    const still = this.stillMotion();
+    if (!still) this.session.holdBots();
+    this.stopStartLights = showStartLights(hud, still, () => this.releaseBots());
   }
 
   // Cars move at once in the e2e build (specs read where they are), under reduced motion, and in a frozen screenshot.
@@ -1470,6 +1480,11 @@ export class RaceScene extends Phaser.Scene {
   // once per car, prefilled; Cancel keeps the dealt setup and the Setup button stays.
   private offerGridSetup() {
     if (!this.setupPanel || !this.gridSetupPending() || this.modalActive()) return;
+    // the panel would cover the green flag: it opens when the lights are gone, however they ended
+    if (document.querySelector('.start-lights')) {
+      this.time.delayedCall(100, () => this.offerGridSetup());
+      return;
+    }
     this.offeredSetup.add(this.activeCar.carId);
     this.openGridSetup();
   }
