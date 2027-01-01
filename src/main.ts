@@ -1238,6 +1238,8 @@ function syncOnlineScreen() {
 function applyLobbyState(lobby: PublicLobby, source: string) {
   if (!backendSession) return;
   if (lobby.lobbyId !== backendSession.lobbyId) return;
+  // An HTTP answer can arrive after a newer `race.state`. Not backendSession.revision: turns raise it first.
+  if (lastLobby?.lobbyId === lobby.lobbyId && lobby.revision < lastLobby.revision) return;
   backendSession.revision = Math.max(backendSession.revision, lobby.revision);
   backendSession.isHost = lobby.hostPlayerId === backendSession.playerId;
   // The server leaves the championship out of the `race.state` of each turn: the table is the one we have
