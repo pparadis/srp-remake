@@ -24,7 +24,13 @@ import { carColor } from '../systems/spawn_system';
 import { movePath } from '../systems/move_path';
 import { hasFinishedRace, lapInProgress } from '../systems/lap_progress';
 import { sortCarsByProgress } from '../systems/ordering_system';
-import { carsMovedInOrder, feedLines, type FeedKind, type FeedLine } from '../systems/race_feed';
+import {
+  carsMovedInOrder,
+  feedLines,
+  passedBy,
+  type FeedKind,
+  type FeedLine
+} from '../systems/race_feed';
 import {
   PERSONALITIES,
   personalityFor,
@@ -94,8 +100,13 @@ export interface RaceSessionSetup extends SeasonCars {
 
 export type CarFrame = 'turn' | 'mine' | 'other';
 
+/** The local car gained a place with its own move, or another car's move took one. */
+export type Pass = 'overtake' | 'overtaken';
+
 /** What only the scene knows, for the HUD snapshot. */
 export interface HudView {
+  /** The board moves nothing by itself here (less motion, replay, sandbox, e2e build): the tower does not slide. */
+  still?: boolean;
   hoverCell: TrackCell | null;
   showCarsAndMoves: boolean;
   showForwardIndex: boolean;
@@ -323,6 +334,7 @@ export class RaceSession {
     this.validTargets = new Map();
     this.carMoves.clear();
     this.followedCarId = null;
+    this.unseen.clear();
   }
 
   // ---- control ---------------------------------------------------------------------------------------------------
@@ -341,6 +353,7 @@ export class RaceSession {
 
   setCarsMoving(moving: boolean) {
     this.moving = moving;
+    if (!moving) this.unseen.clear();
   }
 
   canControlActiveCar(): boolean {
@@ -612,6 +625,7 @@ export class RaceSession {
         const path = this.drivenPath({ ...before, cars: stood }, prev, car.cellId);
         this.lastPaths.set(car.carId, path);
         this.recordMove(prev, car, path, spentOn(prev, car));
+        this.holdMove(before, prev, car);
       }
     }
   }
@@ -673,6 +687,36 @@ export class RaceSession {
     const path = this.drivenPath(before, prev, car.cellId);
     this.lastPaths.set(carId, path);
     this.recordMove(prev, car, path, moveSpend);
+    this.holdMove(before, prev, car);
+  }
+
+  // ---- overtakes (#388) ------------------------------------------------------------------------------------------
+
+  // Moves the board has not shown yet: the car as it stood before, and what its move did to the local car's place.
+  // The tower keeps the order of the cars as shown until each one arrives.
+  private readonly unseen = new Map<number, { before: Car; pass?: Pass | undefined }>();
+
+  private holdMove(before: RaceState, prev: Car, car: Car) {
+    if (this.sandbox) return;
+    const mine = this.localCar();
+    const passed = passedBy(this.ctx, before, this.race, car);
+    let pass: Pass | undefined;
+    if (car.carId === mine?.carId) {
+      if (passed.length > 0) pass = 'overtake';
+    } else if (passed.some((c) => c.carId === mine?.carId)) {
+      // several cars going by in one go are heard once
+      if (![...this.unseen.values()].some((u) => u.pass === 'overtaken')) pass = 'overtaken';
+    }
+    const held = this.unseen.get(car.carId);
+    this.unseen.set(car.carId, { before: held?.before ?? prev, pass: held?.pass ?? pass });
+  }
+
+  /** The board shows `carId` where it is now. Null when it had no move to show; else the overtake to play, if any. */
+  carArrived(carId: number): { pass?: Pass | undefined } | null {
+    const held = this.unseen.get(carId);
+    if (!held) return null;
+    this.unseen.delete(carId);
+    return { pass: held.pass };
   }
 
   // ---- following one car (#135) ----------------------------------------------------------------------------------
@@ -1096,10 +1140,19 @@ export class RaceSession {
   hudSnapshot(view: HudView): HudSnapshot | null {
     if (this.cars.length === 0) return null;
     const mine = this.localCar();
-    const ordered = sortCarsByProgress(this.cars, this.cellMap, {
-      turnOrder: this.race.turn.order,
-      trackIndex: this.ctx.trackIndex
-    });
+    const standingsOf = (cars: Car[]) =>
+      sortCarsByProgress(cars, this.cellMap, {
+        turnOrder: this.race.turn.order,
+        trackIndex: this.ctx.trackIndex
+      });
+    const ordered = standingsOf(this.cars);
+    // while cars glide, the tower still shows those that have not arrived where they were
+    const tower =
+      !view.still && this.moving && this.unseen.size > 0
+        ? standingsOf(this.cars.map((c) => this.unseen.get(c.carId)?.before ?? c)).map(
+            (c) => c.carId
+          )
+        : undefined;
     const { hoverCell } = view;
     const selected = this.selectedTarget();
     const selectedCell = selected ? this.cellMap.get(selected.cellId) : undefined;
@@ -1129,6 +1182,8 @@ export class RaceSession {
       zoomedIn: view.zoomedIn ?? false,
       carsMoving: this.moving,
       ...(this.botsHeld ? { getReady: true } : {}),
+      ...(tower ? { tower } : {}),
+      ...(view.still ? { still: true } : {}),
       cars: ordered.map((car) =>
         this.hudCar(this.plannedSetup && car.carId === mine?.carId ? this.setupCar() : car)
       ),

@@ -172,6 +172,8 @@ export class RaceScene extends Phaser.Scene {
   private confetti: Confetti | null = null;
   // Set by the e2e hook: no celebration may run over a screenshot.
   private animationsFrozen = false;
+  /** The board shows a saved race's states (the board replay). */
+  private replaying = false;
   private stopStartLights: (() => void) | null = null;
   /** Cars whose grid setup panel has opened by itself, so Cancel does not bring it back. */
   private readonly offeredSetup = new Set<number>();
@@ -262,9 +264,14 @@ export class RaceScene extends Phaser.Scene {
   private readonly onSandboxCommand = (event: Event) =>
     this.runSandboxCommand((event as CustomEvent<SandboxCommand>).detail);
   private readonly onBackendLobbyState = (event: Event) => {
-    const custom = event as CustomEvent<{ lobby?: PublicLobby; localPlayerId?: string }>;
+    const custom = event as CustomEvent<{
+      lobby?: PublicLobby;
+      localPlayerId?: string;
+      source?: string;
+    }>;
     const lobby = custom.detail?.lobby;
     if (!lobby) return;
+    this.replaying = custom.detail.source === 'replay';
     const localPlayerId =
       typeof custom.detail?.localPlayerId === 'string' ? custom.detail.localPlayerId : null;
     this.applyBackendLobbyState(lobby, localPlayerId);
@@ -294,6 +301,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   create() {
+    this.replaying = false;
     const raw = this.cache.json.get('track');
     const parsed = trackSchema.safeParse(raw);
 
@@ -816,6 +824,7 @@ export class RaceScene extends Phaser.Scene {
     const arrive = () => {
       token.setPosition(cell.pos.x, cell.pos.y);
       body.setRotation(spriteRotation(cell, this.cellMap));
+      this.carArrived(carId);
     };
     const fromId = this.tokenCell.get(carId);
     this.tokenCell.set(carId, toCellId);
@@ -899,6 +908,20 @@ export class RaceScene extends Phaser.Scene {
     before?.then.push(() => this.glides.get(carId) === entry && tween.resume());
   }
 
+  // The board now shows this car's move: the tower's plates trade places, with my overtake's sound and flash (#388).
+  private carArrived(carId: number) {
+    const arrived = this.session.carArrived(carId);
+    if (!arrived) return;
+    // not while a sync is still placing cars: its own emitHud follows
+    if (this.session.carsMoving()) this.emitHud();
+    const mine = this.session.localCar();
+    if (!arrived.pass || !mine) return;
+    play(arrived.pass);
+    if (this.instantMoves()) return;
+    const detail = { carId: mine.carId, gained: arrived.pass === 'overtake' };
+    window.dispatchEvent(new CustomEvent('srp:pass', { detail }));
+  }
+
   private playMoveOf(carId: number) {
     const move = this.session.moveSoundOf(carId);
     if (move) playMove(move.points, move.tire, move.mine, move.lockup);
@@ -917,6 +940,7 @@ export class RaceScene extends Phaser.Scene {
         // already there (a drag-drop, a sandbox edit): nothing to animate
         this.tokenCell.set(car.carId, car.cellId);
         if (!this.glides.has(car.carId)) {
+          this.carArrived(car.carId);
           (token.first as Phaser.GameObjects.Container).setRotation(
             spriteRotation(cell, this.cellMap)
           );
@@ -1734,6 +1758,7 @@ export class RaceScene extends Phaser.Scene {
     const snapshot = this.session.hudSnapshot({
       hoverCell: this.hoverCell,
       zoomedIn: this.fitShown,
+      still: this.replaying || this.sandbox || this.instantMoves(),
       showCarsAndMoves: this.showCarsAndMoves,
       showForwardIndex: this.showForwardIndex,
       cellScreenPos: (cellId) => this.cellScreenPos(cellId)

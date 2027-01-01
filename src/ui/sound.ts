@@ -10,6 +10,9 @@ type SoundEvent =
   | 'slingshot'
   | 'draft'
   | 'ready'
+  // a place gained (a short rise) or lost (shorter, lower and quieter)
+  | 'overtake'
+  | 'overtaken'
   // the race start: one 'light' for each lamp, then 'green'
   | 'light'
   | 'green';
@@ -27,6 +30,22 @@ const TONES: Record<
     notes: [
       [660, 0, 0.45],
       [880, 0, 0.45]
+    ]
+  },
+  overtake: {
+    wave: 'triangle',
+    gain: 0.09,
+    notes: [
+      [784, 0, 0.07],
+      [1175, 0.07, 0.14]
+    ]
+  },
+  overtaken: {
+    wave: 'triangle',
+    gain: 0.055,
+    notes: [
+      [440, 0, 0.07],
+      [330, 0.07, 0.1]
     ]
   },
   lap: {

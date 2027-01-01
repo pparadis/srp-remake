@@ -16,6 +16,7 @@ import {
   type HudSnapshot,
   type ToastKind
 } from './ui/hud';
+import { flashPlate } from './ui/tower';
 import { must } from './game/must';
 import { fpsText, startFpsMeter } from './ui/fps_meter';
 import { currentlyMuted, initSound, setMuted } from './ui/sound';
@@ -1969,6 +1970,11 @@ window.addEventListener('srp:hud', (event) => {
   const snapshot = (event as CustomEvent<HudSnapshot>).detail;
   renderHud(hud, snapshot);
   renderResults(document.body, snapshot);
+});
+
+window.addEventListener('srp:pass', (event) => {
+  const { carId, gained } = (event as CustomEvent<{ carId: number; gained: boolean }>).detail;
+  flashPlate(hud, carId, gained);
 });
 
 window.addEventListener('srp:toast', (event) => {

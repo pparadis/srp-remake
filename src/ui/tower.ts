@@ -43,7 +43,7 @@ export function bulbs(text: string, columns = text.length): SVGSVGElement {
   return svg;
 }
 
-const SWAP = { duration: 450, easing: 'ease-in-out', composite: 'add' } as const;
+const SWAP = { duration: 300, easing: 'ease-in-out', composite: 'add' } as const;
 
 /** What a plate carries on its end, with the class of its color: in the pits, out of the race, at the flag. */
 function markOf(car: HudCar): [string, string] | null {
@@ -95,6 +95,17 @@ export function onPlatePress(list: HTMLElement, follow: (carId: number) => void)
   });
 }
 
+/** One short flash on my plate: a place gained (amber) or lost (coral). It is gone when it ends. */
+export function flashPlate(root: ParentNode, carId: number, gained: boolean) {
+  const plate = root.querySelector(`.tower-car[data-car-id="${carId}"]`);
+  if (!plate) return;
+  plate.querySelector('.tower-flash')?.remove();
+  const flash = document.createElement('span');
+  flash.className = `tower-flash ${gained ? 'is-gain' : 'is-loss'}`;
+  flash.addEventListener('animationend', () => flash.remove());
+  plate.append(flash);
+}
+
 /**
  * Puts the plates of `list` (an `ol`) in the order of `s.cars`. The rows and their numbers stand still and the plates move
  * between them, each from the row it had, however many change at once or however many turns a server state skipped.
@@ -105,6 +116,11 @@ export function renderTower(
   s: HudSnapshot,
   label: (car: HudCar, place: number) => string
 ) {
+  // before the rows are rebuilt for a car that joins or leaves: the others keep their plates
+  const plates = new Map(
+    [...list.querySelectorAll<HTMLButtonElement>('.tower-car')].map((el) => [el.dataset.carId, el])
+  );
+  const focused = document.activeElement;
   if (list.children.length !== s.cars.length) {
     const columns = String(s.cars.length).length;
     list.replaceChildren(
@@ -115,12 +131,16 @@ export function renderTower(
       })
     );
   }
-  const plates = new Map(
-    [...list.querySelectorAll<HTMLButtonElement>('.tower-car')].map((el) => [el.dataset.carId, el])
-  );
-  const focused = document.activeElement;
-  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  s.cars.forEach((car, i) => {
+  const still = s.still || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cars = s.tower
+    ? s.tower.map((carId) =>
+        must(
+          s.cars.find((c) => c.carId === carId),
+          'car of the tower'
+        )
+      )
+    : s.cars;
+  cars.forEach((car, i) => {
     const row = must(list.children[i], 'tower row');
     const id = String(car.carId);
     const before = plates.get(id);

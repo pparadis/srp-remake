@@ -69,7 +69,9 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
   animates each from the row it had (`translateY` in whole rows, so all rows must keep the same height and no gap;
   `composite: 'add'`, so a swap during a swap does not jump; none under `prefers-reduced-motion`). DOM order is the
   standings order, for the keyboard and a screen reader. A plate's label and title say what its row of the table does
-  (`carLabel`). Signs: sky edge = yours, amber pointer = on turn, dim bulbs = has played, white edge = followed, and a mark
+  (`carLabel`). While cars glide the tower shows `HudSnapshot.tower`, not `cars` (#388): `RaceSession` holds each moved car
+  where it was until `carArrived` (called by the scene as the token gets there), which also says if that was an overtake of
+  or by the local car (`srp:pass` -> `flashPlate`, and a sound). `still` turns the slide off. Signs: sky edge = yours, amber pointer = on turn, dim bulbs = has played, white edge = followed, and a mark
   on the end of the plate for pits (P), out (x) and finished (checkers). A new mark for bots (#347) goes on the left end.
   The full table (names, styles, laps, gaps) opens with the Standings button, on a phone with the feed and the chat.
 - In the infield (#348): `.hud-infield` holds the banner, the timer, the car's status chips and the buttons, and the card of

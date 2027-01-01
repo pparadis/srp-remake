@@ -44,6 +44,11 @@
 - The lap toast names the lap you just started ("Lap 2 / 5"), "Final lap" when the last lap starts. The first
   crossing of a car that started behind the line begins lap 1 silently; crossing after the last lap is the finish.
 
+- Overtakes (#388): the number tower's plates trade places when the passing car's glide ends, not when the turn is
+  computed (the standings table and the card are right at once). A place you gain with your move flashes your plate amber
+  with a short rising sound; one a car takes from you flashes coral with a lower, quieter one, once however many go by.
+  A pass is what the race feed calls one (`passedBy`). No slide or flash under less motion, in the replay, the sandbox
+  or the e2e build without `?anim`.
 - Confetti is a pool of Images of baked colour swatches (`confetti.ts`) and removes itself after about 3.5 s.
   `__srp.freezeAnimations()` also stops it, for screenshots.
 - Sound (`src/ui/sound.ts`) is a WebAudio synth without asset files. It stays silent until the first click

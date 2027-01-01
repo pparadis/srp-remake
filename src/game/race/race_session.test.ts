@@ -955,6 +955,71 @@ function online(localPlayerId: string) {
   return { session, server };
 }
 
+describe('RaceSession: overtakes (#388)', () => {
+  // The guest's page (car 2): the server puts the cars on lane 1 cells, then moves some of them.
+  function watching(cells: [string, string]) {
+    const { session, server } = online('guest');
+    const send = (next: [string, string]) => {
+      server.race = structuredClone(server.race);
+      server.race.cars.forEach((car, i) => Object.assign(car, { cellId: next[i], lapCount: 0 }));
+      session.applyServerState(lobbyOf(server.race), 'guest');
+    };
+    send(cells);
+    for (const id of session.drainMoves()) session.carArrived(id);
+    return { session, send };
+  }
+  const tower = (session: RaceSession, over: Partial<HudView> = {}) => hud(session, over).tower;
+
+  it('my move past a car is an overtake, and the tower trades places only when it arrives', () => {
+    const { session, send } = watching(['Z07_L1_00', 'Z05_L1_00']);
+    send(['Z07_L1_00', 'Z09_L1_00']);
+    session.setCarsMoving(true);
+    expect(hud(session).cars.map((c) => c.carId)).toEqual([2, 1]); // the standings are right at once
+    expect(tower(session)).toEqual([1, 2]);
+    expect(tower(session, { still: true })).toBeUndefined();
+    expect(session.carArrived(2)).toEqual({ pass: 'overtake' });
+    expect(tower(session)).toBeUndefined();
+    expect(session.carArrived(2)).toBeNull();
+  });
+
+  it('a car that goes past me is heard as being overtaken', () => {
+    const { session, send } = watching(['Z05_L1_00', 'Z07_L1_00']);
+    send(['Z09_L1_00', 'Z07_L1_00']);
+    expect(session.carArrived(1)).toEqual({ pass: 'overtaken' });
+  });
+
+  it('a move that passes nobody has nothing to play, and a settled board holds nothing', () => {
+    const { session, send } = watching(['Z07_L1_00', 'Z03_L1_00']);
+    send(['Z07_L1_00', 'Z05_L1_00']);
+    expect(session.carArrived(2)).toEqual({ pass: undefined });
+    send(['Z07_L1_00', 'Z09_L1_00']);
+    session.setCarsMoving(false);
+    expect(session.carArrived(2)).toBeNull();
+  });
+
+  it('several cars going past me in one go are heard once', () => {
+    const session = solo({ botCars: 3 });
+    const cells = ['Z07_L1_00', 'Z06_L1_00', 'Z06_L2_00', 'Z05_L1_00'];
+    session.cars.forEach((car, i) => Object.assign(car, { cellId: cells[i], lapCount: 0 }));
+    session.race.turn = { order: [1, 2, 3, 4], index: 0 };
+    session.recomputeTargets();
+    // my shortest move, then the three bots behind me drive on
+    const [shortest] = [...session.validTargets].sort((a, b) => a[1].distance - b[1].distance);
+    expect(session.applyLocal({ type: 'move', targetCellId: shortest![0] })).toBe(true);
+    session.runBots();
+    expect(hud(session).cars.at(-1)!.carId).toBe(1); // all three went by
+    const passes = session.drainMoves().map((id) => session.carArrived(id)?.pass);
+    expect(passes.filter((pass) => pass === 'overtaken')).toHaveLength(1);
+  });
+
+  it('a place gained on a car in its pit box is an overtake, as the race feed says', () => {
+    const { session, send } = watching(['BOX_05', 'PIT_08']);
+    send(['BOX_05', 'PIT_12']);
+    expect(session.carArrived(2)).toEqual({ pass: 'overtake' });
+    expect(hud(session).log.some((l) => l.text.includes('passes Host'))).toBe(true);
+  });
+});
+
 describe('RaceSession: online', () => {
   afterEach(() => {
     vi.useRealTimers();
