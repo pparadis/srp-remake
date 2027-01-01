@@ -49,6 +49,9 @@
 - Sound (`src/ui/sound.ts`) is a WebAudio synth without asset files. It stays silent until the first click
   or key press (autoplay policy), while muted, and in test builds. The "Sound: on/off" button in the race menu and
   the `M` key toggle it; the choice is kept in `localStorage["srp:muted"]`.
+- Every move has an engine sound (#286): higher and longer for a bigger move, rising from 8 points up; the tires squeal
+  on a 9 and on any move below the worn marks (25%, 17%, 10%). The local car is louder than the others. One sound per
+  car as its glide sets off; moves that do not glide (a drop, reduced motion) get one sound between them.
 
 ## Car setup (compound, fuel load, wing; #148)
 
