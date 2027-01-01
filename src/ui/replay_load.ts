@@ -28,6 +28,7 @@ function publicRace(states: RaceState[], index: number, saved: SavedRace): Publi
     turnOrder: state.turn.order,
     winnerCarId: state.winnerCarId,
     seed: state.seed,
+    ...(state.options ? { options: state.options } : {}),
     cars: state.cars.map((car) => ({
       ...car,
       seatIndex: car.carId - 1,
@@ -67,7 +68,8 @@ export async function buildReplay(saved: SavedRace, baseUrl: string): Promise<Re
           raceLaps: saved.log.raceLaps,
           turnTimerSec: 0,
           botLevel: 'normal',
-          season: false
+          season: false,
+          ...(saved.log.options ? { options: saved.log.options } : {})
         },
         players: [],
         raceState: publicRace(states, index, saved)

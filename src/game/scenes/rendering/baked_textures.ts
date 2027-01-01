@@ -166,6 +166,22 @@ export function towTexture(scene: Phaser.Scene): string {
   });
 }
 
+/** The move runs through a whole corner and wears extra tire (#267): a red ring round the marker, clear of its rim. */
+export function cornerTexture(scene: Phaser.Scene): string {
+  return bakeCentred(scene, 'marker-corner', (ctx) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, MARKER_RADIUS + 4, 0, Math.PI * 2);
+    for (const [width, color] of [
+      [4, PALETTE.wall],
+      [2.5, PALETTE.red]
+    ] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  });
+}
+
 /** The move leaves the tire under 10% or the fuel under 20%: a red "!" at the marker's upper right. */
 export function warningTexture(scene: Phaser.Scene): string {
   return bakeCentred(scene, 'marker-warning', (ctx) => {

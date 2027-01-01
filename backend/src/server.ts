@@ -1,3 +1,4 @@
+import { RACE_OPTIONS } from '../../src/game/rules/race_options';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -64,7 +65,8 @@ const lobbySettingsPatchSchema = z.object({
   raceLaps: z.number().int().min(1).max(MAX_RACE_LAPS).optional(),
   turnTimerSec: z.union([z.literal(0), z.literal(30), z.literal(60), z.literal(120)]).optional(),
   botLevel: z.enum(BOT_LEVEL_CHOICES).optional(),
-  season: z.boolean().optional()
+  season: z.boolean().optional(),
+  options: z.array(z.enum(RACE_OPTIONS)).max(RACE_OPTIONS.length).optional()
 });
 
 function toSettingsPatch(
@@ -83,6 +85,7 @@ function toSettingsPatch(
   if (settings.turnTimerSec !== undefined) patch.turnTimerSec = settings.turnTimerSec;
   if (settings.botLevel !== undefined) patch.botLevel = settings.botLevel;
   if (settings.season !== undefined) patch.season = settings.season;
+  if (settings.options !== undefined) patch.options = settings.options;
   return patch;
 }
 
@@ -198,6 +201,7 @@ const raceLogSchema = z.object({
     )
     .max(MAX_CARS)
     .optional(),
+  options: z.array(z.enum(RACE_OPTIONS)).max(RACE_OPTIONS.length).optional(),
   actions: z.array(turnActionSchema).max(MAX_LOGGED_ACTIONS)
 });
 
@@ -560,10 +564,11 @@ export async function createApp(config: BackendConfig, options: CreateAppOptions
       const ctx = getRaceContext(body.trackId);
       if (!ctx) throw new LobbyError(400, `Unknown track ${body.trackId}.`);
       // zod's optional is `T | undefined`, the engine's seat is `T` or absent
-      const { grid, ...rest } = body.log;
+      const { grid, options, ...rest } = body.log;
       const log: RaceLog = {
         ...rest,
         ...(grid ? { grid } : {}),
+        ...(options?.length ? { options } : {}),
         seats: body.log.seats.map((seat) => ({
           isBot: seat.isBot,
           ownerId: seat.ownerId,

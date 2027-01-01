@@ -104,7 +104,10 @@ Rules for every agent. The role files (`.claude/agents/`) add only what is speci
   gets an entry there, a tagged test and a line in its history.
 - **Changing a rule** (#311). The game has one set of rules, the live code in `src/game/systems/` (`movement_system.ts`,
   `draft_system.ts`, `track_index.ts`, `resource_system.ts`, `bend_wear.ts`) and the engine. No code keeps an older
-  behaviour, and players never choose or see one. In one PR:
+  behaviour: there are no versions of a rule to choose from. Beside the rules are a few named options a player
+  switches on for a race, off by default (`docs/features.md`, "Race options"). To add one, add its name and text to
+  `src/game/rules/race_options.ts` and read `state.options` where it applies; a change that only acts with an option on
+  needs no new id until races have been stored with that option. In one PR:
   1. Edit the live code and its tests.
   2. Set `RULES_ID` in `src/game/rules/rules_id.ts` to the date the change goes live (add a letter for a second one that day). It is an internal mark on stored
      races, never shown to a player, and code may only ask "the same as mine or not".

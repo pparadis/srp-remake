@@ -1,5 +1,6 @@
 // Race-level planning shared by the Normal and Hard bots and the HUD's advice: wear, the turns to the flag, the pit stop.
 import {
+  CORNER_WEAR_CELLS,
   FUEL_LOAD_MIN,
   FUEL_LOAD_STEP,
   HEAVY_FUEL,
@@ -61,6 +62,9 @@ export interface BotPlanContext {
   tireLap: readonly number[];
   // forwardIndex of the lane-1 cell that leads into PIT_ENTRY (the only place a stop can start).
   feederFwd: number | null;
+  // Each cell's lap position, and the corners when the race has the option on (#267): the Normal bot lands for them.
+  lapPos: TrackIndex['lapPos'];
+  corners?: TrackIndex['corners'];
   // Lane-1 place of the pit exit (0 without a pit lane).
   exitFwd: number;
   // Who is driving and what it sees; absent in the HUD advice and in unit tests (neutral bot).
@@ -118,6 +122,7 @@ export function buildPlanContext(
     spineLen: trackIndex.spineLen,
     lane1FwdByZone: trackIndex.lane1FwdByZone,
     tireLap,
+    lapPos: trackIndex.lapPos,
     ...pit
   };
 }
@@ -482,6 +487,29 @@ export function stopIsDue(car: Car, cell: TrackCell, plan: BotPlanContext, early
   }).length;
   const queue = QUEUE_TURNS.ahead * ahead + (early ? QUEUE_TURNS.any * rivals.length : 0);
   return now <= later + queue;
+}
+
+/**
+ * What landing on `cell` costs at the next corner (#267): a next move of `pace` either stops in it, losing the cells
+ * beyond, ten points each, or runs through and wears the tires, whichever is cheaper.
+ */
+export function cornerApproachCost(
+  cell: TrackCell,
+  pace: number,
+  setup: CarSetup,
+  tireWeight: number,
+  plan: BotPlanContext
+): number {
+  const pos = plan.lapPos.get(cell.id) ?? cell.forwardIndex;
+  const ahead = (to: number) => (to - pos + plan.spineLen) % plan.spineLen;
+  const wear =
+    CORNER_WEAR_CELLS * plan.resources.wearRates(setup).tireRate * setupFactors(setup).aeroTire;
+  for (const { from, to } of plan.corners ?? []) {
+    const entry = ahead(from);
+    const over = pace - ahead(to);
+    if (entry > 0 && entry <= ahead(to) && over > 0) return over * Math.min(10, wear * tireWeight);
+  }
+  return 0;
 }
 
 // Progress a move makes along the track. Outer lanes have cells that share a forwardIndex, so

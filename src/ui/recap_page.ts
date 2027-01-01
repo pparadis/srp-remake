@@ -1,3 +1,4 @@
+import { RACE_OPTION_TEXT } from '../game/rules/race_options';
 import { must } from '../game/must';
 import type {
   CarRecap,
@@ -133,6 +134,15 @@ export function renderSummary(
       rows,
       'recap-summary'
     ),
+    ...(recap.options
+      ? [
+          h(
+            'p',
+            { class: 'recap-hint', 'data-testid': 'recap-options' },
+            `Options on: ${recap.options.map((name) => RACE_OPTION_TEXT[name].label).join(', ')}.`
+          )
+        ]
+      : []),
     h('p', { class: 'recap-hint' }, 'Select a car for its moves and pit choices.'),
     h(
       'div',

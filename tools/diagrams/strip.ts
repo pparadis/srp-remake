@@ -1,6 +1,7 @@
 // A titled panel with one position drawn on a stretch of the track: every free cell the rule is about shows what the
 // engine offers there (its move points) or a cross, with the cars and "you" on top. Shared by the diagrams that read
 // `computeTargets` (blockers, squeeze, pit).
+import type { RaceOption } from '../../src/game/rules/race_options';
 import type { RaceContext } from '../../src/game/race/race_engine';
 import type { CarEdit } from '../../src/game/race/sandbox';
 import type { TargetInfo } from '../../src/game/systems/movement_system';
@@ -22,6 +23,7 @@ export interface StripSpec {
   /** lanes top to bottom; default 3, 2, 1 */
   lanes?: number[];
   edit?: CarEdit;
+  options?: RaceOption[];
   /** which free cells get an offer or a cross; default: the main-lane cells further along than the start */
   mark?: (cell: TrackCell, start: TrackCell) => boolean;
 }

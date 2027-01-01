@@ -1,3 +1,4 @@
+import { RACE_OPTION_TEXT } from '../game/rules/race_options';
 import type { RaceSummary } from '../net/backend_api';
 import { replayBlock } from '../game/rules/rules_id';
 
@@ -87,7 +88,14 @@ export function mountHistoryPage(
             ...(blocked ? { title: blocked } : { class: 'recap-click' })
           },
           h('td', {}, raceDate(race.finishedAt)),
-          h('td', {}, race.source === 'online' ? 'Online' : 'Solo'),
+          h(
+            'td',
+            {},
+            [
+              race.source === 'online' ? 'Online' : 'Solo',
+              ...(race.options ?? []).map((name) => RACE_OPTION_TEXT[name]?.label)
+            ].join(' · ')
+          ),
           h('td', {}, `${race.laps} ${race.laps === 1 ? 'lap' : 'laps'}`),
           h('td', {}, `${race.cars} cars`),
           h('td', {}, `Car ${race.winnerCarId} won`),

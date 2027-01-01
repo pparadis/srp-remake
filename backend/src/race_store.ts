@@ -1,3 +1,4 @@
+import type { RaceOption } from '../../src/game/rules/race_options';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
 import type { RaceLog } from '../../src/game/race/race_log';
@@ -17,6 +18,8 @@ export interface NewRace {
 }
 
 export interface StoredRaceSummary {
+  /** The options that were on (#267); absent when none was. */
+  options?: RaceOption[];
   id: string;
   /** Epoch ms. */
   finishedAt: number;
@@ -83,7 +86,8 @@ function summaryOf(id: string, finishedAt: number, race: NewRace): StoredRaceSum
     rulesVersion: race.log.rulesVersion,
     laps: race.log.raceLaps,
     cars: race.log.seats.length,
-    winnerCarId: race.winnerCarId
+    winnerCarId: race.winnerCarId,
+    ...(race.log.options ? { options: race.log.options } : {})
   };
 }
 
@@ -225,6 +229,7 @@ interface Row {
   laps: number;
   cars: number;
   winner_car: number;
+  options?: RaceOption[] | null;
   log?: RaceLog;
 }
 
@@ -237,12 +242,13 @@ function summaryOfRow(row: Row): StoredRaceSummary {
     rulesVersion: row.rules_version,
     laps: row.laps,
     cars: row.cars,
-    winnerCarId: row.winner_car
+    winnerCarId: row.winner_car,
+    ...(row.options ? { options: row.options } : {})
   };
 }
 
 const COLUMNS =
-  'id, (extract(epoch from finished_at) * 1000)::bigint as finished_at, source, track_id, rules_version, laps, cars, winner_car';
+  "id, (extract(epoch from finished_at) * 1000)::bigint as finished_at, source, track_id, rules_version, laps, cars, winner_car, log->'options' as options";
 
 /** Postgres (Neon). The table is created on first use; the pool is any `pg`-shaped one, so a test can hand in an in-memory one. */
 export class PgRaceStore implements RaceStore {

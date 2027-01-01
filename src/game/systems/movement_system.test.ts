@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { computeSqueezeTargets, computeValidTargets } from './movement_system';
-import { buildTrackIndex } from './track_index';
+import { buildTrackIndex, cornerOvershoot, rankPosition } from './track_index';
+import { roundWear } from './resource_system';
+import bigTrack from '../../../public/tracks/oval32_3lanes.json';
 import type { TrackData } from '../types/track';
+import type { CarSetup } from '../types/car';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import { parseTrack } from '../../validation/track_schema';
 
@@ -1348,5 +1351,77 @@ describe('no same-zone lane change (#108) [no-sideways-change]', () => {
     const t = computeSqueezeTargets(index, startCell, wall, 9, costs);
     expect(t.size).toBeGreaterThan(0);
     for (const id of t.keys()) expect(index.cellMap.get(id)!.zoneIndex).not.toBe(12);
+  });
+});
+
+describe('[corners] a move that runs through a whole corner (#267)', () => {
+  const index = buildTrackIndex(parseTrack(track));
+  const setup: CarSetup = {
+    compound: 'medium',
+    psi: { fl: 32, fr: 32, rl: 32, rr: 32 },
+    wing: 'medium'
+  };
+  const costs = { tireRate: 0.5, fuelRate: 0.5, setup, corners: true };
+  const targetsFrom = (id: string, wing = setup.wing) =>
+    computeValidTargets(index, id, new Set(), 9, {}, { ...costs, setup: { ...setup, wing } });
+
+  it('finds the two corners of the small oval, and none on the big one', () => {
+    expect(index.corners).toEqual([
+      { from: 7, to: 11 },
+      { from: 21, to: 25 }
+    ]);
+    expect(buildTrackIndex(parseTrack(bigTrack)).corners).toEqual([]);
+  });
+
+  it('charges the overshoot, 6 cells of wear each, and nothing to a move that ends in the corner', () => {
+    const near = targetsFrom('Z05_L1_00');
+    expect(near.get('Z12_L1_00')?.cornerTire).toBeUndefined();
+    expect(near.get('Z13_L1_00')).toMatchObject({ cornerTire: 3, tireCost: 13.2 });
+    const far = targetsFrom('Z07_L1_00');
+    expect(far.get('Z12_L1_00')?.cornerTire).toBeUndefined();
+    expect(far.get('Z15_L1_00')?.cornerTire).toBe(9);
+  });
+
+  it('is scaled by the wing', () => {
+    expect(targetsFrom('Z07_L1_00', 'high').get('Z15_L1_00')?.cornerTire).toBe(7.2);
+  });
+
+  it('charges nothing to a move that starts in the corner', () => {
+    for (const target of targetsFrom('Z08_L1_00').values()) {
+      expect(target.cornerTire).toBeUndefined();
+    }
+  });
+
+  it('measures lane 3 by lap position', () => {
+    for (const [id, info] of targetsFrom('Z05_L3_00')) {
+      const cell = index.cellMap.get(id)!;
+      const past = rankPosition(index, cell) - 11;
+      expect(info.cornerTire ?? 0).toBe(past > 0 ? roundWear(past * 3) : 0);
+    }
+  });
+
+  it('charges nothing with the option off', () => {
+    const off = computeValidTargets(
+      index,
+      'Z05_L1_00',
+      new Set(),
+      9,
+      {},
+      { ...costs, corners: false }
+    );
+    expect(off.get('Z13_L1_00')?.cornerTire).toBeUndefined();
+    expect(off.get('Z13_L1_00')?.tireCost).toBe(10.2);
+  });
+
+  it('charges a squeeze too', () => {
+    const squeeze = computeSqueezeTargets(index, 'Z07_L1_00', new Set(['Z08_L1_00']), 9, costs);
+    expect(squeeze.get('Z14_L1_00')?.cornerTire).toBe(6);
+  });
+
+  it('charges nothing into or out of the pit lane', () => {
+    const cell = (id: string) => index.cellMap.get(id)!;
+    const pit = index.track.cells.find((c) => c.laneIndex === 0)!;
+    expect(cornerOvershoot(index, pit, cell('Z13_L1_00'))).toBe(0);
+    expect(cornerOvershoot(index, cell('Z05_L1_00'), pit)).toBe(0);
   });
 });

@@ -1,3 +1,9 @@
+import {
+  RACE_OPTIONS,
+  RACE_OPTION_TEXT,
+  raceOptions,
+  type RaceOption
+} from './game/rules/race_options';
 import './style.css';
 import {
   formatCountdown,
@@ -232,13 +238,15 @@ const soloSettings: {
   botCars: number;
   raceLaps: number;
   botLevel: BotLevel;
+  options: RaceOption[] | undefined;
   seed: number;
 } = {
   trackId: DEFAULT_TRACK_ID,
   seed: 0,
   botCars: 3,
   raceLaps: 5,
-  botLevel: 'normal'
+  botLevel: 'normal',
+  options: undefined
 };
 // The championship (#273), kept in localStorage. No solo race is running when the page loads (none is resumed), so a
 // race that was started and not finished is over: it is scored as a forfeit. Kept with the next change, not here: opening
@@ -531,6 +539,7 @@ interface RaceComposition {
   raceLaps: number;
   botLevel: BotLevel;
   seed: number;
+  options?: RaceOption[] | undefined;
   season?: SeasonCars;
   sandbox?: boolean;
   position?: string;
@@ -549,6 +558,7 @@ function getComposition(): RaceComposition {
       botCars,
       raceLaps,
       botLevel,
+      options: lastLobby.settings.options,
       seed: lastLobby.raceState?.seed ?? 0
     };
   }
@@ -562,6 +572,7 @@ function getComposition(): RaceComposition {
       botCars: season.drivers.length - 1,
       raceLaps: race.raceLaps,
       botLevel: season.botLevel,
+      options: season.options,
       seed: race.seed,
       season: seasonCars(season, seasonRaceIndex)
     };
@@ -573,6 +584,7 @@ function getComposition(): RaceComposition {
     botCars: soloSettings.botCars,
     raceLaps: soloSettings.raceLaps,
     botLevel: soloSettings.botLevel,
+    options: soloSettings.options,
     seed: soloSettings.seed,
     ...(sandbox ? { sandbox, ...(sandboxPosition ? { position: sandboxPosition } : {}) } : {})
   };
@@ -691,7 +703,8 @@ function startNewSeason() {
     kickToHome(NO_WEBGL_MESSAGE);
     return;
   }
-  setSeason(newSeason(freshSeed(), soloSettings.botCars, soloSettings.botLevel));
+  const { botCars, botLevel, options } = soloSettings;
+  setSeason(newSeason(freshSeed(), botCars, botLevel, undefined, undefined, undefined, options));
   playNextSeasonRace();
 }
 
@@ -700,6 +713,22 @@ el('homeOnlineSeasonBtn').addEventListener('click', () => void resumeOnlineSeaso
 el('resultsNextRaceBtn').addEventListener('click', playNextSeasonRace);
 el('lobbyStandingsBtn').addEventListener('click', () => navigate({ name: 'season' }));
 lobbySeasonToggle.addEventListener('change', () => void changeSettings());
+
+// One switch per race option (#267), in the race setup and the lobby.
+const optionSwitches = RACE_OPTIONS.map((name) => {
+  const label = document.createElement('label');
+  label.className = 'field check';
+  const line = document.createElement('span');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.dataset.testid = `lobby-option-${name}`;
+  line.append(input, ` ${RACE_OPTION_TEXT[name].label}`);
+  const hint = document.createElement('small');
+  label.append(line, hint);
+  el('lobbyOptions').append(label);
+  input.addEventListener('change', () => void changeSettings());
+  return { name, input, hint };
+});
 el('resultsStandingsBtn').addEventListener('click', () => navigate({ name: 'season' }));
 
 // ---- recap (#169) --------------------------------------------------------------------------
@@ -905,6 +934,7 @@ async function openReplay(id: string, remote: boolean) {
         botCars: 0,
         raceLaps: saved.log.raceLaps,
         botLevel: 'normal',
+        options: saved.log.options,
         seed: saved.log.seed
       }
     });
@@ -954,6 +984,7 @@ function renderLobby() {
   lobbyLaps.value = String(settings?.raceLaps ?? soloSettings.raceLaps);
   lobbyBotLevel.value = settings?.botLevel ?? soloSettings.botLevel;
   lobbyTrack.value = settings?.trackId ?? soloSettings.trackId;
+  const optionsOn = (online ? settings?.options : soloSettings.options) ?? [];
   if (!online) void showTrackPicture(lobbyTrackPicture, soloSettings.trackId);
   // A championship lobby (#273): the calendar sets the track and the laps of the race to come
   const onlineSeason = online && settings?.season === true;
@@ -986,6 +1017,12 @@ function renderLobby() {
   lobbyLaps.disabled = lobbyTrack.disabled = !editable || onlineSeason;
   lobbyTurnTimer.disabled = !editable;
   lobbySeasonToggle.disabled = !editable || runningSeason !== undefined;
+  for (const { name, input, hint } of optionSwitches) {
+    const { noEffect, hint: text } = RACE_OPTION_TEXT[name];
+    input.checked = optionsOn.includes(name);
+    input.disabled = !editable || runningSeason !== undefined;
+    hint.textContent = noEffect?.trackIds.includes(lobbyTrack.value) ? noEffect.note : text;
+  }
   renderLapsHint();
   lobbyStartBtn.textContent = onlineSeason
     ? `Start race ${nextIndex + 1} of ${SEASON_CALENDAR.length}`
@@ -1679,11 +1716,13 @@ async function changeSettings() {
   const turnTimerSec = Number(lobbyTurnTimer.value) as TurnTimerSec;
   const botLevel = lobbyBotLevel.value as BotLevel;
   const trackId = lobbyTrack.value;
+  const options = raceOptions(optionSwitches.filter((o) => o.input.checked).map((o) => o.name));
   if (mode === 'solo') {
     if (isTrackId(trackId)) soloSettings.trackId = trackId;
     soloSettings.botCars = botCars;
     soloSettings.raceLaps = raceLaps;
     soloSettings.botLevel = botLevel;
+    soloSettings.options = options;
     renderLobby();
     return;
   }
@@ -1699,7 +1738,8 @@ async function changeSettings() {
         raceLaps,
         turnTimerSec,
         botLevel,
-        season: lobbySeasonToggle.checked
+        season: lobbySeasonToggle.checked,
+        options: options ?? []
       }
     );
     applyLobbyState(updated.lobby, 'settings');

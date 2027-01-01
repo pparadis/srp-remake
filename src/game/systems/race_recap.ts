@@ -1,6 +1,7 @@
 // The recap of a finished race (#169), built from its action log: per car (setup, pit choices, moves) and per turn.
 // Pure, no Phaser. Every number comes from replaying the log, so solo and online, bots and humans, all say the same,
 // and the move points are exact (the live HUD only knows them while the car's move cycle has not rolled over).
+import type { RaceOption } from '../rules/race_options';
 import { computeTargets, type RaceContext, type RaceState } from '../race/race_engine';
 import { replaySteps, type RaceLog } from '../race/race_log';
 import { must } from '../must';
@@ -87,6 +88,7 @@ export interface CarRecap {
 
 export interface RaceRecap {
   raceLaps: number;
+  options?: RaceOption[];
   winnerCarId: number | null;
   cars: CarRecap[];
   turns: RecapTurn[];
@@ -253,6 +255,7 @@ export function raceRecap(
   });
   return {
     raceLaps: end.raceLaps,
+    ...(end.options ? { options: end.options } : {}),
     winnerCarId: end.winnerCarId,
     cars: [...carsById.values()].sort((a, b) => a.place - b.place),
     turns

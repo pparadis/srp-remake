@@ -1,3 +1,4 @@
+import type { RaceOption } from '../rules/race_options';
 import { describe, expect, it } from 'vitest';
 import track from '../../../public/tracks/oval16_3lanes.json';
 import bigOval from '../../../public/tracks/oval32_3lanes.json';
@@ -53,6 +54,8 @@ interface Reach {
   pitStops: number;
   /** turns on the track where an open pit entry changes the targets on the track: a move through the pit lane (#329) */
   pitDriveThroughs: number;
+  /** moves that ran through a whole corner (#267) */
+  ranThrough: number;
 }
 
 /** The active car's targets on the track with their prices, with the pit entry as it is or taken by one more car. */
@@ -69,7 +72,13 @@ function trackTargets(ctx: RaceContext, state: RaceState, car: Car, entryTaken =
     .join();
 }
 
-function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: number): Reach {
+function play(
+  ctx: RaceContext,
+  carCounts: number[],
+  seeds: number[],
+  laps: number,
+  options?: RaceOption[]
+): Reach {
   const reach: Reach = {
     races: 0,
     moves: 0,
@@ -77,6 +86,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
     endedTucked: 0,
     slingshots: 0,
     slingshotOnly: 0,
+    ranThrough: 0,
     squeezes: 0,
     squeezesByChoice: 0,
     pitOrSkips: 0,
@@ -96,7 +106,9 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
           botLevel: LEVELS[i % LEVELS.length]!
         })),
         laps,
-        seed
+        seed,
+        undefined,
+        options
       );
       reach.races += 1;
       for (let turn = 0; turn < 120 * cars && state.winnerCarId === null; turn += 1) {
@@ -128,6 +140,7 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
         if (towBefore) reach.inTow += 1;
         if ((car.draftTurns ?? 0) >= 1) reach.endedTucked += 1;
         if (info.slingshotOnly) reach.slingshotOnly += 1;
+        if (info.cornerTire) reach.ranThrough += 1;
         if (info.squeezePassed) reach.squeezes += 1;
         if (info.squeezePassed && !maySkip) reach.squeezesByChoice += 1;
         if ((info.laneChanges ?? 0) >= 2) reach.multiLaneChange += 1;
@@ -154,6 +167,21 @@ function play(ctx: RaceContext, carCounts: number[], seeds: number[], laps: numb
 }
 
 const pct = (n: number, of: number) => (of === 0 ? 0 : (100 * n) / of);
+
+describe.each([
+  { name: 'the oval', raceCtx: ctx, least: 3, most: 40 },
+  { name: 'the big oval', raceCtx: bigCtx, least: 0, most: 0 }
+])('the corner option on, $name (#267) [corners]', ({ name, raceCtx, least, most }) => {
+  const seeds = Array.from({ length: 10 }, (_slot, i) => i + 1);
+  const reach = play(raceCtx, [4, 8], seeds, 3, ['corners']);
+
+  it('moves run through a corner now and then, if the track has one', () => {
+    const share = pct(reach.ranThrough, reach.moves);
+    console.log(`${name}: moves that run through a corner ${share.toFixed(1)}%`);
+    expect(share, 'moves that run through a corner, %').toBeGreaterThanOrEqual(least);
+    expect(share, 'moves that run through a corner, %').toBeLessThanOrEqual(most);
+  });
+});
 
 describe.each([
   { name: 'the oval', raceCtx: ctx },

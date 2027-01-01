@@ -12,6 +12,7 @@ import type { TrackCell } from '../types/track';
 import {
   cellsToFeeder,
   cellsToFlag,
+  cornerApproachCost,
   forwardGain,
   isFinalLap,
   resourceWeights,
@@ -357,6 +358,11 @@ export function evaluateNormalTargets(
     const after = { tire: car.tire - info.tireCost, fuel: car.fuel - info.fuelCost };
     if (stopDue && Math.min(after.tire, after.fuel) <= 0 && gain !== toFeeder) {
       score -= (fullCap - resources.moveCap({ tire: 0, fuel: 0, setup: car.setup })) * 10;
+    }
+
+    // Arrive at the next corner right (#267).
+    if (plan?.corners && cell && !inPitLane && cell.laneIndex !== PIT_LANE) {
+      score -= cornerApproachCost(cell, pace, car.setup, weights.tire, plan);
     }
 
     // Budget cycle: unspendable leftovers are lost, and a spend above the even share starves the

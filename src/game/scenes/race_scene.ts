@@ -4,6 +4,7 @@ import { paint, PALETTE } from '../palette';
 import { FrameGovernor, isFrameLimit } from '../frame_governor';
 import { must } from '../must';
 import Phaser from 'phaser';
+import type { RaceOption } from '../rules/race_options';
 import type { TrackData, TrackCell } from '../types/track';
 import type { BotLevel, Car } from '../types/car';
 import { trackSchema } from '../../validation/track_schema';
@@ -11,6 +12,7 @@ import {
   REG_ANIMATE,
   REG_BOT_CARS,
   REG_BOT_LEVEL,
+  REG_RACE_OPTIONS,
   REG_HUMAN_CARS,
   REG_POSITION,
   REG_RACE_LAPS,
@@ -305,6 +307,7 @@ export class RaceScene extends Phaser.Scene {
       botCars: this.registry.get(REG_BOT_CARS),
       raceLaps: this.registry.get(REG_RACE_LAPS),
       botLevel: (this.registry.get(REG_BOT_LEVEL) as BotLevel | undefined) ?? 'normal',
+      options: this.registry.get(REG_RACE_OPTIONS) as RaceOption[] | undefined,
       seed: (this.registry.get(REG_SEED) as number | undefined) ?? 0,
       ...((this.registry.get(REG_SEASON_CARS) as SeasonCars | null | undefined) ?? {}),
       sandbox: this.registry.get(REG_SANDBOX) === true
@@ -1578,6 +1581,9 @@ export class RaceScene extends Phaser.Scene {
       track: this.track,
       cellMap: this.cellMap,
       boxes: this.labelPitBoxes(),
+      corners: this.session.race.options?.includes('corners')
+        ? this.session.ctx.trackIndex.corners
+        : [],
       showForwardIndex: this.showForwardIndex,
       renderForwardIndexOverlay: () => this.renderForwardIndexOverlay(),
       scale: k

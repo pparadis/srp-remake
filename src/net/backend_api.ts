@@ -1,3 +1,4 @@
+import type { RaceOption } from '../game/rules/race_options';
 import type { RaceAction, RejectReason } from '../game/race/race_engine';
 import type { RaceLog } from '../game/race/race_log';
 import { OTHER_RULES_MESSAGE, RULES_ID } from '../game/rules/rules_id';
@@ -37,6 +38,8 @@ export interface PublicRaceState {
   winnerCarId: number | null;
   /** Per-race seed: decides the bots' personalities and the grid (see docs/bot-system.md). */
   seed: number;
+  /** The options on for this race (#267); absent when none is. */
+  options?: RaceOption[];
   cars: PublicRaceCar[];
   /** Time left for the active human seat, measured by the server; absent when the lobby has no timer. */
   turnRemainingMs?: number;
@@ -70,6 +73,8 @@ export interface PublicLobby {
     botLevel: BotLevel;
     /** A championship lobby (#273): the calendar's tracks and laps, the same cars all season. */
     season: boolean;
+    /** Options switched on (#267); absent when none is. */
+    options?: RaceOption[];
   };
   /** The championship's standings so far, once a race of it has started. */
   season?: Season;
@@ -119,6 +124,7 @@ export interface RaceSummary {
   laps: number;
   cars: number;
   winnerCarId: number;
+  options?: RaceOption[];
 }
 
 export interface StoredRaceResponse extends RaceSummary {

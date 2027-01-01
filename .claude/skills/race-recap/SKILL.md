@@ -5,7 +5,7 @@ description: Recap and replay guide: the race log and replayRace, raceRecap, the
 
 # Race recap and replay
 
-- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, actions }` (`grid`: a season's reversed grid; `rulesVersion`: the rules id it was played under, see "Changing a rule"), and
+- Race log in `src/game/race/race_log.ts` (#169): a race is `{ seats, raceLaps, seed, rulesVersion, grid?, options?, actions }` (`grid`: a season's reversed grid; `options`: the race options that were on; `rulesVersion`: the rules id it was played under, see "Changing a rule"), and
   `replayRace` rebuilds every state from it (the engine is deterministic). The solo session (`raceLog()`, null online
   and after a sandbox edit) and the server (`ServerRace.log`, never in the public lobby) log each action `applyAction`
   accepts. A new way to change a race must be a logged action, or the replay tests (`race_log.test.ts`, the session

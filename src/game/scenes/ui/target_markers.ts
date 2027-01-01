@@ -5,6 +5,7 @@ import { PALETTE } from '../../palette';
 import { must } from '../../must';
 import {
   bakeFactor,
+  cornerTexture,
   markerTexture,
   plusOneTexture,
   towTexture,
@@ -22,6 +23,8 @@ export interface TargetMarker {
   tow: boolean;
   /** The move leaves the tire under 10% or the fuel under 20% (low), or none of one (empty). */
   risk: 'none' | 'low' | 'empty';
+  /** The move runs through a whole corner (#267). */
+  corner?: boolean;
   /** In reach only thanks to the slingshot. */
   plusOne: boolean;
   /** Picked with a tap: Move here is next. */
@@ -31,6 +34,8 @@ export interface TargetMarker {
 
 interface Marker {
   tow: Phaser.GameObjects.Image;
+  /** Made the first time the marker needs it (a race with the option on). */
+  corner?: Phaser.GameObjects.Image;
   plate: Phaser.GameObjects.Image;
   warning: Phaser.GameObjects.Image;
   plusOne: Phaser.GameObjects.Image;
@@ -55,8 +60,11 @@ export class TargetMarkers {
   /** Shows `markers`; whatever was shown before is hidden or reused. */
   show(markers: readonly TargetMarker[]): void {
     markers.forEach((m, i) => {
-      const { tow, plate, warning, plusOne, cost } = (this.pool[i] ??= this.make());
+      const marker = (this.pool[i] ??= this.make());
+      const { tow, plate, warning, plusOne, cost } = marker;
       tow.setPosition(m.x, m.y).setRotation(m.angle).setVisible(m.tow);
+      if (m.corner) marker.corner ??= this.image(cornerTexture(this.scene), 10);
+      marker.corner?.setPosition(m.x, m.y).setVisible(m.corner === true);
 
       const key = markerTexture(this.scene, {
         shape: m.shape,
@@ -92,12 +100,15 @@ export class TargetMarkers {
     this.show([]);
   }
 
+  private image(key: string, depth: number): Phaser.GameObjects.Image {
+    return this.scene.add
+      .image(0, 0, key)
+      .setScale(1 / bakeFactor())
+      .setDepth(depth);
+  }
+
   private make(): Marker {
-    const image = (key: string, depth: number) =>
-      this.scene.add
-        .image(0, 0, key)
-        .setScale(1 / bakeFactor())
-        .setDepth(depth);
+    const image = (key: string, depth: number) => this.image(key, depth);
     return {
       tow: image(towTexture(this.scene), 10),
       plate: image('__DEFAULT', 11),
