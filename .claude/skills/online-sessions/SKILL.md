@@ -11,6 +11,9 @@ description: Online play and backend guide: turn timer, lobby settings (every si
   (`start()` / `stop()`; `createApp` calls `stop()` in `preClose`). A new timer or socket behaviour goes there, and its
   test is a direct one in `backend/test/realtime.test.ts` (a `LobbyStore`, fake sockets, `mock.timers`), not a contract
   test.
+- Seats in a waiting lobby: a disconnected guest's seat is taken back only on demand (`isAbsentGuest` in
+  `lobby_store.ts`: a newcomer to a full lobby, or the host lowering `humanCars`), never at race start, never the
+  host's. Tests: `backend/test/absent_seat.contract.test.ts`.
 - Turn timer: lobby setting `turnTimerSec` (0|30|60|120, default 60). On expiry the server plays the stuck
   human's turn with the `"autopilot"` bot policy (`src/game/systems/bot_system.ts`, deliberately mediocre; it is also the weakest rung of the benchmark); the
   host can force it with `POST /lobbies/:id/force-skip`. A plain skip is illegal while a normal move exists.

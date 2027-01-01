@@ -89,6 +89,11 @@ type Lobby = {
 - Seats are indexed `0..(totalCars-1)` and are authoritative on the server.
 - Host is always assigned `seatIndex = 0`.
 - Additional humans are assigned the lowest available seat index at join time.
+- While the lobby waits, a guest with no open socket (Leave, closed tab, phone asleep) keeps the seat until somebody
+  needs it. A newcomer who finds every human seat taken gets the lowest absent guest's seat; a host who lowers
+  `humanCars` drops absent guests, only as many as needed (seats above the new count move down), and is refused when the
+  host and the connected guests alone do not fit. A dropped guest's token stops working. The host is never dropped,
+  and race start removes nobody. A running championship keeps its field.
 - During an active race, seat ownership is stable (no seat reshuffle).
 - Turn order is the race's own ([`seeded-grid`](features.md#seeded-grid), [`leader-first`](features.md#leader-first)).
 - Spawn/car identity is derived from ascending `seatIndex` (`carId = seatIndex + 1`).
