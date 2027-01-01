@@ -202,14 +202,20 @@ async function sideCells(page: Page, track: string) {
   }, track);
 }
 
-/** The card of a move, tapped and dragged, to the move nearest each edge of the screen from four places. */
-async function cards(shot: Shot, track: string) {
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
+/**
+ * The card of a move, tapped and dragged, to the move nearest each edge of the screen from four places. One screen
+ * checks the sides it is given: two halves of the track, so that each stays under its time limit on GitHub.
+ */
+async function cards(shot: Shot, track: string, halves: Side[]) {
   const { page } = shot;
-  // some thirty cards, at one picture each: 2 minutes are not enough on a big window with software WebGL
+  // two cards per move (tapped, dragged), so 16 checks a half: 2 minutes are not enough on a big window with software WebGL
   shot.info.setTimeout(300_000);
   await position(shot, track, {});
   const sides = await sideCells(page, track);
-  for (const [side, cellId] of Object.entries(sides)) {
+  for (const side of halves) {
+    const cellId = sides[side];
     // in the tow: the card's longest text but for a push past
     await position(shot, track, {
       1: { cellId, draftTurns: 2 },
@@ -285,6 +291,8 @@ async function finishRace(shot: Shot) {
  * to the bottom of the board) and the track keeps its size.
  */
 async function online(shot: Shot) {
+  // the screens' backend runs the turn clock at 1x, so a turn is 120 s of real time: a slow machine needs the room
+  shot.info.setTimeout(240_000);
   const { page: host } = shot;
   const context = await host.context().browser()!.newContext();
   const guest = await context.newPage();
@@ -365,8 +373,10 @@ const SCREENS: Record<string, Screen> = {
   },
   race: (shot) => board(shot, SMALL),
   'race-big': (shot) => board(shot, BIG),
-  card: (shot) => cards(shot, SMALL),
-  'card-big': (shot) => cards(shot, BIG),
+  card: (shot) => cards(shot, SMALL, ['bottom', 'top']),
+  'card-left-right': (shot) => cards(shot, SMALL, ['right', 'left']),
+  'card-big': (shot) => cards(shot, BIG, ['bottom', 'top']),
+  'card-big-left-right': (shot) => cards(shot, BIG, ['right', 'left']),
   boxed: (shot) => boxed(shot, SMALL),
   'boxed-big': (shot) => boxed(shot, BIG),
   chips: async (shot) => {
