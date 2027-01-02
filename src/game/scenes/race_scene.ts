@@ -20,11 +20,12 @@ import {
   REG_SANDBOX,
   REG_SEASON_CARS,
   REG_SEED,
-  REG_TOTAL_CARS
+  REG_TOTAL_CARS,
+  type Compound
 } from '../constants';
 import type { TargetInfo } from '../systems/movement_system';
 import type { FeelEvent } from '../systems/feel_events';
-import { play, playMove } from '../../ui/sound';
+import { play, playAirGun, playMove } from '../../ui/sound';
 import { Confetti } from './ui/confetti';
 import { carSprite } from '../systems/spawn_system';
 import type { RaceAction } from '../race/race_engine';
@@ -55,6 +56,7 @@ import { drawTrack as drawTrackGraphics } from './rendering/track_renderer';
 import { easeAngle, headingOf, spriteRotation } from './rendering/heading';
 import { GLIDE, glideCap, glideDuration } from './rendering/glide';
 import { paintTireMark, type PaintedMark } from './rendering/tire_marks';
+import { dropTires } from './rendering/pit_tires';
 import { infieldBox, KERB_WIDTH, pitArea } from './rendering/pit_area';
 import { roadPath } from './rendering/road_path';
 import {
@@ -199,6 +201,8 @@ export class RaceScene extends Phaser.Scene {
   private gFollowed!: Phaser.GameObjects.Graphics;
   /** Kept to be painted again when the track's picture is redrawn. */
   private tireMarks: PaintedMark[] = [];
+  /** The fresh tires of a pit stop still on screen, by car. */
+  private readonly pitTires = new Map<number, Phaser.GameObjects.Container>();
   private previewShown: MovePreview | null = null;
   private readonly trails = new Map<number, Phaser.GameObjects.Graphics>();
   // Gliding cars: stop() jumps the token to the end of its glide. `then` are the glides waiting for this one to end.
@@ -582,6 +586,8 @@ export class RaceScene extends Phaser.Scene {
     this.clearTireMarks();
     for (const trail of this.trails.values()) trail.destroy();
     this.trails.clear();
+    for (const tires of this.pitTires.values()) tires.destroy();
+    this.pitTires.clear();
     this.drawFollowedCar();
     for (const token of this.carTokens.values()) {
       token.destroy();
@@ -853,6 +859,7 @@ export class RaceScene extends Phaser.Scene {
       return;
     }
 
+    this.pitTires.get(carId)?.destroy(); // the car is off again
     // From the cell the token stands on; a token moved by hand (a drag, the sandbox) goes straight from where it is.
     const fromCell = fromId ? this.cellMap.get(fromId) : undefined;
     const onCell = !!fromCell && token.x === fromCell.pos.x && token.y === fromCell.pos.y;
@@ -945,11 +952,22 @@ export class RaceScene extends Phaser.Scene {
     // not while a sync is still placing cars: its own emitHud follows
     if (this.session.carsMoving()) this.emitHud();
     const mine = this.session.localCar();
+    if (arrived.pit) this.showPitStop(carId, arrived.pit);
     if (!arrived.pass || !mine) return;
     play(arrived.pass);
     if (this.instantMoves()) return;
     const detail = { carId: mine.carId, gained: arrived.pass === 'overtake' };
     window.dispatchEvent(new CustomEvent('srp:pass', { detail }));
+  }
+
+  // The car is in its box: the air gun for my own stop, and the new tires go on (#388).
+  private showPitStop(carId: number, compound: Compound) {
+    if (carId === this.session.localCar()?.carId) playAirGun();
+    const car = this.cars.find((c) => c.carId === carId);
+    const cell = car && this.cellMap.get(car.cellId);
+    if (!cell || this.replaying || this.instantMoves()) return;
+    const rotation = spriteRotation(cell, this.cellMap);
+    this.pitTires.set(carId, dropTires(this, cell.pos, rotation, compound));
   }
 
   private playMoveOf(carId: number) {

@@ -175,6 +175,12 @@ describe('synth', () => {
     expect([starts, noise]).toEqual([[1], []]);
     synth.playMove(4, 5, true);
     expect([starts, noise]).toEqual([[1, 1], [1]]);
+    noise.length = 0;
+    synth.playAirGun();
+    expect(noise.map((t) => Math.round(t * 100) / 100)).toEqual([1, 1.13, 1.24]);
+    muted = true;
+    synth.playAirGun();
+    expect(noise).toHaveLength(3);
   });
 
   it('resumes a suspended context and survives a failing one', () => {

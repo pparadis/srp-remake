@@ -716,7 +716,7 @@ export class RaceSession {
   // The tower keeps the order of the cars as shown until each one arrives.
   private readonly unseen = new Map<
     number,
-    { before: Car; pass?: Pass | undefined; marks: TireMark[] }
+    { before: Car; pass?: Pass | undefined; marks: TireMark[]; pit?: Compound | undefined }
   >();
 
   private holdMove(before: RaceState, prev: Car, car: Car, mark: TireMark | null) {
@@ -732,18 +732,26 @@ export class RaceSession {
     }
     const held = this.unseen.get(car.carId);
     const marks = [...(held?.marks ?? []), ...(mark ? [mark] : [])];
-    this.unseen.set(car.carId, { before: held?.before ?? prev, pass: held?.pass ?? pass, marks });
+    const pit = car.pitServiced && !prev.pitServiced ? car.setup.compound : held?.pit;
+    this.unseen.set(car.carId, {
+      before: held?.before ?? prev,
+      pass: held?.pass ?? pass,
+      marks,
+      pit
+    });
   }
 
   /**
-   * The board shows `carId` where it is now. Null when it had no move to show; else the overtake to play, if any, and
-   * the tire marks to draw.
+   * The board shows `carId` where it is now. Null when it had no move to show; else the overtake to play, if any, the
+   * tire marks to draw, and the compound put on if the move was a pit stop.
    */
-  carArrived(carId: number): { pass?: Pass | undefined; marks: TireMark[] } | null {
+  carArrived(
+    carId: number
+  ): { pass?: Pass | undefined; marks: TireMark[]; pit?: Compound | undefined } | null {
     const held = this.unseen.get(carId);
     if (!held) return null;
     this.unseen.delete(carId);
-    return { pass: held.pass, marks: held.marks };
+    return { pass: held.pass, marks: held.marks, pit: held.pit };
   }
 
   // ---- following one car (#135) ----------------------------------------------------------------------------------

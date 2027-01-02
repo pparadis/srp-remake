@@ -170,6 +170,8 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
 - Tire marks (#388, `rendering/tire_marks.ts`): painted into the baked track picture when `RaceSession.carArrived`
   hands over a move's marks, and again after each rebuild of it. Never an object or a layer of their own: a second
   track-size picture cost half as much CPU again in software WebGL.
+- Pit stop (#388, `rendering/pit_tires.ts`): `carArrived` also hands over the compound of a stop; four tires settle on
+  the car (0.8 s, none where nothing glides or in the replay), and my own stop sounds the air gun (`playAirGun`).
 - The win (#388): `src/ui/podium.ts` (podium of three, checkered flag). `RaceScene.announceFinish()` waits for the glides.
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
