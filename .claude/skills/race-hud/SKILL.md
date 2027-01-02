@@ -170,7 +170,7 @@ description: Race screen guide: WebGL renderer, frame rate, baked textures, the 
 - Tire marks (#388, `rendering/tire_marks.ts`): painted into the baked track picture when `RaceSession.carArrived`
   hands over a move's marks, and again after each rebuild of it. Never an object or a layer of their own: a second
   track-size picture cost half as much CPU again in software WebGL.
-- The win (#388): `src/ui/podium.ts` (podium of three, checkered flag). `RaceScene.announceFinish()` waits for the glides.
+- The win (#388): `src/ui/podium.ts` (podium of three, checkered flag). `RaceScene.announceFinish()` waits for the glides. The table under it is `.results-board` (`index.html`): the tower's navy board with a `carPlate` per row, filled by `renderResults`; the winner's name is its headline. On a phone held sideways the podium and buttons are left of the board.
 - Feel: lap toast, finish confetti and sounds are driven by `src/game/systems/feel_events.ts` through
   `RaceSession.drainFeel()` (`RaceScene.reactToRace()` plays them); the first snapshot must never fire. Sound is `src/ui/sound.ts` (WebAudio, muted in
   test builds); `M` or the menu's Sound button mutes, stored in `localStorage["srp:muted"]`. A move's sound (#286: engine and

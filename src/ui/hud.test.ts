@@ -838,6 +838,7 @@ describe('hud', () => {
     const rows = document.querySelectorAll('[data-testid="results-row"]');
     expect(rows).toHaveLength(3);
     expect(rows[0]!.textContent).toContain('Car 1');
+    expect(rows[0]!.querySelector('.car-plate')).not.toBeNull();
     renderResults(document.body, snap({ finished: true, follow: { carId: 1, moves: [] } }));
     expect(document.querySelectorAll('[data-testid="results-row"].is-followed')).toHaveLength(0);
   });

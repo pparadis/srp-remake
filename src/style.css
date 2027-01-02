@@ -92,7 +92,8 @@ body {
 .hud-select,
 .hud-debug,
 .hud-menu-body,
-.replay-bar {
+.replay-bar,
+.results-board {
   --ink: var(--wall);
   --ink-soft: var(--fog);
   --edge: var(--steel);
@@ -102,13 +103,6 @@ body {
   --focus: var(--sky);
 
   color: var(--ink);
-}
-
-/* the results table is a standings table on a white card */
-.card .hud-standings {
-  --ink: var(--navy);
-  --ink-soft: var(--slate);
-  --raised: #cde8f6;
 }
 
 html,
@@ -450,6 +444,109 @@ input[type='checkbox'] {
   background: rgb(20 33 61 / 75%);
 }
 
+/* The winner is the headline in sign letters, under a small "Race finished". */
+#results .card h1 {
+  margin: 0;
+  color: var(--slate);
+  font: 700 15px/1.2 var(--font-ui);
+  text-align: center;
+}
+
+#resultsWinner {
+  font: 400 clamp(22px, 5vw, 30px) / 1.15 var(--font-sign);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The finishing order as the scoring tower (#348): a navy board, a row per car with its number plate. */
+.results-board {
+  width: 100%;
+  min-width: 320px;
+  box-sizing: border-box;
+  table-layout: fixed;
+  border-spacing: 0;
+  padding: 4px 6px 6px;
+  border-radius: var(--corner);
+  background: var(--navy);
+}
+
+.results-board th {
+  padding: 2px 4px 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.results-board td {
+  height: 30px;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* place, plate, car, lap, gap, out or pit */
+.results-board th:nth-child(1) {
+  width: 30px;
+}
+
+.results-board th:nth-child(2) {
+  width: 56px;
+}
+
+.results-board th:nth-child(4) {
+  width: 36px;
+}
+
+.results-board th:nth-child(5) {
+  width: 40px;
+}
+
+.results-board th:nth-child(6) {
+  width: 32px;
+}
+
+.results-board :is(th, td):is(:nth-child(1), :nth-child(4), :nth-child(5)) {
+  text-align: right;
+}
+
+.results-board td:first-child {
+  color: var(--amber);
+  font: 400 16px/1 var(--font-sign);
+}
+
+.results-board .car-plate {
+  display: block;
+  width: 53px;
+  height: 22px;
+}
+
+.results-board td:nth-child(n + 5) {
+  color: var(--ink-soft);
+}
+
+/* yours, as on the tower: raised, bold, in a sky blue frame */
+.results-board tr.is-me td {
+  --frame: inset 0 3px 0 var(--sky), inset 0 -3px 0 var(--sky);
+  background: var(--raised);
+  box-shadow: var(--frame);
+  font-weight: 800;
+}
+
+.results-board tr.is-me td:first-child {
+  box-shadow:
+    var(--frame),
+    inset 3px 0 0 var(--sky);
+  font-weight: 400;
+}
+
+.results-board tr.is-me td:last-child {
+  box-shadow:
+    var(--frame),
+    inset -3px 0 0 var(--sky);
+}
+
 /* The podium (#388): second, first, third from the left; the player's car is the large one. */
 .podium {
   display: flex;
@@ -552,12 +649,13 @@ input[type='checkbox'] {
   }
 }
 
-/* A phone held sideways: the podium and the buttons stay on the left, the table scrolls with the page on the right. */
+/* A phone held sideways: the headline on top; below it the podium and the buttons on the left, the board on the right,
+   which scrolls with the page. */
 @media (max-height: 500px) and (min-width: 700px) {
   #results .card {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto) 1fr;
+    grid-template-rows: repeat(6, auto) 1fr;
     column-gap: 16px;
     width: min(100% - env(safe-area-inset-left) - env(safe-area-inset-right), 760px);
     padding: 8px 12px;
@@ -570,29 +668,41 @@ input[type='checkbox'] {
     max-width: 340px;
   }
 
-  #results .card > :is(#resultsWinner, .hud-standings) {
-    grid-column: 2;
+  #results .card > :is(h1, #resultsWinner) {
+    grid-column: 1 / -1;
     max-width: none;
   }
 
-  #results .card > #resultsWinner {
-    grid-row: 1;
-    margin: 0;
-  }
-
-  #results .card > .hud-standings {
-    grid-row: 2 / -1;
+  #results .card > .results-board {
+    grid-column: 2;
+    grid-row: 3 / -1;
     align-self: start;
+    max-width: none;
   }
 
-  #results .card h1 {
-    grid-row: 1;
-    margin: 0;
+  #resultsWinner {
     font-size: 20px;
   }
 
   .podium li {
+    --car-w: 28px;
     width: 88px;
+  }
+
+  .podium .is-me {
+    --car-w: 42px;
+  }
+
+  .podium-step {
+    height: 22px;
+  }
+
+  .podium .is-p1 .podium-step {
+    height: 40px;
+  }
+
+  .podium .is-p2 .podium-step {
+    height: 30px;
   }
 }
 
@@ -900,7 +1010,8 @@ body[data-screen='race'] #statusLine {
 }
 
 /* out of the race: its paint is gone */
-.tower-car.is-out .car-plate {
+.tower-car.is-out .car-plate,
+.results-board tr.is-out .car-plate {
   filter: grayscale(1);
   opacity: 0.55;
 }
@@ -1515,10 +1626,6 @@ span.hud-crit::before {
   color: var(--amber);
 }
 
-.card .hud-standings td:first-child {
-  color: var(--ink);
-}
-
 .hud-standings td:nth-child(3) {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1843,10 +1950,6 @@ span.hud-crit::before {
   border-radius: var(--corner);
   background: var(--navy);
   font: 500 13px/1.2 var(--font-ui);
-}
-
-#results .hud-standings {
-  min-width: 320px;
 }
 
 @media (max-width: 1100px) {
@@ -3126,10 +3229,6 @@ body[data-screen='home'] #screen-home {
     margin: 0 auto;
     padding: 6px 16px;
     gap: 6px;
-  }
-
-  #results .card h1 {
-    margin: 0;
   }
 }
 
