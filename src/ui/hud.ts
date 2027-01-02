@@ -22,6 +22,7 @@ import {
   type Box,
   type KeepClear
 } from './layout';
+import { carPlate } from './car_plate';
 import { renderPodium } from './podium';
 import { bulbs, onPlatePress, renderTower } from './tower';
 import { withValues } from './values';
@@ -621,7 +622,21 @@ function nameCell(car: HudCar): string | HTMLElement {
   return cell;
 }
 
-function fillStandings(tbody: Element, cars: HudCar[], s: HudSnapshot, rowId: string) {
+function colorChip(car: HudCar): HTMLElement {
+  const chip = document.createElement('span');
+  chip.className = 'hud-chip';
+  chip.style.background = car.color;
+  return chip;
+}
+
+/** `badge` is what stands for the car beside its name: a color chip, or its number plate on the results. */
+function fillStandings(
+  tbody: Element,
+  cars: HudCar[],
+  s: HudSnapshot,
+  rowId: string,
+  badge: (car: HudCar) => Element = colorChip
+) {
   tbody.replaceChildren(
     ...cars.map((car, i) => {
       const tr = document.createElement('tr');
@@ -631,13 +646,11 @@ function fillStandings(tbody: Element, cars: HudCar[], s: HudSnapshot, rowId: st
       tr.classList.toggle('is-followed', car.carId === s.follow?.carId);
       tr.classList.toggle('is-active', !s.finished && car.carId === s.activeCarId);
       tr.classList.toggle('is-played', !s.finished && !s.toPlay.includes(car.carId));
-      const chip = document.createElement('span');
-      chip.className = 'hud-chip';
-      chip.style.background = car.color;
+      tr.classList.toggle('is-out', car.state === 'DNF');
       const icon = car.state === 'DNF' ? 'DNF' : car.state === 'PITTING' ? 'PIT' : '';
-      const cells: Array<string | HTMLElement> = [
+      const cells: Array<string | Element> = [
         String(i + 1),
-        chip,
+        badge(car),
         nameCell(car),
         lapText(car, s.raceLaps, true),
         gapLabel(car, cars[i - 1], s.spineLen),
@@ -878,6 +891,7 @@ export function renderResults(root: HTMLElement, s: HudSnapshot) {
     tbodyOf(q(root, 'results-standings')),
     s.cars,
     { ...s, finished: true, follow: null },
-    'results-row'
+    'results-row',
+    (car) => carPlate(car.carId)
   );
 }
