@@ -522,6 +522,11 @@ input[type='checkbox'] {
   height: 22px;
 }
 
+.results-board tr.is-out .car-plate {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
 .results-board td:nth-child(n + 5) {
   color: var(--ink-soft);
 }
@@ -1010,8 +1015,7 @@ body[data-screen='race'] #statusLine {
 }
 
 /* out of the race: its paint is gone */
-.tower-car.is-out .car-plate,
-.results-board tr.is-out .car-plate {
+.tower-car.is-out .car-plate {
   filter: grayscale(1);
   opacity: 0.55;
 }
