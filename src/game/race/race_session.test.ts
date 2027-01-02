@@ -993,6 +993,19 @@ describe('RaceSession: overtakes (#388)', () => {
     expect(session.carArrived(2)).toBeNull();
   });
 
+  it('a pit stop arrives with the compound put on, once', () => {
+    const { session, server } = online('guest');
+    session.applyServerState(lobbyOf(server.race), 'guest');
+    const car = server.race.cars[0]!;
+    Object.assign(car, { cellId: 'BOX_01', pitServiced: true });
+    car.setup = { ...car.setup, compound: 'soft' };
+    session.applyServerState(lobbyOf(structuredClone(server.race)), 'guest');
+    expect(session.carArrived(car.carId)?.pit).toBe('soft');
+    car.cellId = 'PIT_18';
+    session.applyServerState(lobbyOf(structuredClone(server.race)), 'guest');
+    expect(session.carArrived(car.carId)?.pit).toBeUndefined();
+  });
+
   it('a car that goes past me is heard as being overtaken', () => {
     const { session, send } = watching(['Z05_L1_00', 'Z07_L1_00']);
     send(['Z09_L1_00', 'Z07_L1_00']);

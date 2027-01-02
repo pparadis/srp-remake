@@ -110,6 +110,10 @@ Tire marks (#388): a slingshot, a push past and a lock-up leave two thin dark li
 car's, until the race ends; the lock-up's are the darkest. They appear as the car arrives. Decoration only: a reload
 loses them, and the board replay has none.
 
+Pit stop (#388): as a car arrives in its box, four tires in the new compound's colour settle on its corners under the
+compound's word (SOFT, MED, HARD) and are gone after 0.8 s. The player's own stop sounds three bursts of an air gun;
+bots' stops are silent. With less motion and in the board replay there are no tires.
+
 ## Cars on the board move like cars (issue #85)
 
 The race state is already final when the board draws it (the bots play synchronously in solo, a server state can carry

@@ -139,6 +139,18 @@ const SQUEAL = {
   ]
 } as const;
 
+/** A wheel gun: [start s, length s] of each burst of noise. */
+const AIR_GUN = {
+  hz: 1100,
+  q: 2,
+  gain: 0.2,
+  bursts: [
+    [0, 0.09],
+    [0.13, 0.07],
+    [0.24, 0.14]
+  ]
+} as const;
+
 /** What one move sounds like. `tire` is what the car had when it set off. */
 export function moveSound(points: number, tire: number, mine: boolean, lockup = false) {
   const share = mine ? 1 : ENGINE.others;
@@ -213,9 +225,15 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
     return amp;
   }
 
-  // a short burst of noise through a narrow band: the tires
-  function playSqueal(audio: Ctx, gain: number, length: number) {
-    const t0 = audio.currentTime;
+  // a short burst of noise through a narrow band: the tires, and the wheel gun
+  function playNoise(
+    audio: Ctx,
+    { hz, q }: { hz: number; q: number },
+    gain: number,
+    length: number,
+    after = 0
+  ) {
+    const t0 = audio.currentTime + after;
     const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
     const samples = buffer.getChannelData(0);
     for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
@@ -223,8 +241,8 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
     source.buffer = buffer;
     const band = audio.createBiquadFilter();
     band.type = 'bandpass';
-    band.frequency.value = SQUEAL.hz;
-    band.Q.value = SQUEAL.q;
+    band.frequency.value = hz;
+    band.Q.value = q;
     source.connect(band).connect(fading(audio, gain, t0, length));
     source.start(t0);
   }
@@ -256,6 +274,17 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
         // audio is a nicety, never a failure
       }
     },
+    /** My pit stop: the wheel gun. */
+    playAirGun() {
+      if (!ctx || muted()) return;
+      try {
+        for (const [start, length] of AIR_GUN.bursts) {
+          playNoise(ctx, AIR_GUN, AIR_GUN.gain, length, start);
+        }
+      } catch {
+        // audio is a nicety, never a failure
+      }
+    },
     /** One car's move: the engine, and the tires when the move is hard on them. */
     playMove(points: number, tire: number, mine: boolean, lockup = false) {
       if (!ctx || muted()) return;
@@ -269,7 +298,7 @@ export function createSynth(makeContext: () => Ctx | null, muted: () => boolean 
         osc.connect(fading(ctx, gain, t0, length));
         osc.start(t0);
         osc.stop(t0 + length + 0.02);
-        if (squeal) playSqueal(ctx, squeal.gain, squeal.length);
+        if (squeal) playNoise(ctx, SQUEAL, squeal.gain, squeal.length);
       } catch {
         // audio is a nicety, never a failure
       }
@@ -283,6 +312,7 @@ const synth = createSynth(() =>
 
 export const play = synth.play;
 export const playMove = synth.playMove;
+export const playAirGun = synth.playAirGun;
 
 /** Arms the first-gesture unlock; main.ts calls it once. */
 export function initSound() {
